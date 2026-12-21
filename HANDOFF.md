@@ -117,6 +117,13 @@ Refresh the Hong Kong lesson screenshot when visible labels change.
 
 ## Packaging a release
 
+The **Verify macOS packages** workflow runs on pushes to `release/**`
+and by manual dispatch. It runs `Scripts/test.sh --headless` on Apple
+silicon and uploads a PKG, ZIP and SHA256SUMS from the same build. It
+has read-only repository access. Check the workflow commit against the
+release commit before publishing. The two video tests require a Mac with
+Metal and a graphical session, so run them on hardware.
+
 Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
 The three READMEs use the stable asset names generated under
 `.build/releases/<version>/`. Always attach both PKG and ZIP to a release.
