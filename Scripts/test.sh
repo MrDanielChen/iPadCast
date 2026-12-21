@@ -13,7 +13,10 @@ swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.sw
 Tests/Receiver/run.sh
 python3 Tests/Audio/test.py
 python3 Tests/OBS/test.py
-BENCHMARK=1 Tests/Video/run.sh
-Tests/Video/obs.sh
+# Hosted macOS runners have no Metal device. Keep the GPU checks on by default.
+if [[ "${1:-}" != "--headless" ]]; then
+    BENCHMARK=1 Tests/Video/run.sh
+    Tests/Video/obs.sh
+fi
 for plist in Resources/Info.plist Resources/*.lproj/InfoPlist.strings; do plutil -lint "$plist"; done
 Scripts/build.sh

@@ -1,0 +1,66 @@
+name: Verify macOS packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Apple silicon build dependencies
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          xcrun swiftc --version
+          xcrun --show-sdk-version
+          python3 -m venv .build/venv
+          .build/venv/bin/pip install aiohttp
+          echo "$PWD/.build/venv/bin" >> "$GITHUB_PATH"
+
+          # Use the same Syphon framework as the local OBS 33.0.3 build.
+          dmg="$RUNNER_TEMP/OBS.dmg"
+          mount="$RUNNER_TEMP/obs"
+          curl -fsSL --retry 3 -o "$dmg" https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-macOS-Apple.dmg
+          echo "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8  $dmg" | shasum -a 256 -c -
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+          ditto "$mount/OBS.app/Contents/Frameworks/Syphon.framework" "$RUNNER_TEMP/Syphon.framework"
+          hdiutil detach "$mount"
+          echo "OBS_FRAMEWORKS=$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Test, build and package the app
+        run: |
+          set -euo pipefail
+          Scripts/test.sh --headless
+          Scripts/package.sh
+      - name: Verify both packaged copies and write checksums
+        run: |
+          set -euo pipefail
+          version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+          cd ".build/releases/$version"
+          name=iPadCast-macOS-arm64
+          installer -showChoicesXML -pkg "$name.pkg" -target / > /dev/null
+          pkgutil --expand-full "$name.pkg" "$RUNNER_TEMP/installer"
+          ditto -x -k "$name.zip" "$RUNNER_TEMP/archive"
+          pkgApp="$RUNNER_TEMP/installer/App.pkg/Payload/iPadCast.app"
+          zipApp="$RUNNER_TEMP/archive/iPadCast.app"
+          for app in "$pkgApp" "$zipApp"; do
+            codesign --verify --deep --strict "$app"
+            cmp "$GITHUB_WORKSPACE/Resources/Info.plist" "$app/Contents/Info.plist"
+          done
+          cmp "$pkgApp/Contents/MacOS/iPadCast" "$zipApp/Contents/MacOS/iPadCast"
+          shasum -a 256 "$name.pkg" "$name.zip" | tee SHA256SUMS
+          echo "OUTPUT=$PWD" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iPadCast-macOS-arm64
+          path: ${{ env.OUTPUT }}/
+          if-no-files-found: error
+          compression-level: 0
