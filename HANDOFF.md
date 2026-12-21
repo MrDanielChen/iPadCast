@@ -91,8 +91,14 @@ leaves local paths in debug symbols, so run `xcrun strip -S` on the staged
 `ditto -c -k --keepParent --norsrc` to preserve Syphon's symlinks.
 Download the published ZIP without credentials, compare its SHA-256 with
 the upload and run `codesign --verify --deep --strict` on the extracted app.
-The v0.1.0 ad hoc signature passes that check but fails Gatekeeper assessment.
+The v0.1.0 and v0.2.0 ad hoc builds pass that check but fail Gatekeeper assessment.
 Keep the first-open guidance until a Developer ID build is notarized.
+
+When comparing the staged bundle with the extracted ZIP, compare each
+symlink target without following it. Recursive diff can report a directory
+loop for Syphon’s Versions/Current even when the links are intact.
+Check the packaged app with `--idle --test-card` and confirm that it
+loads Syphon from its own Frameworks directory.
 
 ## Next live check
 

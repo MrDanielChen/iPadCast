@@ -53,7 +53,7 @@ Start the marker timer. Press **⌥⌘1** when you begin an example and
 when OBS is disconnected. To save a video, start recording in OBS.
 
 *This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
-statistics and example timestamps. The download may show an earlier interface.*
+statistics and example timestamps. The panel’s appearance varies by macOS version.*
 
 ## Controls
 

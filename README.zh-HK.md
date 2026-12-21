@@ -2,97 +2,138 @@
 
 [English](README.md) · **繁體中文（香港）** · [简体中文](README.zh-Hans.md)
 
-![iPadCast 將 iPad 上的藍色波浪圖案鏡像輸出至 MacBook](Docs/Images/iPadCast.png)
+![iPad 和 MacBook 同步顯示藍色波浪圖案](Docs/Images/iPadCast.png)
 
-iPadCast 讓你將 iPad 畫面鏡像輸出至 Mac，方便教學、簡報或日常使用。Mac 會顯示 AirPlay 畫面，並播放支援的 iPad 音訊。錄製時，iPadCast 會透過 Syphon 傳送解碼後的完整畫面。你也可以直接在 iPadCast 控制 OBS。
+iPadCast 讓你在 Mac 上同步顯示 iPad 畫面。無論是寫筆記、畫圖，還是示範如何使用某個 app，觀眾都可以在大螢幕上看得更清楚。Mac 亦可播放 AirPlay 支援的音訊。
 
-## 下載 Mac 版
+如要錄製課堂或簡報，可透過 Syphon 將完整畫面傳送至 OBS，並直接在 iPadCast 控制錄影。
 
-**[下載 iPadCast（Apple 晶片版，ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · macOS 14 或以上版本 · [版本資訊及校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)
+## 下載及安裝
 
-在 Finder 按兩下 ZIP 檔案，然後將 **iPadCast.app** 拖到「應用程式」資料夾。只用鏡像輸出功能，毋須安裝 OBS 或開發工具。
+**[下載 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [版本說明及 SHA-256 校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
-此版本採用臨時簽署（ad hoc），尚未通過 Apple 公證。如 macOS 無法驗證開發者身份，請參閱 [Apple 的首次開啟指引](https://support.apple.com/en-us/102445)。請先確認來源可信，並核對下載檔案的校驗碼，才選擇「強制打開」（Open Anyway）。
+適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。
 
-## 開始鏡像輸出
+在 Finder 中按兩下下載的 ZIP 檔案，將解壓後的 **iPadCast.app** 拖至「應用程式」資料夾。如只需鏡像輸出 iPad 畫面，毋須安裝 OBS 或開發工具。
 
-1. 開啟 iPadCast。如 macOS 要求取用「本機網絡」，請允許。
-2. 解鎖 iPad，用支援數據傳輸的 USB 線連接 Mac，並在 iPad 選擇信任這部 Mac。你也可以將兩部裝置連接至同一個 Wi-Fi 網絡。
-3. 在 iPad 開啟「控制中心」→「螢幕鏡像輸出」，選擇 iPadCast 顯示的接收器名稱。預設名稱是 Mac 的電腦名稱。如有其他接收器同名，可在「設定」更改「接收器名稱」。
-4. 首次配對時，在 iPad 輸入 Mac 顯示的代碼。重新啟動或切換連線方式後，接收器仍會記住已登記的裝置。如其中一部裝置遺失配對資料，請重新配對。
+**首次開啟**　這個版本採用臨時簽署（ad hoc），尚未獲 Apple 公證。如 Mac 提示無法驗證開發者的身分，請參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。請先確認檔案來源可靠，並核對上述校驗碼，才考慮在「系統設定」的「私隱與保安」中選擇「強制開啟」。
 
-按兩下畫面即可隱藏或顯示控制項。如只想顯示簡報內容，請在 iPad 上的 App 選擇合適的演示模式。例如，Goodnotes 可輸出 16:9 的演示者頁面，編輯工具則留在 iPad 上。其他 App 可能會輸出整個 iPad 螢幕。iPadCast 會保留原有的畫面比例。
+## 如何在 Mac 上顯示 iPad 畫面
 
-### 選擇連線方式
+1. 在 Mac 上開啟 iPadCast。如系統詢問是否允許 iPadCast 取用「本機網絡」，請選擇「允許」。
+2. 解鎖 iPad，用可傳輸數據的 USB 線接駁 Mac。如 iPad 詢問是否信任這部電腦，請點一下「信任」。如要無線連接，則將兩部裝置連接至同一個 Wi-Fi 網絡。
+3. 從 iPad 螢幕右上角向下輕掃，開啟「控制中心」。點一下「螢幕鏡像輸出」，再選擇 iPadCast 視窗顯示的名稱。
+4. 首次配對時，在 iPad 上輸入 Mac 顯示的配對碼。日後即使重新啟動 iPadCast，或改用另一種方式連線，一般也毋須再輸入配對碼。若其中一部裝置的配對資料已清除，便須重新配對。
 
-- **優先使用 USB**　AirPlay 會透過 iPad 的 USB 網絡介面傳送畫面。拔線後，iPadCast 會自動改用 Wi-Fi 等候連線，原有串流可能會中斷。如畫面停止更新，請在「螢幕鏡像輸出」再次選擇同一部 Mac。重新插線不會中斷正在進行的無線簡報。
-- **只使用 Wi-Fi**　如需拿着 iPad 走動，建議在連線前選用此模式。
-- **只使用 USB**　拔線後不會自動轉用 Wi-Fi。
+接收器預設會沿用 Mac 的電腦名稱。如果清單上有兩部同名的裝置，可在 iPadCast 的「設定」中更改「接收器名稱」。
 
-## 用 iPadCast 上課
+### 用 USB 還是 Wi-Fi？
 
-![iPadCast 左邊顯示切線斜率的示意圖，右邊是計時器和三個標記](Docs/Images/Lesson-zh-HK.png)
+- **優先使用 USB**　接上 USB 線後，AirPlay 會優先經 USB 網絡介面傳送畫面。拔掉 USB 線後，iPadCast 會自動轉用 Wi-Fi 等候連線。**如畫面中斷，請在 iPad 的「螢幕鏡像輸出」中再次選擇同一部 Mac。** 用 Wi-Fi 連線期間，即使重新接上 USB 線，畫面仍會經 Wi-Fi 傳送。
+- **只使用 Wi-Fi**　如要拿着 iPad 在課室裏走動，可在連線前選用這個模式。
+- **只使用 USB**　拔掉 USB 線後，iPadCast 不會轉用 Wi-Fi。
 
-先按「開始標記計時」。講解例題時按 **⌥⌘1**，需要重講時按 **⌥⌘2**。即使未連接 OBS，標記計時器也會將時間記錄儲存為 CSV 檔案。如需影片，請另外在 OBS 開始錄製。
+## 上課時只顯示教材
 
-*圖為 macOS 上的 iPadCast 0.2，教材、串流數據及標記時間均為示例。最新發行版的介面可能與圖中有別。*
+使用 Goodnotes 上課時，可在 iPad 上選用簡報模式，讓 Mac 只顯示 16:9 的教材頁面。你可以一邊講解、一邊寫筆記。筆和擦膠等工具會留在 iPad 上，學生只會看到教材和筆跡。
 
-## 控制項
+其他 app 可能會顯示整個 iPad 畫面。iPadCast 會保留原有的畫面比例。
 
-在 0.2 版，按一下接收器名稱即可開啟「設定」。按一下資訊按鈕可查看「串流資料」，或在未收到畫面時顯示測試圖。收到畫面後，工具列會顯示「靜音」、「視窗置頂」及「全螢幕」按鈕。
+![左邊是講解切線斜率的教材，右邊是計時器和三個課堂標記](Docs/Images/Lesson-zh-HK.png)
 
-按一下工具列最右邊的按鈕即可開啟「錄製工具」。視窗較寬時，面板會從畫面旁邊滑出。視窗較窄時，面板會覆蓋部分畫面。關閉再開啟面板，今次使用期間已剔選的「錄製前檢查」項目仍會保留。
+*上圖為 iPadCast 0.2 的課堂示範，串流數據和標記時間只供參考。*
+
+### 記下例題和需要重講的段落
+
+在「錄製工具」中按一下「開始標記計時」。開始講解每道例題時，按 **⌥⌘1**。需要重講某一段時，按 **⌥⌘2**。遇到口誤，則按 **⌥⌘3**。剪片時，便可按標記的時間找回相關片段。
+
+即使未連接 OBS，iPadCast 也會把每個標記的時間記錄在 CSV 檔案中。按一下「顯示 CSV 檔案」即可在 Finder 中找到檔案。**啟動計時器並不會開始錄影。** 如要錄影，請另行在 OBS 開始錄製。
+
+## 工具列及快捷鍵
+
+等候連線時，按一下接收器名稱即可開啟「設定」。按一下工具列的資訊按鈕，可查看「串流資料」。未連線時，亦可在這裏選擇「顯示測試圖」。
+
+收到 iPad 畫面後，工具列會顯示「靜音」、「視窗置頂」和「全螢幕」按鈕。按兩下畫面即可隱藏控制項，再按兩下即可還原。
+
+按一下工具列最右方的按鈕，即可開啟「錄製工具」。視窗較寬時，工具面板會在畫面右邊滑出，兩者並排顯示。視窗較窄時，面板會遮蓋部分畫面。只要未退出 iPadCast，關閉面板再開啟時，「錄製前檢查」中已剔選的項目仍會保留。
 
 | 操作 | 快捷鍵 |
 | --- | --- |
-| 設定 | ⌘, |
-| 全螢幕 | ⌃⌘F |
-| 隱藏控制項 | ⇧⌘H |
-| 視窗置頂 | ⇧⌘P |
-| 將 iPad 音訊靜音 | ⇧⌘M |
-| 未收到畫面時顯示測試圖 | ⇧⌘T |
-| 錄製工具 | ⇧⌘R |
-| 標記例題、重講、口誤 | ⌥⌘1、⌥⌘2、⌥⌘3 |
+| 開啟設定 | ⌘, |
+| 切換全螢幕顯示 | ⌃⌘F |
+| 隱藏或顯示控制項 | ⇧⌘H |
+| 將視窗置頂或取消置頂 | ⇧⌘P |
+| 將 iPad 靜音或取消靜音 | ⇧⌘M |
+| 未連線時顯示或關閉測試圖 | ⇧⌘T |
+| 開啟或關閉錄製工具 | ⇧⌘R |
+| 標記例題 | ⌥⌘1 |
+| 標記需要重講的段落 | ⌥⌘2 |
+| 標記口誤 | ⌥⌘3 |
 
-介面語言預設為「跟隨系統」。你也可在「設定」選擇英文、繁體中文（香港）或簡體中文。單獨更改語言不會中斷連線。
+### 語言及畫質
 
-接收器預設要求 2560 × 1440、最高 30 fps，並允許使用 HEVC。你也可選用 1080p、4K、60 fps 或 H.264。實際串流規格由 iPad 決定。狀態列會顯示接收到的畫面尺寸、編解碼器、影格率、影片位元速率、解碼時丟失的影格數及 Syphon 用戶端的連線狀態。顯示靜態頁面時，iPad 可能只會傳送少量新影格。
+介面語言預設為「跟隨系統」。你亦可在「設定」中選擇英文、繁體中文（香港）或簡體中文。單獨更改語言不會令連線中斷。
 
-## 錄製
+預設解像度為 2560 × 1440，影格率最高為每秒 30 格（30 fps），並可使用 HEVC。你亦可選擇 1080p、4K、60 fps 或 H.264。實際傳送的解像度和影格率由 iPad 決定。
 
-在 OBS 加入「Syphon 用戶端」來源，然後選擇 **iPadCast**。OBS 會接收完整畫面並負責錄製，Mac 視窗邊框、控制項及警告均不會入鏡。請另行設定音訊，並在上課前試錄一小段，回看畫面及聆聽聲音。測試使用的組合為 OBS 33.0.3 及 OpenGL。
+視窗底部的狀態列會顯示實際解像度、編解碼器、影格率、影片位元速率、解碼時丟失的影格數目，以及 Syphon 的連線狀態。畫面靜止時，iPad 可能只會間中傳送新的影格，因此顯示的影格率會較低。
 
-如需在 iPadCast 控制錄製，可透過 OBS WebSocket 連接同一部 Mac 上的 OBS。「錄製工具」提供錄製計時、咪高峰及磁碟空間警告、聲畫同步偏移量調校、錄製前檢查和章節標記。標記會另存為 CSV 檔案。即使沒有 OBS，仍可單獨使用「開始標記計時」。詳情請參閱 [OBS 設定](OBS.md) 及[音訊輸出與錄製](AUDIO.md)。
+## 用 OBS 錄影
+
+在 OBS 加入「Syphon 用戶端」來源，然後選擇 **iPadCast**。這樣錄下來的影片會保留完整的 iPad 畫面，Mac 的視窗邊框、控制項和警告訊息都不會入鏡。
+
+**聲音須另行設定。** 上課前不妨先試錄一小段，再播放片段，檢查畫面是否完整、咪高峰能否清楚收音，以及聲畫是否同步。我們測試時使用 OBS 33.0.3，並選用 OpenGL。
+
+如要直接在 iPadCast 控制錄影，可透過 OBS WebSocket 連接同一部 Mac 上的 OBS，然後開啟「錄製工具」。
+
+- **錄影前**　展開「錄製前檢查」，逐項核對設定。你亦可檢查咪高峰的收音情況和磁碟的可用空間，並調校聲畫同步。
+- **錄影期間**　你可以查看錄影時間及加入章節標記。若所選的咪高峰長時間沒有收音，或磁碟空間不足，iPadCast 會發出提示。
+- **剪片時**　如錄影檔案沒有章節，仍可按 CSV 檔案內的標記找回相關片段。
+
+詳情請參閱 [OBS 設定](OBS.md) 及[音訊設定與錄影](AUDIO.md)。
 
 ## 在 iPad 上繪畫
 
-繪畫時，在 Mac 上按兩下鏡像畫面即可隱藏控制項。再按兩下即可重新顯示。
+在 iPad 上用 Apple Pencil 勾畫維港的天際線，觀眾便可在 Mac 上看到整個繪畫過程。示範時，按兩下 Mac 上的畫面即可隱藏控制項。
 
 <p align="center">
-  <a href="Docs/Images/Victoria-Harbour.png"><img src="Docs/Images/Victoria-Harbour.png" width="420" alt="在 iPad 畫出維港天際線和天星小輪，Mac 同步顯示畫作。"></a>
+  <a href="Docs/Images/Victoria-Harbour.png"><img src="Docs/Images/Victoria-Harbour.png" width="420" alt="在 iPad 上畫出維港的天際線和天星小輪，Mac 同步顯示畫作。"></a>
 </p>
 
-[維港插畫海報](Docs/Images/Victoria-Harbour.png) · [iPadCast 橫幅](Docs/Images/iPadCast.png)
+[維港插畫海報](Docs/Images/Victoria-Harbour.png) · [iPadCast 橫額](Docs/Images/iPadCast.png)
 
-## 在 macOS 編譯
+## 自行編譯
 
-請使用支援 Metal、運行 macOS 14 或以上版本的 Mac，並安裝包含 Swift 6 的 macOS 命令列工具，以及內含 Syphon.framework 的 OBS。首次編譯需要連接互聯網。腳本會下載指定版本的接收器原始碼，核對校驗碼，然後在 `.build/` 內編譯。編譯好的 App 已內置 Syphon，毋須啟動 OBS 即可使用鏡像輸出。
+如要自行編譯 iPadCast，請準備一部支援 Metal 並已安裝 macOS 14 或以上版本的 Mac，另行安裝以下軟件。
 
-如要使用原生 Liquid Glass 效果及新版視窗圓角，請使用 macOS 26 SDK 及 Swift 6.2 或以上版本。執行 `xcrun --show-sdk-version` 可查看目前使用的 SDK。App 最低支援版本仍為 macOS 14。較舊系統上的錄製面板會使用標準材質。影片畫面和 Syphon 輸出均不會套用玻璃效果或圓角遮罩。
+- 包含 Swift 6 的 macOS 指令列工具
+- 內附 `Syphon.framework` 的 OBS
+
+在項目目錄執行以下指令，即可編譯並開啟 iPadCast。
 
 ```sh
 Scripts/build.sh
 open .build/iPadCast.app
 ```
 
-腳本會為本機編譯的 App 作臨時簽署，供你在同一部 Mac 上開發及測試。如要使用另一個框架目錄，請將 `OBS_FRAMEWORKS` 設為包含 Syphon.framework 的資料夾路徑。
+首次編譯時須連接互聯網。`Scripts/build.sh` 會下載指定版本的接收器源碼，核對校驗碼，然後在 `.build/` 目錄內編譯。編譯完成的 app 已內置 Syphon，使用鏡像輸出時毋須啟動 OBS。
 
-## 驗證
+如要使用原生 Liquid Glass 效果及新版視窗的圓角設計，請用 macOS 26 SDK 及 Swift 6.2 或以上版本編譯。執行 `xcrun --show-sdk-version` 即可查看現時使用的 SDK 版本。編譯後的 app 仍可在 macOS 14 或以上版本使用。較早版本的 macOS 會以標準材質顯示錄製工具面板。玻璃效果和圓角均不會套用於鏡像畫面或 Syphon 輸出。
 
-登入 Mac 桌面後，執行 `Scripts/test.sh`。測試需要 Python 3.10 或以上版本、aiohttp、支援 libx264 和 libx265 的 FFmpeg、ffprobe，以及安裝在「應用程式」資料夾內的 OBS 33.0.3。
+編譯時，系統會為 app 加上臨時簽署，方便在同一部 Mac 上開發及測試。如要從其他位置載入框架，請將 `OBS_FRAMEWORKS` 設為存放 `Syphon.framework` 的資料夾路徑。
 
-測試涵蓋連線方式切換、配對資料保存、介面語言、本機接收器的通訊端、音訊解碼、模擬 OBS 控制、VideoToolbox、Syphon、OBS 實際使用的 Syphon 外掛程式及 App 簽署。
+## 測試
 
-如要由 iPad 發送測試圖，請先完成編譯，再執行 `swift Scripts/ColorChart.swift .build/iPadCast-sRGB.png`。將 iPad 橫放，在「相片」開啟 PNG 原圖。首三行色塊已標示 sRGB 數值。請先比對每個色塊中央的顏色，再另行檢查幼線。iPadCast 內置的測試圖只會測試 Mac 端的輸出。
+登入 Mac 後，執行 `Scripts/test.sh`。測試需要 Python 3.10 或以上版本、aiohttp、支援 libx264 和 libx265 的 FFmpeg、ffprobe，以及安裝在「應用程式」資料夾內的 OBS 33.0.3。
 
-另請參閱[交接及驗證記錄](HANDOFF.md)、[接收器依賴項目及本機儲存](THIRD-PARTY-receiver.md)和 [Syphon 聲明](THIRD-PARTY-video.md)。
+測試範圍包括連線方式的切換、配對資料的儲存、三種介面語言、本機接收器的網絡連線、音訊解碼、以模擬伺服器測試 OBS 控制功能、VideoToolbox、Syphon、OBS 的 Syphon 外掛模組，以及 app 的簽署。
+
+如要測試從 iPad 傳送至 Mac 的畫質，請在編譯後執行以下指令。
+
+```sh
+swift Scripts/ColorChart.swift .build/iPadCast-sRGB.png
+```
+
+將 PNG 原圖傳送至 iPad，然後把 iPad 橫放，用「相片」開啟原圖。首三行色塊已標明 sRGB 數值。先比較各個色塊中央的顏色，再檢查幼線是否清晰。iPadCast 內置的測試圖只用來測試 Mac 的輸出。
+
+另請參閱[開發及測試紀錄](HANDOFF.md)、[接收器所需的程式庫及本機儲存資料](THIRD-PARTY-receiver.md)和 [Syphon 版權聲明](THIRD-PARTY-video.md)。
