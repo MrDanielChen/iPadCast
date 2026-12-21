@@ -53,6 +53,18 @@ publication only. Run it again on the target machine before a long take.
   Never log codes, protocol payloads or device identity files. Keep
   user media, marker CSVs and local pairing data outside the repository.
 
+## Packaging a release
+
+The README download link expects `iPadCast-macOS-arm64.zip` on the latest
+GitHub release. Build the tagged source in a clean directory. The linker
+leaves local paths in debug symbols, so run `xcrun strip -S` on the staged
+`Contents/MacOS/iPadCast` before signing the app again. Use
+`ditto -c -k --keepParent --norsrc` to preserve Syphon's symlinks.
+Download the published ZIP without credentials, compare its SHA-256 with
+the upload and run `codesign --verify --deep --strict` on the extracted app.
+The v0.1.0 ad hoc signature passes that check but fails Gatekeeper assessment.
+Keep the first-open guidance until a Developer ID build is notarized.
+
 ## Next live check
 
 Use a moving pen and a static page, rotate the iPad and switch apps.

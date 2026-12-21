@@ -5,6 +5,17 @@ displays the AirPlay stream and plays supported iPad audio. For recording,
 iPadCast also publishes the full decoded picture to Syphon and offers an
 optional OBS controller.
 
+## Download for Mac
+
+**[Download iPadCast for Apple silicon (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · macOS 14 or later · [Release notes and checksum](https://github.com/MrDanielChen/iPadCast/releases/latest)
+
+Double-click the ZIP in Finder, then drag **iPadCast.app** to **Applications**.
+You can mirror without installing OBS or developer tools.
+
+This build is signed ad hoc and hasn't been notarized by Apple. If macOS
+can't verify the developer, see [Apple's first-open guidance](https://support.apple.com/en-us/102445).
+Only choose **Open Anyway** if you trust the source and have verified the download.
+
 ## Start mirroring
 
 1. Launch iPadCast. Allow Local Network access if macOS asks.
