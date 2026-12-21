@@ -5,6 +5,8 @@ import AVFoundation
 // SwiftUI view tree never carries individual video frames.
 final class MirrorLayer: @unchecked Sendable {
     let layer = AVSampleBufferDisplayLayer()
+    // During a Spaces transition NSApp.mainWindow can change or be nil.
+    @MainActor weak var surface: NSView?
     private var format: CMVideoFormatDescription?
     init() {
         layer.videoGravity = .resizeAspect
@@ -44,6 +46,7 @@ struct MirrorSurface: NSViewRepresentable {
         let view = NSView()
         view.layer = mirror.layer
         view.wantsLayer = true
+        mirror.surface = view
         return view
     }
     func updateNSView(_ view: NSView, context: Context) {}

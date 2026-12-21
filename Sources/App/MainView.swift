@@ -78,19 +78,20 @@ struct MainView: View {
         .toolbar { tools }
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar(focus ? .hidden : .visible, for: .windowToolbar)
+        .autoHideFullScreenToolbar()
         .sheet(isPresented: $settings) { Preferences(options: engine.options) }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .alert(loc("Could not remember this iPad. You may need a code next time."), isPresented: $saveFailed) {
             Button(loc("OK")) { }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
-            guard event.object as? NSWindow === NSApp.mainWindow else { return }
+            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window, !fullscreen else { return }
             fullscreen = true
             lastFocus = focus
             focus = true
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
-            guard event.object as? NSWindow === NSApp.mainWindow else { return }
+            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window, fullscreen else { return }
             fullscreen = false
             focus = lastFocus
         }
@@ -179,6 +180,18 @@ struct MainView: View {
         }
         .help(title)
         .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+private extension View {
+    @ViewBuilder func autoHideFullScreenToolbar() -> some View {
+        // Set the policy before entry. Hiding the controls in didEnterFullScreen
+        // alone can leave the unified toolbar's background over the video.
+        if #available(macOS 15, *) {
+            windowToolbarFullScreenVisibility(.onHover)
+        } else {
+            self
+        }
     }
 }
 

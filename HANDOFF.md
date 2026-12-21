@@ -46,6 +46,24 @@ publication only. Run it again on the target machine before a long take.
   and 141.3 MiB to 9.8% and 149.5 MiB. These figures include the visible
   window. They do not measure the cost of a live iPad or a long recording.
 
+## Full-screen regression in 0.2.1
+
+The unified toolbar obscured the top 52 points (104 pixels on a 2× 4K
+display) even though the mirror already filled the window. Hiding the
+controls after entry left the toolbar background in place. On macOS 15
+and later, set the [full-screen toolbar policy](https://developer.apple.com/documentation/swiftui/view/windowtoolbarfullscreenvisibility(_:))
+to `.onHover` before entry. Match notifications to the mirror's host window.
+The main window can change during a Spaces transition. Preserve the
+previous control state on exit. Do not offset, crop or scale the stream.
+
+Run the app with `--idle --test-card -height 1440`. Enter full screen on
+a 16:9 display with the pointer away from the menu bar. Capture only
+the test window and run `swift Tests/App/FullScreenCheck.swift shot.png`.
+The chart has a thin white outline by design. The check samples the colour
+bars inside it and the four edges. A raw Syphon capture misses this bug.
+Show and hide the controls, repeat with the recording panel open and
+verify the original state on exit. Keep test images outside the repository.
+
 ## Implementation notes
 
 - The USB link is an IPv6 network interface. Do not hard-code a BSD
