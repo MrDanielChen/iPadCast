@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 /// Keep the initial window as the size budget. Fitting each rotation to the
 /// previous fitted frame would progressively shrink the picture.
