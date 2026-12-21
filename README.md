@@ -1,5 +1,9 @@
 # iPadCast
 
+**English** · [繁體中文（香港）](README.zh-HK.md) · [简体中文](README.zh-Hans.md)
+
+![iPadCast mirroring a blue wave from an iPad to a MacBook](Docs/Images/iPadCast.png)
+
 Mirror an iPad on a Mac for presentations, teaching or everyday use. The Mac
 displays the AirPlay stream and plays supported iPad audio. For recording,
 iPadCast also publishes the full decoded picture to Syphon and offers an
@@ -39,6 +43,17 @@ existing video session can end. If the picture stops, reselect the same
 Mac from Screen Mirroring. A live wireless presentation continues if you
 plug the cable back in. Choose **Wi-Fi only** before connecting if you
 expect to move around with the iPad. **USB only** disables wireless fallback.
+
+## A lesson in iPadCast
+
+![A graph of a tangent line beside the timer and three markers in iPadCast](Docs/Images/Lesson-en.png)
+
+Start the marker timer. Press **⌥⌘1** when you begin an example and
+**⌥⌘2** when you need a retake. The timer saves timestamps to CSV even
+when OBS is disconnected. To save a video, start recording in OBS.
+
+*This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
+statistics and example timestamps. The download may show an earlier interface.*
 
 ## Controls
 
@@ -81,6 +96,16 @@ The optional controller uses OBS WebSocket on the same Mac. It includes
 a recording timer, microphone and disk warnings, audio offset adjustment,
 a checklist and chapter markers with a CSV backup. The standalone marker
 timer works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
+
+## Drawing on iPad
+
+Double-click the mirror to hide the controls while you draw. Double-click again to bring them back.
+
+<p align="center">
+  <a href="Docs/Images/Victoria-Harbour.png"><img src="Docs/Images/Victoria-Harbour.png" width="420" alt="An artist draws the Victoria Harbour skyline and a Star Ferry on iPad while the Mac shows the same scene."></a>
+</p>
+
+[Victoria Harbour illustration](Docs/Images/Victoria-Harbour.png) · [iPadCast banner](Docs/Images/iPadCast.png)
 
 ## Build on macOS
 

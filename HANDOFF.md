@@ -71,6 +71,17 @@ publication only. Run it again on the target machine before a long take.
   Never log codes, protocol payloads or device identity files. Keep
   user media, marker CSVs and local pairing data outside the repository.
 
+## README images and translations
+
+The three READMEs link to each other. Keep the download target, pairing
+instructions and Wi-Fi reconnection caveat in sync. The banner and Victoria
+Harbour poster are generated illustrations. The lesson screenshots use
+the 0.2 window and a local H.264 fixture through VideoToolbox and Syphon.
+The fixture supplies sample connection data and marker times. The local
+timer wrote the CSV without a running OBS session. Capture only the
+fixture window and check all three languages. Avoid live desktop captures
+that can include a receiver name, pairing code or private teaching material.
+
 ## Packaging a release
 
 The README download link expects `iPadCast-macOS-arm64.zip` on the latest
