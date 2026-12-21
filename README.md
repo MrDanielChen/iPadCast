@@ -9,6 +9,17 @@ displays the AirPlay stream and plays supported iPad audio. For recording,
 iPadCast also publishes the full decoded picture to Syphon and offers an
 optional OBS controller.
 
+<details>
+<summary><strong>Watch iPadCast in 48 seconds</strong></summary>
+
+https://github.com/user-attachments/assets/0a7dd4b3-6734-484b-a886-2367d970920e
+
+[Download the 4K demo](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-en.mp4) (MP4, 149 MB)
+
+Sample lesson and marker times. OBS saves the recording.
+
+</details>
+
 ## Download for Mac
 
 **[Download the Mac installer (PKG)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [ZIP archive](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [Release notes and checksums](https://github.com/MrDanielChen/iPadCast/releases/latest)

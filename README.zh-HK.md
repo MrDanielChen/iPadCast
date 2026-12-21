@@ -8,6 +8,17 @@ iPadCast 讓你在 Mac 上同步顯示 iPad 畫面。無論是寫筆記、畫圖
 
 如要錄製課堂或簡報，可透過 Syphon 將完整畫面傳送至 OBS，並直接在 iPadCast 控制錄影。
 
+<details>
+<summary><strong>觀看 48 秒 iPadCast 示範影片</strong></summary>
+
+https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
+
+[下載 4K 示範影片](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-HK.mp4) (MP4, 151 MB)
+
+影片中的教材和標記時間均為示例。錄影檔案由 OBS 儲存。
+
+</details>
+
 ## 下載及安裝
 
 **[下載 Mac 版安裝程式（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下載 ZIP 壓縮檔](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [版本說明及 SHA-256 校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)

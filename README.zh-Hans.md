@@ -6,6 +6,17 @@
 
 用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。Mac 通过 AirPlay 接收画面，播放受支持的 iPad 音频。需要录课时，iPadCast 可以通过 Syphon 把解码后的完整画面交给 OBS，也可以直接控制 OBS 录制。
 
+<details>
+<summary><strong>观看 48 秒 iPadCast 演示视频</strong></summary>
+
+https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
+
+[下载 4K 演示视频](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-Hans.mp4) (MP4, 147 MB)
+
+片中的课件和标记时间均为示例。录制文件由 OBS 保存。
+
+</details>
+
 ## 下载 Mac 版
 
 **[下载 Mac 版安装包（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下载 ZIP 压缩包](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [发行说明与 SHA-256 校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)

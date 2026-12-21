@@ -100,6 +100,12 @@ timer wrote the CSV without a running OBS session. Capture only the
 fixture window and check all three languages. Avoid live desktop captures
 that can include a receiver name, pairing code or private teaching material.
 
+The 48-second demo in each README uses a localized GitHub video attachment.
+Keep the attachment URL on a separate line with blank lines around it so
+GitHub embeds the player. The 4K originals belong to release v0.2.2. Use
+versioned links because later releases may only include the installers.
+Check the public players and compare all three asset digests after changes.
+
 ## Hong Kong localization
 
 Keep UI copy in the zh-HK column and the network prompt in zh-HK.lproj.
