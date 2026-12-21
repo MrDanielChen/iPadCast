@@ -31,7 +31,8 @@ struct Options: Equatable {
 }
 
 struct Metrics {
-    var dimensions = ""
+    var pictureSize: CGSize = .zero
+    var dimensions: String { "\(Int(pictureSize.width)) × \(Int(pictureSize.height))" }
     var codec = ""
     var fps = 0.0
     var mbps = 0.0
@@ -301,7 +302,7 @@ final class Engine: ObservableObject {
             if !testing && !active { event(Int32(LC_CONNECTED), "") }
         }
         lastTick = now
-        metrics = Metrics(dimensions: frames > 0 ? "\(stats.width) × \(stats.height)" : "",
+        metrics = Metrics(pictureSize: frames > 0 ? CGSize(width: Int(stats.width), height: Int(stats.height)) : .zero,
                           codec: testing ? "BGRA" : codec,
                           fps: Double(delta) / interval, mbps: Double(bytes) * 8 / interval / 1e6,
                           drops: stats.dropped, errors: stats.errors, client: stats.hasClients,

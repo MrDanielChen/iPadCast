@@ -12,6 +12,7 @@ struct MainView: View {
     @Binding var focus: Bool
     @Binding var pinned: Bool
     @State private var fullscreen = false
+    @State private var windowFit = WindowFit()
     @State private var lastFocus = false
     @State private var saveFailed = false
     @State private var details = false
@@ -36,6 +37,7 @@ struct MainView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var showPanel: Bool { controls && !focus }
     private var hasPicture: Bool { engine.metrics.frames > 0 }
+    private var fitPicture: Bool { focus && hasPicture }
 
     var body: some View {
         GeometryReader { geometry in
@@ -70,7 +72,7 @@ struct MainView: View {
             .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 1), value: showPanel)
         }
         .ignoresSafeArea(.container, edges: focus ? .top : [])
-        .frame(minWidth: 480, minHeight: 390)
+        .frame(minWidth: fitPicture ? 96 : 480, minHeight: fitPicture ? 96 : 390)
         .background {
             if focus && hasPicture { Color.black.ignoresSafeArea() }
             else { CastBackdrop() }
@@ -80,10 +82,20 @@ struct MainView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar(focus ? .hidden : .visible, for: .windowToolbar)
         .autoHideFullScreenToolbar()
+        .task(id: fullscreen ? nil : (fitPicture ? engine.metrics.pictureSize : CGSize.zero)) {
+            // Let SwiftUI update the toolbar and content minimum before resizing.
+            await Task.yield()
+            if !Task.isCancelled && !fullscreen { fitMirrorWindow() }
+        }
         .sheet(isPresented: $settings) { Preferences(options: engine.options) }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .alert(loc("Could not remember this iPad. You may need a code next time."), isPresented: $saveFailed) {
             Button(loc("OK")) { }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { event in
+            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window,
+                  windowFit.original != nil else { return }
+            window.resizeIncrements = NSSize(width: 1, height: 1)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
             guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window, !fullscreen else { return }
@@ -102,6 +114,17 @@ struct MainView: View {
         .onChange(of: warning) { _, value in
             if obs.recording && value != nil { NSApp.requestUserAttention(.informationalRequest) }
         }
+    }
+
+    private func fitMirrorWindow() {
+        guard let window = engine.mirror.surface?.window, !window.styleMask.contains(.fullScreen),
+              let screen = window.screen else { return }
+        let size = fitPicture ? engine.metrics.pictureSize : .zero
+        guard let frame = windowFit.frame(for: size, current: window.frame, screen: screen.visibleFrame) else { return }
+        // Setting unit increments clears the previous aspect constraint in AppKit.
+        window.resizeIncrements = NSSize(width: 1, height: 1)
+        window.setFrame(frame, display: true)
+        if windowFit.original != nil { window.aspectRatio = size }
     }
 
     private var picture: some View {

@@ -54,8 +54,12 @@ before opening software from a source you trust.
    remembers registered devices across restarts and route changes. If either
    device forgets the pairing, pair again.
 
-Double-click the picture to hide or restore the controls. To present a clean
-page, use the presentation options in the sending app. Goodnotes can send a
+Double-click the picture or press **⇧⌘H** to hide the controls. The window
+fits the incoming picture and adjusts when the iPad or iPhone rotates.
+Show the controls again to restore the previous window size. In full screen,
+the picture stays centered at its original aspect ratio.
+
+To present a clean page, use the presentation options in the sending app. Goodnotes can send a
 16:9 page while leaving its editing tools on the iPad. Other apps can send
 the whole iPad display. iPadCast preserves the aspect ratio.
 
