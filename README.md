@@ -11,14 +11,19 @@ optional OBS controller.
 
 ## Download for Mac
 
-**[Download iPadCast for Apple silicon (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · macOS 14 or later · [Release notes and checksum](https://github.com/MrDanielChen/iPadCast/releases/latest)
+**[Download the Mac installer (PKG)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [ZIP archive](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [Release notes and checksums](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
-Double-click the ZIP in Finder, then drag **iPadCast.app** to **Applications**.
-You can mirror without installing OBS or developer tools.
+Requires a Mac with Apple silicon running macOS 14 or later. Quit iPadCast
+before updating. You only need one of the two downloads.
 
-This build is signed ad hoc and hasn't been notarized by Apple. If macOS
-can't verify the developer, see [Apple's first-open guidance](https://support.apple.com/en-us/102445).
-Only choose **Open Anyway** if you trust the source and have verified the download.
+- **PKG** — Open the installer and follow the prompts to install iPadCast in Applications. Updates replace the copy in Applications and keep your settings and paired devices.
+- **ZIP** — Double-click the archive in Finder and drag **iPadCast.app** to **Applications**.
+
+OBS and developer tools are optional for mirroring. The installer is unsigned.
+The app in both downloads is signed ad hoc. Neither download is notarized,
+so macOS may block it. Check the SHA-256 checksum on the release page and
+read [Apple’s first-open guidance](https://support.apple.com/en-us/102445)
+before opening software from a source you trust.
 
 ## Start mirroring
 

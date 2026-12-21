@@ -8,11 +8,16 @@
 
 ## 下载 Mac 版
 
-**[下载 iPadCast（Apple 芯片版，ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · 需要 macOS 14 或更高版本 · [发行说明与校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)
+**[下载 Mac 版安装包（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下载 ZIP 压缩包](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [发行说明与 SHA-256 校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
-在“访达”中双击 ZIP 文件解压，将 **iPadCast.app** 拖入“应用程序”文件夹。只用来投屏时，无需安装 OBS 或开发工具。
+适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。两种安装方式任选其一。升级前请先退出 iPadCast。
 
-此版本采用临时签名（ad hoc），尚未经 Apple 公证。如果 macOS 提示无法验证开发者，请参阅 [Apple 的首次打开指南](https://support.apple.com/en-us/102445)。只有在信任下载来源并已核对文件校验值后，才选择“仍要打开”。
+- **安装包（PKG）**　双击安装包，按提示将 iPadCast 安装到“应用程序”文件夹。升级时会保留原有设置和配对信息。
+- **压缩包（ZIP）**　在“访达”中双击 ZIP 文件解压，将 **iPadCast.app** 拖入“应用程序”文件夹。
+
+只用来投屏时，无需安装 OBS 或开发工具。
+
+安装包未经签名，两种下载方式提供的应用均采用临时签名（ad hoc）。两者均未通过 Apple 公证，macOS 可能会阻止安装或打开。请先确认来源可信，核对发行说明中的 SHA-256 校验值，并参阅 [Apple 的首次打开指南](https://support.apple.com/zh-cn/102445)。
 
 ## 开始投屏
 

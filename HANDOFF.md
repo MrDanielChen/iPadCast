@@ -82,17 +82,32 @@ timer wrote the CSV without a running OBS session. Capture only the
 fixture window and check all three languages. Avoid live desktop captures
 that can include a receiver name, pairing code or private teaching material.
 
+## Hong Kong localization
+
+Keep UI copy in the zh-HK column and the network prompt in zh-HK.lproj.
+The installer uses zh-Hant.lproj for the Traditional Chinese script.
+Use 錄影 for recording. The standalone timer only stores markers and
+disabling microphone checks has no effect on the OBS mute state. Preserve
+the English keys, numeric placeholders, CSV values and OBS chapter names.
+Refresh the Hong Kong lesson screenshot when visible labels change.
+
 ## Packaging a release
 
-The README download link expects `iPadCast-macOS-arm64.zip` on the latest
-GitHub release. Build the tagged source in a clean directory. The linker
-leaves local paths in debug symbols, so run `xcrun strip -S` on the staged
-`Contents/MacOS/iPadCast` before signing the app again. Use
-`ditto -c -k --keepParent --norsrc` to preserve Syphon's symlinks.
-Download the published ZIP without credentials, compare its SHA-256 with
-the upload and run `codesign --verify --deep --strict` on the extracted app.
-The v0.1.0 and v0.2.0 ad hoc builds pass that check but fail Gatekeeper assessment.
-Keep the first-open guidance until a Developer ID build is notarized.
+Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
+The three READMEs use the stable asset names generated under
+`.build/releases/<version>/`. Always attach both PKG and ZIP to a release.
+The packaging script strips local debug paths, signs the staged app ad hoc
+and packages the same app twice. The PKG itself is unsigned. Neither
+download is notarized. Retain the first-open guidance. Validate the PKG
+with `installer -showChoicesXML -pkg "$pkg" -target /` and inspect its
+Distribution and PackageInfo with `pkgutil --expand-full`. Never enable
+relocation. A previously opened copy outside Applications could otherwise
+be updated instead. Increment the bundle build and release version together.
+
+Download both public assets without credentials and compare the SHA-256
+digests with the staged files. Check both extracted copies with
+`codesign --verify --deep --strict`. A valid ad hoc signature still fails
+Gatekeeper assessment.
 
 When comparing the staged bundle with the extracted ZIP, compare each
 symlink target without following it. Recursive diff can report a directory

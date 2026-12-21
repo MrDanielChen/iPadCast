@@ -1,0 +1,7 @@
+Start mirroring
+
+Open iPadCast in Applications. Allow Local Network access if prompted.
+
+Connect your unlocked iPad to your Mac with a USB data cable or join the same Wi-Fi network on both devices.
+
+On your iPad, open Control Center, tap Screen Mirroring and choose the name shown in iPadCast. The first time you connect, enter the code shown on your Mac.

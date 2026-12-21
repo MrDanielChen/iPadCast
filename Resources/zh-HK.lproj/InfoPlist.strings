@@ -1,1 +1,1 @@
-"NSLocalNetworkUsageDescription" = "讓 iPad 尋找這部 Mac，透過 USB 或 Wi-Fi 鏡像輸出螢幕畫面和音訊。";
+"NSLocalNetworkUsageDescription" = "iPadCast 需要取用本機網絡，讓 iPad 找到這部 Mac，並透過 USB 或 Wi-Fi 傳送畫面和聲音。";
