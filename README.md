@@ -30,6 +30,12 @@ before updating. You only need one of the two downloads.
 - **PKG** — Open the installer and follow the prompts to install iPadCast in Applications. Updates replace the copy in Applications and keep your settings and paired devices.
 - **ZIP** — Double-click the archive in Finder and drag **iPadCast.app** to **Applications**.
 
+iPadCast checks GitHub for the latest stable release at launch. Choose
+**iPadCast → Check for Updates…** to check again. If a newer version is
+available, click **Update…** in the idle window or open Settings. Use
+**Release Notes** to review the changes and checksums, then **Download Update**
+to download the installer in your browser. Quit iPadCast before installing.
+
 OBS and developer tools are optional for mirroring. The installer is unsigned.
 The app in both downloads is signed ad hoc. Neither download is notarized,
 so macOS may block it. Check the SHA-256 checksum on the release page and

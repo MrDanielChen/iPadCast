@@ -70,6 +70,17 @@ OBS accepted the audio offset	OBS 已套用聲畫同步設定	OBS 已应用音�
 OBS could not set the audio offset	未能更改 OBS 的聲畫同步設定	OBS 无法设置音频偏移量
 English	繁體中文（香港）	简体中文
 Settings…	設定…	设置…
+Check for Updates…	檢查更新…	检查更新…
+Check for Updates	檢查更新	检查更新
+Checking for updates…	正在檢查更新…	正在检查更新…
+Up to date	已是最新版本	已是最新版本
+Couldn’t check for updates	未能檢查更新	无法检查更新
+Try Again	再試一次	重试
+Update…	更新…	更新…
+Release Notes	版本說明	发行说明
+Download Update	下載更新	下载更新
+View Release on GitHub	在 GitHub 查看新版本	在 GitHub 上查看新版本
+Quit iPadCast before installing the update.	安裝更新前，請先退出 iPadCast。	安装更新前，请先退出 iPadCast。
 Mirror	鏡像輸出	投屏
 Turn receiver off	關閉接收器	关闭接收器
 Start receiver	啟動接收器	启动接收器

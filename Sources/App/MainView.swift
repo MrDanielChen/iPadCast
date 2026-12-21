@@ -6,6 +6,7 @@ struct MainView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var obs: OBSController
     @EnvironmentObject var loc: Language
+    @EnvironmentObject var updates: UpdateChecker
     @Binding var controls: Bool
     @Binding var settings: Bool
     @Binding var focus: Bool
@@ -134,6 +135,12 @@ struct MainView: View {
     }
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
+        if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
+           engine.pin.isEmpty, !obs.active {
+            ToolbarItem(placement: .primaryAction) {
+                Button(loc("Update…")) { settings = true }
+            }
+        }
         if engine.testing {
             ToolbarItem(placement: .primaryAction) {
                 Button(loc("Exit test card")) { engine.toggleTest() }

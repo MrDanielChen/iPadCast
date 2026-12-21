@@ -28,6 +28,8 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 - **安裝程式（PKG）**　按兩下安裝套件，按畫面指示將 iPadCast 安裝到「應用程式」資料夾。更新時，原有的設定和配對資料會保留。
 - **壓縮檔（ZIP）**　在 Finder 中按兩下 ZIP 檔案，將解壓後的 **iPadCast.app** 拖至「應用程式」資料夾。
 
+iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。先按「版本說明」查看更新內容和校驗碼，再按「下載更新」，透過瀏覽器下載安裝程式。安裝前請先退出 iPadCast。
+
 如只需鏡像輸出 iPad 畫面，毋須安裝 OBS 或開發工具。
 
 **首次開啟**　安裝套件未經簽署，兩個下載版本內的 app 均採用臨時簽署（ad hoc）。兩者尚未獲 Apple 公證，macOS 可能會阻止安裝或開啟。請先確認檔案來源可靠，核對版本說明所列的 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。

@@ -14,6 +14,7 @@ struct IPadCastApp: App {
     @StateObject private var engine = Engine()
     @StateObject private var obs = OBSController()
     @StateObject private var loc = Language()
+    @StateObject private var updates = UpdateChecker()
     @State private var controls = false
     @State private var settings = false
     @State private var focus = false
@@ -23,16 +24,26 @@ struct IPadCastApp: App {
         Window("iPadCast", id: "mirror") {
             MainView(controls: $controls, settings: $settings, focus: $focus, pinned: $pinned)
                 .environmentObject(engine).environmentObject(obs).environmentObject(loc)
+                .environmentObject(updates)
                 .environment(\.locale, loc.locale)
                 .onAppear {
                     delegate.engine = engine
                     engine.launch()
+                }
+                .task {
+                    if updates.state == .idle { await updates.check() }
                 }
         }
         .defaultSize(width: 1060, height: 698)
         .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button(loc("Check for Updates…")) {
+                    settings = true
+                    Task { await updates.check() }
+                }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button(loc("Settings…")) { settings = true }.keyboardShortcut(",")
             }

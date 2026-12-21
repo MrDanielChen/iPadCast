@@ -3,6 +3,8 @@ import SwiftUI
 struct Preferences: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var loc: Language
+    @EnvironmentObject var updates: UpdateChecker
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State var options: Options
@@ -14,12 +16,20 @@ struct Preferences: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(loc("Settings"))
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 26)
-                .padding(.top, 22)
-                .padding(.bottom, 8)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(loc("Settings"))
+                        .font(.title2.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(verbatim: versionStatus)
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                updateActions
+            }
+            .padding(.horizontal, 26)
+            .padding(.top, 22)
+            .padding(.bottom, 8)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
@@ -42,6 +52,39 @@ struct Preferences: View {
         .frame(width: 524, height: 556)
         .background { CastBackdrop() }
         .onAppear { selection = loc.choice }
+    }
+
+    private var versionStatus: String {
+        let installed = "iPadCast \(updates.installedVersion)"
+        switch updates.state {
+        case .idle, .checking: return installed
+        case .upToDate: return installed + " · " + loc("Up to date")
+        case .available(let release): return installed + " → " + release.version
+        case .failed: return installed + " · " + loc("Couldn’t check for updates")
+        }
+    }
+
+    @ViewBuilder private var updateActions: some View {
+        switch updates.state {
+        case .checking:
+            ProgressView(loc("Checking for updates…")).controlSize(.small)
+        case .available(let release):
+            if let download = release.download {
+                Button(loc("Release Notes")) { openURL(release.page) }
+                    .buttonStyle(.link)
+                Button(loc("Download Update")) { openURL(download) }
+                    .buttonStyle(CapsuleActionStyle(prominent: true))
+                    .help(loc("Quit iPadCast before installing the update."))
+            } else {
+                Button(loc("View Release on GitHub")) { openURL(release.page) }
+                    .buttonStyle(CapsuleActionStyle(prominent: true))
+            }
+        case .idle, .upToDate, .failed:
+            Button(updates.state == .failed ? loc("Try Again") : loc("Check for Updates")) {
+                Task { await updates.check() }
+            }
+            .buttonStyle(CapsuleActionStyle())
+        }
     }
 
     private var language: some View {

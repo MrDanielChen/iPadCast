@@ -8,6 +8,8 @@ swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pai
 .build/test-pairing
 swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
 .build/test-language
+swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
+.build/test-updates
 Tests/Receiver/run.sh
 python3 Tests/Audio/test.py
 python3 Tests/OBS/test.py
