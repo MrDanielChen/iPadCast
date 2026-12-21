@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .build
+swiftc -swift-version 5 Sources/App/Route.swift Tests/App/RouteTests.swift -o .build/test-route
+.build/test-route
+swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pairing
+.build/test-pairing
+swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
+.build/test-language
+Tests/Receiver/run.sh
+python3 Tests/Audio/test.py
+python3 Tests/OBS/test.py
+BENCHMARK=1 Tests/Video/run.sh
+Tests/Video/obs.sh
+for plist in Resources/Info.plist Resources/*.lproj/InfoPlist.strings; do plutil -lint "$plist"; done
+Scripts/build.sh

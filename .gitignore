@@ -1,0 +1,9 @@
+.build/
+.DS_Store
+*.app/
+*.dSYM/
+*.mov
+*.mkv
+*.mp4
+*.csv
+__pycache__/

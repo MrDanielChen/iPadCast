@@ -1,0 +1,175 @@
+--- a/lib/dns_sd/dns_sd.c
++++ b/lib/dns_sd/dns_sd.c
+@@ -23,0 +24 @@
++#include "Interface.h"
+@@ -140 +141 @@
+-    (void)sdRef; (void)flags; (void)errorCode; (void)name; (void)regtype; (void)domain; (void)context;
++    lc_service_name(name, errorCode);
+@@ -272 +273 @@
+-    uint32_t interface_index = 0;
++    uint32_t interface_index = lc_link_index;
+@@ -350 +351 @@
+-                                                          dnssd_register_dummy_callback,
++                                                          NULL,
+@@ -371 +372 @@
+-    uint32_t interface_index = 0;
++    uint32_t interface_index = lc_link_index;
+--- a/lib/netutils.c
++++ b/lib/netutils.c
+@@ -23,0 +24 @@
++#include "Interface.h"
+@@ -115,0 +117,4 @@
++    if ((!lc_wifi_dual && use_ipv6 != lc_link_ipv6) || !lc_link_index) {
++        errno = EAFNOSUPPORT;
++        return -1;
++    }
+@@ -151,47 +156,5 @@
+-    memset(&saddr, 0, sizeof(saddr));
+-    if (use_ipv6) {
+-        struct sockaddr_in6 *sin6ptr = (struct sockaddr_in6 *)&saddr;
+-
+-        /* Initialize sockaddr for bind */
+-        sin6ptr->sin6_family = family;
+-        sin6ptr->sin6_addr = in6addr_any;
+-        sin6ptr->sin6_port = htons(*port);
+-
+-#ifndef _WIN32
+-        int v6only = 1;
+-        /* Make sure we only listen to IPv6 addresses */
+-        setsockopt(server_fd, IPPROTO_IPV6, IPV6_V6ONLY,
+-                   (char *) &v6only, sizeof(v6only));
+-#endif
+-
+-        socklen = sizeof(*sin6ptr);
+-        ret = bind(server_fd, (struct sockaddr *)sin6ptr, socklen);
+-        if (ret == -1) {
+-            goto cleanup;
+-        }
+-
+-        ret = getsockname(server_fd, (struct sockaddr *)sin6ptr, &socklen);
+-        if (ret == -1) {
+-            goto cleanup;
+-        }
+-        *port = ntohs(sin6ptr->sin6_port);
+-    } else {
+-        struct sockaddr_in *sinptr = (struct sockaddr_in *)&saddr;
+-
+-        /* Initialize sockaddr for bind */
+-        sinptr->sin_family = family;
+-        sinptr->sin_addr.s_addr = INADDR_ANY;
+-        sinptr->sin_port = htons(*port);
+-
+-        socklen = sizeof(*sinptr);
+-        ret = bind(server_fd, (struct sockaddr *)sinptr, socklen);
+-        if (ret == -1) {
+-            goto cleanup;
+-        }
+-
+-        ret = getsockname(server_fd, (struct sockaddr *)sinptr, &socklen);
+-        if (ret == -1) {
+-            goto cleanup;
+-        }
+-        *port = ntohs(sinptr->sin_port);
+-    }
++    if (lc_bind_family(server_fd, *port, use_ipv6) != 0) goto cleanup;
++    socklen = sizeof(saddr);
++    if (getsockname(server_fd, (struct sockaddr *)&saddr, &socklen) != 0) goto cleanup;
++    *port = use_ipv6 ? ntohs(((struct sockaddr_in6 *)&saddr)->sin6_port)
++                     : ntohs(((struct sockaddr_in *)&saddr)->sin_port);
+@@ -217 +180 @@
+-    if (family != AF_INET && family != AF_INET6) {
++    if (!lc_link_index || (!lc_wifi_dual && family != (lc_link_ipv6 ? AF_INET6 : AF_INET))) {
+@@ -235,0 +199 @@
++            if (!lc_link_peer((const struct sockaddr_storage *)ptr->ai_addr)) continue;
+--- a/lib/httpd.c
++++ b/lib/httpd.c
+@@ -28,0 +29 @@
++#include "Interface.h"
+@@ -325 +326,4 @@
+-    assert (local_zone_id == remote_zone_id);
++    if ((lc_link_ipv6 && local_zone_id != lc_link_index) || lc_link_accept(fd, &remote_saddr) != 0) {
++        CLOSESOCKET(fd);
++        return 0;
++    }
+@@ -678,3 +682,5 @@
+-    httpd->server_fd4 = netutils_init_socket(port, 0, 0);
+-    if (httpd->server_fd4 == -1) {
+-        logger_log(httpd->logger, LOGGER_ERR, "Error initialising socket %d", SOCKET_GET_ERROR());
++    int listener = netutils_init_socket(port, lc_link_ipv6, 0);
++    httpd->server_fd4 = lc_link_ipv6 ? -1 : listener;
++    httpd->server_fd6 = lc_link_ipv6 ? listener : -1;
++    if (listener == -1 || listen(listener, backlog) != 0) {
++        if (listener != -1) CLOSESOCKET(listener);
+@@ -683,20 +688,6 @@
+-    }
+-    httpd->server_fd6 = netutils_init_socket(port, 1, 0);
+-        if (httpd->server_fd6 == -1) {
+-            logger_log(httpd->logger, LOGGER_WARNING, "Error initialising IPv6 socket %d", SOCKET_GET_ERROR());
+-            logger_log(httpd->logger, LOGGER_WARNING, "Continuing without IPv6 support");
+-        }
+-
+-    if (httpd->server_fd4 != -1 && listen(httpd->server_fd4, backlog) == -1) {
+-        logger_log(httpd->logger, LOGGER_ERR, "Error listening to IPv4 socket");
+-        CLOSESOCKET(httpd->server_fd4);
+-        CLOSESOCKET(httpd->server_fd6);
+-        MUTEX_UNLOCK(httpd->run_mutex);
+-        return -2;
+-    }
+-    if (httpd->server_fd6 != -1 && listen(httpd->server_fd6, backlog) == -1) {
+-        logger_log(httpd->logger, LOGGER_ERR, "Error listening to IPv6 socket");
+-        CLOSESOCKET(httpd->server_fd4);
+-        CLOSESOCKET(httpd->server_fd6);
+-        MUTEX_UNLOCK(httpd->run_mutex);
+-        return -2;
++    }
++    if (lc_wifi_dual) {
++        httpd->server_fd6 = netutils_init_socket(port, 1, 0);
++        if (httpd->server_fd6 >= 0 && listen(httpd->server_fd6, backlog)) {
++            CLOSESOCKET(httpd->server_fd6); httpd->server_fd6 = -1;
++        }
+@@ -735 +727 @@
+-    if (!httpd->running || httpd->joined) {
++    if (httpd->joined) {
+--- a/lib/raop_rtp.c
++++ b/lib/raop_rtp.c
+@@ -29,0 +30 @@
++#include "Interface.h"
+@@ -475,0 +477 @@
++                    if (!lc_link_peer(&saddr)) continue;
+@@ -845 +847 @@
+-    if (!raop_rtp->running || raop_rtp->joined) {
++    if (raop_rtp->joined) {
+--- a/lib/raop_rtp_mirror.c
++++ b/lib/raop_rtp_mirror.c
+@@ -29,0 +30 @@
++#include "Interface.h"
+@@ -255,0 +257,5 @@
++            if (lc_link_accept(stream_fd, &saddr) != 0) {
++                CLOSESOCKET(stream_fd);
++                stream_fd = -1;
++                continue;
++            }
+@@ -310,0 +317 @@
++                CLOSESOCKET(stream_fd);
+@@ -923,2 +929,0 @@
+-        CLOSESOCKET(raop_rtp_mirror->mirror_data_sock);
+-        raop_rtp_mirror_stop(raop_rtp_mirror);
+@@ -1008 +1013 @@
+-    if (!raop_rtp_mirror->running || raop_rtp_mirror->joined) {
++    if (raop_rtp_mirror->joined) {
+--- a/lib/raop_ntp.c
++++ b/lib/raop_ntp.c
+@@ -911 +911 @@
+-    if (!raop_ntp->running || raop_ntp->joined) {
++    if (raop_ntp->joined) {
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -720,3 +720,5 @@
+-        raop_stop_httpd(raop);
+-        pairing_destroy(raop->pairing);
+-        httpd_destroy(raop->httpd);
++        if (raop->httpd) {
++            raop_stop_httpd(raop);
++            pairing_destroy(raop->pairing);
++            httpd_destroy(raop->httpd);
++        }

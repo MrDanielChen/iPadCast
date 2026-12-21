@@ -1,0 +1,50 @@
+import SwiftUI
+import AVFoundation
+
+// A single display layer survives layout, full screen and route changes. The
+// SwiftUI view tree never carries individual video frames.
+final class MirrorLayer: @unchecked Sendable {
+    let layer = AVSampleBufferDisplayLayer()
+    private var format: CMVideoFormatDescription?
+    init() {
+        layer.videoGravity = .resizeAspect
+        layer.backgroundColor = NSColor.black.cgColor
+    }
+
+    // Called on the serial video queue.
+    func show(_ image: CVPixelBuffer) {
+        let renderer = layer.sampleBufferRenderer
+        if renderer.requiresFlushToResumeDecoding || renderer.status == .failed { renderer.flush() }
+        guard renderer.isReadyForMoreMediaData else { return }
+        if format == nil || !CMVideoFormatDescriptionMatchesImageBuffer(format!, imageBuffer: image) {
+            guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image,
+                                                                formatDescriptionOut: &format) == noErr else { return }
+        }
+        guard let format else { return }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+                                        decodeTimeStamp: .invalid)
+        var sample: CMSampleBuffer?
+        guard CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: image, formatDescription: format,
+                                                        sampleTiming: &timing, sampleBufferOut: &sample) == noErr,
+              let sample else { return }
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true) as? [NSMutableDictionary] {
+            attachments.first?[kCMSampleAttachmentKey_DisplayImmediately] = true
+        }
+        renderer.enqueue(sample)
+    }
+    // Called after LCVideoReset has drained the video queue.
+    func clear() {
+        layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
+    }
+}
+
+struct MirrorSurface: NSViewRepresentable {
+    let mirror: MirrorLayer
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.layer = mirror.layer
+        view.wantsLayer = true
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) {}
+}

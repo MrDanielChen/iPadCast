@@ -1,0 +1,65 @@
+import AppKit
+import SwiftUI
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var engine: Engine?
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationWillTerminate(_ notification: Notification) { engine?.shutdown() }
+    func applicationDidFinishLaunching(_ notification: Notification) { NSApp.activate(ignoringOtherApps: true) }
+}
+
+@main
+struct IPadCastApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @StateObject private var engine = Engine()
+    @StateObject private var obs = OBSController()
+    @StateObject private var loc = Language()
+    @State private var controls = false
+    @State private var settings = false
+    @State private var focus = false
+    @State private var pinned = false
+
+    var body: some Scene {
+        Window("iPadCast", id: "mirror") {
+            MainView(controls: $controls, settings: $settings, focus: $focus, pinned: $pinned)
+                .environmentObject(engine).environmentObject(obs).environmentObject(loc)
+                .environment(\.locale, loc.locale)
+                .preferredColorScheme(.dark)
+                .onAppear {
+                    delegate.engine = engine
+                    engine.launch()
+                }
+        }
+        .defaultSize(width: 1060, height: 698)
+        .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button(loc("Settings…")) { settings = true }.keyboardShortcut(",")
+            }
+            CommandMenu(loc("Mirror")) {
+                Button(engine.enabled ? loc("Turn receiver off") : loc("Start receiver")) { engine.toggle() }
+                Button(loc("Restart receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing)
+                Divider()
+                Button(engine.testing ? loc("Exit test card") : loc("Show test card")) { engine.toggleTest() }
+                    .keyboardShortcut("t", modifiers: [.command, .shift]).disabled(engine.active || obs.recording)
+                Button(engine.muted ? loc("Unmute") : loc("Mute")) { engine.muted.toggle() }
+                    .keyboardShortcut("m", modifiers: [.command, .shift])
+                Toggle(loc("Always on top"), isOn: $pinned).keyboardShortcut("p", modifiers: [.command, .shift])
+                Toggle(loc("Hide controls"), isOn: $focus).keyboardShortcut("h", modifiers: [.command, .shift])
+                Button(loc("Full screen")) { NSApp.mainWindow?.toggleFullScreen(nil) }
+                    .keyboardShortcut("f", modifiers: [.command, .control])
+            }
+            CommandMenu(loc("Recording")) {
+                Button(loc("Recording tools")) { controls.toggle(); focus = false }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                Divider()
+                Button(loc("Example")) { obs.mark(.example) }.keyboardShortcut("1", modifiers: [.command, .option])
+                    .disabled(!obs.active || obs.paused)
+                Button(loc("Retake")) { obs.mark(.retake) }.keyboardShortcut("2", modifiers: [.command, .option])
+                    .disabled(!obs.active || obs.paused)
+                Button(loc("Slip")) { obs.mark(.mistake) }.keyboardShortcut("3", modifiers: [.command, .option])
+                    .disabled(!obs.active || obs.paused)
+            }
+        }
+    }
+}

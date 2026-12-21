@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>CFBundleName</key><string>iPadCast</string>
+    <key>CFBundleDisplayName</key><string>iPadCast</string>
+    <key>CFBundleIdentifier</key><string>com.mrdanielchen.iPadCast</string>
+    <key>CFBundleExecutable</key><string>iPadCast</string>
+    <key>CFBundleIconFile</key><string>iPadCast</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.1.0</string>
+    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>en</string><string>zh-HK</string><string>zh-Hans</string></array>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+    <key>NSHighResolutionCapable</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSBonjourServices</key><array><string>_airplay._tcp</string><string>_raop._tcp</string></array>
+    <key>NSLocalNetworkUsageDescription</key><string>Let your iPad discover this Mac and mirror its display and audio over USB or Wi-Fi.</string>
+</dict></plist>

@@ -1,2 +1,100 @@
-# LessonCast
-macOS 录课工具 · iPad 有线 AirPlay、Syphon 画面输出与 OBS 录制标记
+# iPadCast
+
+Mirror an iPad on a Mac for presentations, teaching or everyday use. The Mac
+displays the AirPlay stream and plays supported iPad audio. For recording,
+iPadCast also publishes the full decoded picture to Syphon and offers an
+optional OBS controller.
+
+## Start mirroring
+
+1. Launch iPadCast. Allow Local Network access if macOS asks.
+2. Connect an unlocked iPad with a data cable and trust the Mac, or join the
+   same Wi-Fi network on both devices.
+3. On the iPad, choose **Control Center → Screen Mirroring** and select the
+   name shown by iPadCast. It defaults to the Mac's computer name. Choose a
+   distinct name in Settings if another receiver has the same name.
+4. Enter the code displayed on the Mac for the first pairing. The receiver
+   remembers registered devices across restarts and route changes. If either
+   device forgets the pairing, pair again.
+
+Double-click the picture to hide or restore the controls. To present a clean
+page, use the presentation options in the sending app. Goodnotes can send a
+16:9 page while leaving its editing tools on the iPad. Other apps can send
+the whole iPad display. iPadCast preserves the aspect ratio.
+
+**Prefer USB** uses AirPlay over the iPad's USB network interface. When that
+link disappears, iPadCast automatically starts listening on Wi-Fi. The
+existing video session can end. If the picture stops, reselect the same
+Mac from Screen Mirroring. A live wireless presentation continues if you
+plug the cable back in. Choose **Wi-Fi only** before connecting if you
+expect to move around with the iPad. **USB only** disables wireless fallback.
+
+## Controls
+
+| Action | Shortcut |
+| --- | --- |
+| Settings | ⌘, |
+| Full screen | ⌃⌘F |
+| Hide controls | ⇧⌘H |
+| Always on top | ⇧⌘P |
+| Mute iPad audio | ⇧⌘M |
+| Test card while idle | ⇧⌘T |
+| Recording tools | ⇧⌘R |
+| Mark example, retake or slip | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
+
+The interface follows the system's preferred languages. Settings also offers
+English, Traditional Chinese (Hong Kong) and Simplified Chinese. Changing
+the language alone keeps the current session running.
+
+By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
+enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
+chooses the actual stream. The status bar reports the received dimensions,
+codec, frame rate, video bitrate, decoder drops and Syphon client status.
+Static pages can produce very few new frames.
+
+## Recording
+
+In OBS add a Syphon client source and select **iPadCast**. The video feed
+excludes the Mac window, controls and warnings. OBS writes the recording.
+Set up audio separately and check a short recording before class. The
+tested configuration uses OBS 33.0.3 with OpenGL.
+
+The optional controller uses OBS WebSocket on the same Mac. It includes
+a recording timer, microphone and disk warnings, audio offset adjustment,
+a checklist and chapter markers with a CSV backup. The standalone marker
+timer works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
+
+## Build on macOS
+
+Use macOS 14 or later, a Metal-capable Mac, the macOS Command Line Tools
+with Swift 6 and a local OBS installation containing Syphon.framework.
+The build downloads pinned receiver sources, verifies their checksums
+and compiles them under `.build/`. The first build needs internet access.
+The resulting app embeds Syphon and can mirror without OBS running.
+
+```sh
+Scripts/build.sh
+open .build/iPadCast.app
+```
+
+The script signs the local build ad hoc. It is intended for development
+on the build Mac. For an alternative framework directory, set
+`OBS_FRAMEWORKS` to the folder containing Syphon.framework.
+
+## Verify
+
+Run `Scripts/test.sh` in a logged-in graphical session with Python 3.10+,
+aiohttp, FFmpeg with libx264 and libx265, ffprobe and OBS 33.0.3 in
+Applications. Tests cover routing, pairing persistence, languages, local
+receiver sockets, audio decoding, simulated OBS control, VideoToolbox,
+Syphon, the actual OBS Syphon plugin and app signatures.
+
+For a sender-side test, run
+`swift Scripts/ColorChart.swift .build/iPadCast-sRGB.png` after building.
+Open the original PNG in Photos on the iPad in landscape. The first three
+rows contain labeled sRGB values. Compare the centers of the patches, then
+check the fine lines separately. The in-app test card exercises the Mac
+output path only.
+
+See [handoff and validation](HANDOFF.md), [receiver dependencies and
+local storage](THIRD-PARTY-receiver.md) and [Syphon notices](THIRD-PARTY-video.md).

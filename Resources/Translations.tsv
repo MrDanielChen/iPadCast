@@ -1,0 +1,153 @@
+en	zh-HK	zh-Hans
+Prefer USB	優先使用 USB	优先使用 USB
+USB only	只使用 USB	仅使用 USB
+Wi-Fi only	只使用 Wi-Fi	仅使用 Wi-Fi
+Starting receiver	正在啟動接收器	正在启动接收器
+Metal or Syphon could not start	無法啟動 Metal 或 Syphon	无法启动 Metal 或 Syphon
+Test card	測試圖	测试图
+Receiver off	接收器已關閉	接收器已关闭
+Connect your iPad by USB	請用 USB 連接 iPad	请用 USB 连接 iPad
+Connect this Mac to Wi-Fi	請將這部 Mac 連接至 Wi-Fi	请将这台 Mac 接入 Wi-Fi
+Connect by USB or Wi-Fi	請透過 USB 或 Wi-Fi 連接	请通过 USB 或 Wi-Fi 连接
+Ready to mirror	已準備好接收鏡像畫面	已准备好接收投屏
+Receiving video	正在接收影片	正在接收视频
+Waiting for iPad	正在等候 iPad	正在等待 iPad
+Enter this code on your iPad	請在 iPad 輸入此代碼	请在 iPad 上输入此代码
+iPad connected	已連接 iPad	已连接 iPad
+Mirroring stopped. Waiting for iPad.	鏡像輸出已停止，正在等候 iPad。	投屏已停止，正在等待 iPad。
+iPad paused mirroring.	iPad 已暫停鏡像輸出。	iPad 已暂停投屏。
+Unable to open a media port. Reconnect your iPad.	無法開啟媒體連接埠，請重新連接 iPad。	无法打开媒体端口，请重新连接 iPad。
+Check the receiver name, resolution, and frame rate.	請檢查接收器名稱、解像度及影格率。	请检查接收器名称、分辨率和帧率。
+Wi-Fi has no usable IPv4 address.	Wi-Fi 沒有可用的 IPv4 位址。	Wi-Fi 没有可用的 IPv4 地址。
+The iPad USB interface has no usable IPv6 address.	iPad 的 USB 介面沒有可用的 IPv6 位址。	iPad 的 USB 接口没有可用的 IPv6 地址。
+Unable to initialize Bonjour.	無法初始化 Bonjour。	无法初始化 Bonjour。
+Unable to initialize the AirPlay receiver.	無法初始化 AirPlay 接收器。	无法初始化 AirPlay 接收器。
+Unable to start AirPlay pairing.	無法開始 AirPlay 配對。	无法开始 AirPlay 配对。
+Unable to listen on this network interface.	無法在此網絡介面接收連線。	无法在此网络接口上接受连接。
+Bonjour registration failed. Check Local Network access.	Bonjour 註冊失敗，請檢查「本機網絡」權限。	Bonjour 注册失败，请检查“本地网络”权限。
+Muted	已靜音	已静音
+Unsupported audio	不支援此音訊格式	不支持此音频格式
+Audio decode error	音訊解碼失敗	音频解码失败
+Audio output unavailable	音訊輸出無法使用	音频输出不可用
+Unsupported OBS message	不支援此 OBS 訊息	不支持此 OBS 消息
+Incorrect OBS password. Reconnect to try again.	OBS 密碼不正確，請重新連線後再試。	OBS 密码错误，请重新连接后再试。
+Use OBS WebSocket 5.x	請使用 OBS WebSocket 5.x	请使用 OBS WebSocket 5.x
+Check OBS WebSocket and port	請檢查 OBS WebSocket 及連接埠	请检查 OBS WebSocket 和端口
+OBS timed out	等候 OBS 回應逾時	等待 OBS 响应超时
+Invalid response. Check the OBS port.	回應無效，請檢查 OBS 連接埠。	响应无效，请检查 OBS 端口。
+Enter your OBS WebSocket password	請輸入 OBS WebSocket 密碼	请输入 OBS WebSocket 密码
+OBS disconnected	未連接 OBS	未连接 OBS
+Use a port from 1 to 65535	請輸入 1 至 65535 的連接埠號碼	请输入 1 到 65535 之间的端口号
+Connecting to OBS…	正在連接 OBS…	正在连接 OBS…
+Checking recording status…	正在檢查錄製狀態…	正在检查录制状态…
+Connection lost. New markers use estimated times.	連線中斷，新標記會使用估算時間。	连接中断，新标记将使用估算时间。
+Retrying in {}s	{} 秒後重試	{} 秒后重试
+Timer only. Start recording separately in OBS.	只啟動了計時器，請另行在 OBS 開始錄製。	仅启动了计时器，请另行在 OBS 中开始录制。
+Timer stopped. OBS recording is unchanged.	計時器已停止，OBS 錄製狀態維持不變。	计时器已停止，OBS 录制状态不变。
+Start a recording or timer first	請先開始錄製或啟動計時器	请先开始录制或启动计时器
+Resume recording to mark	請先繼續錄製，再加入標記	请先继续录制，再添加标记
+Example {}	例題 {}	例题 {}
+Retake	重講	重讲
+Slip	口誤	口误
+Estimated	估算	估算
+Local	本機	本地
+CSV saved	已儲存 CSV	已保存 CSV
+CSV write failed. Check space and Movies access.	無法寫入 CSV，請檢查磁碟空間及「影片」資料夾的權限。	无法写入 CSV，请检查磁盘空间和“影片”文件夹权限。
+OBS accepted the chapter	OBS 已加入章節	OBS 已添加章节
+CSV only	只儲存了 CSV	仅保存了 CSV
+OBS rejected the chapter	OBS 拒絕加入章節	OBS 拒绝添加章节
+OBS rejected the command. Check recording settings.	OBS 拒絕執行指令，請檢查錄製設定。	OBS 拒绝执行命令，请检查录制设置。
+Cannot read OBS recording status	無法讀取 OBS 錄製狀態	无法读取 OBS 录制状态
+OBS connected	已連接 OBS	已连接 OBS
+Reconnected. Review markers made offline.	已重新連線，請核對離線期間加入的標記。	已重新连接，请核对离线期间添加的标记。
+OBS is idle. Timer stopped.	OBS 未在錄製，計時器已停止。	OBS 未在录制，计时器已停止。
+OBS recording stopped	OBS 已停止錄製	OBS 已停止录制
+No change detected. Check OBS.	未偵測到變更，請檢查 OBS。	未检测到变化，请检查 OBS。
+Input missing. Select a microphone in OBS.	找不到輸入來源，請在 OBS 選擇咪高峰。	找不到输入源，请在 OBS 中选择麦克风。
+Choose an available OBS audio input first	請先選擇可用的 OBS 音訊輸入	请先选择可用的 OBS 音频输入
+Offset range is −950 to 20000 ms	偏移量範圍為 −950 至 20000 毫秒	偏移量范围为 −950 至 20000 毫秒
+OBS accepted the audio offset	OBS 已套用音訊偏移量	OBS 已应用音频偏移量
+OBS could not set the audio offset	OBS 無法設定音訊偏移量	OBS 无法设置音频偏移量
+English	繁體中文（香港）	简体中文
+Settings…	設定…	设置…
+Mirror	鏡像輸出	投屏
+Turn receiver off	關閉接收器	关闭接收器
+Start receiver	啟動接收器	启动接收器
+Restart receiver	重新啟動接收器	重启接收器
+Exit test card	退出測試圖	退出测试图
+Show test card	顯示測試圖	显示测试图
+Unmute	取消靜音	取消静音
+Mute	靜音	静音
+Always on top	視窗置頂	窗口置顶
+Hide controls	隱藏控制項	隐藏控件
+Full screen	全螢幕	全屏
+Recording	錄製	录制
+Recording tools	錄製工具	录制工具
+Example	例題	例题
+No new frames for 6 seconds	畫面已 6 秒沒有更新	画面已 6 秒未更新
+Recording without a mirror signal	正在錄製，但未收到鏡像訊號	正在录制，但未收到投屏信号
+Check microphone · silent or muted	請檢查咪高峰，未收到聲音或已靜音	请检查麦克风，未收到声音或已静音
+Less than 5 GB left on the recording drive	錄製磁碟的可用空間不足 5 GB	录制磁盘的可用空间不足 5 GB
+Cannot decode video. Try H.264.	無法解碼影片，請嘗試使用 H.264。	无法解码视频，请尝试使用 H.264。
+iPad display	iPad 螢幕	iPad 屏幕
+Mirroring	正在鏡像輸出	正在投屏
+Paused	已暫停	已暂停
+Timer	計時器	计时器
+Mirror your iPad	顯示 iPad 畫面	将 iPad 投屏到 Mac
+On your iPad, open Control Center and tap Screen Mirroring.	在 iPad 開啟「控制中心」，點一下「螢幕鏡像輸出」。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”。
+USB disconnected. Wi-Fi is ready. Select this Mac again if needed.	USB 已中斷連接，Wi-Fi 已就緒。如有需要，請重新選擇這部 Mac。	USB 已断开，Wi-Fi 已就绪。必要时请重新选择这台 Mac。
+Keep both devices on the same Wi-Fi network.	請將兩部裝置連接至同一個 Wi-Fi 網絡。	请将两台设备连接到同一个 Wi-Fi 网络。
+Connection settings	連線設定	连接设置
+Requested	要求規格	请求规格
+Dropped	丟失影格	丢帧
+Syphon connected	Syphon 已連接	Syphon 已连接
+Syphon ready	Syphon 已就緒	Syphon 已就绪
+In OBS, add a Syphon Client and choose iPadCast.	在 OBS 加入「Syphon 用戶端」來源，然後選擇 iPadCast。	在 OBS 中添加“Syphon客户端”来源，然后选择 iPadCast。
+Settings	設定	设置
+Language	語言	语言
+System default	跟隨系統	跟随系统
+Connection	連線方式	连接方式
+Resolution	解像度	分辨率
+Frame rate	影格率	帧率
+Video	影片	视频
+Allow HEVC when available	可用時允許使用 HEVC	可用时允许使用 HEVC
+Prefer USB switches to Wi-Fi when the cable disconnects. A new AirPlay session may require another tap on the iPad.	選用「優先使用 USB」時，拔除連接線後會切換至 Wi-Fi。你可能需要在 iPad 重新選擇 AirPlay 接收器。	选择“优先使用 USB”后，拔线时会切换至 Wi-Fi。你可能需要在 iPad 上重新选择 AirPlay 接收器。
+Your iPad chooses the actual resolution and frame rate. Changing the connection or video settings restarts the receiver.	實際解像度及影格率由 iPad 決定。更改連線或影片設定會重新啟動接收器。	实际分辨率和帧率由 iPad 决定。更改连接或视频设置会重启接收器。
+Double-click the picture to hide or restore controls.	按兩下畫面即可隱藏或顯示控制項。	双击画面即可隐藏或显示控件。
+Cancel	取消	取消
+Apply	套用	应用
+Stop recording in OBS?	要停止 OBS 錄製嗎？	要停止 OBS 录制吗？
+Stop recording	停止錄製	停止录制
+Disconnect	中斷連線	断开连接
+Enable WebSocket Server in OBS → Tools.	在 OBS「工具」中啟用 WebSocket 伺服器。	在 OBS 的“工具”中开启 WebSocket 服务器。
+Port	連接埠	端口
+Password	密碼	密码
+Connect	連接	连接
+Timer only	只計時	仅计时
+Stop timer	停止計時	停止计时
+Resume	繼續錄製	继续录制
+Pause	暫停錄製	暂停录制
+Start recording	開始錄製	开始录制
+Start marker timer	開始標記計時	开始标记计时
+Microphone	咪高峰	麦克风
+Off	關閉	关闭
+Input level	輸入電平	输入电平
+Audio sync	聲畫同步	音画同步
+Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms per frame at 30 fps.	試錄時輕敲螢幕。若聲音比畫面早，錄影速度為 30 fps 時，每相差一格就將咪高峰延遲 33 毫秒。	试录时轻敲屏幕。若声音早于画面，在 30 fps 下每相差一帧，就将麦克风延迟 33 毫秒。
+Offset	偏移量	偏移量
+Apply to OBS	套用至 OBS	应用到 OBS
+Markers	標記	标记
+Show CSV	顯示 CSV 檔案	显示 CSV 文件
+Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.	標記會儲存為 CSV 檔案。如需在 OBS 加入章節，請選用 Hybrid MP4。	标记会保存为 CSV 文件。如需在 OBS 中添加章节，请选择 Hybrid MP4。
+Focus on · notifications hidden	已開啟專注模式並隱藏通知	已开启专注模式并隐藏通知
+Split View and Stage Manager off	已關閉分割顯示及幕前調度	已关闭分屏和台前调度
+Goodnotes presenter page · 16:9	Goodnotes 演示者頁面為 16:9	Goodnotes 演示者页面为 16:9
+OBS source fits canvas · no filters	OBS 來源符合畫布大小，沒有濾鏡	OBS 来源已适配画布，未加滤镜
+Check mic, format and free space	已檢查咪高峰、錄製格式及可用空間	已检查麦克风、录制格式和可用空间
+Preflight	錄製前檢查	录制前检查
+Could not save this Mac’s pairing identity.	無法儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
+Could not remember this iPad. You may need a code next time.	未能記住這部 iPad，下次可能須再次輸入代碼。	未能记住这台 iPad，下次可能需要重新输入代码。
+OK	好	好
+Receiver name	接收器名稱	接收器名称
+Leave blank to use the Mac’s computer name.	留空以使用 Mac 的電腦名稱。	留空则使用 Mac 的电脑名称。
+Use 50 bytes or fewer for the receiver name.	接收器名稱最多可用 50 個位元組。	接收器名称最多可用 50 个字节。
