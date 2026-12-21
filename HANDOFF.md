@@ -28,6 +28,24 @@ soak, sustained 4K output and an AirServer performance comparison
 remain open. A short video benchmark measures decode through Syphon
 publication only. Run it again on the target machine before a long take.
 
+## Window and controls in 0.2
+
+- A binary linked with the 15.5 SDK kept the tighter legacy corners on
+  macOS 26. Rebuilding with the 26.5 SDK and a standard unified toolbar
+  restored the larger system window curvature. Check the binary with
+  `xcrun vtool -show-build`. Avoid hard-coding a window mask. See
+  [Apple’s AppKit guidance](https://developer.apple.com/videos/play/wwdc2025/310/).
+- Grouped forms introduced redundant borders inside the glass. Keep one
+  inspector with 12 pt insets and a concentric clip and material. Check
+  both appearances, the keyboard focus ring and VoiceOver checkbox roles.
+  Test opening the panel twice and toggling presentation mode. Neither
+  should clear the checklist. Avoid applying glass to the mirror.
+- Short local comparison with optimized builds and the same synthetic
+  1440p30 test card, inspector closed, receiver discovery disabled.
+  Median process CPU and RSS across 15 samples went from 8.6% of one core
+  and 141.3 MiB to 9.8% and 149.5 MiB. These figures include the visible
+  window. They do not measure the cost of a live iPad or a long recording.
+
 ## Implementation notes
 
 - The USB link is an IPv6 network interface. Do not hard-code a BSD

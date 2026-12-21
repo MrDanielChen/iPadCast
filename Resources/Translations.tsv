@@ -93,11 +93,9 @@ iPad display	iPad 螢幕	iPad 屏幕
 Mirroring	正在鏡像輸出	正在投屏
 Paused	已暫停	已暂停
 Timer	計時器	计时器
-Mirror your iPad	顯示 iPad 畫面	将 iPad 投屏到 Mac
 On your iPad, open Control Center and tap Screen Mirroring.	在 iPad 開啟「控制中心」，點一下「螢幕鏡像輸出」。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”。
 USB disconnected. Wi-Fi is ready. Select this Mac again if needed.	USB 已中斷連接，Wi-Fi 已就緒。如有需要，請重新選擇這部 Mac。	USB 已断开，Wi-Fi 已就绪。必要时请重新选择这台 Mac。
 Keep both devices on the same Wi-Fi network.	請將兩部裝置連接至同一個 Wi-Fi 網絡。	请将两台设备连接到同一个 Wi-Fi 网络。
-Connection settings	連線設定	连接设置
 Requested	要求規格	请求规格
 Dropped	丟失影格	丢帧
 Syphon connected	Syphon 已連接	Syphon 已连接
@@ -151,3 +149,18 @@ OK	好	好
 Receiver name	接收器名稱	接收器名称
 Leave blank to use the Mac’s computer name.	留空以使用 Mac 的電腦名稱。	留空则使用 Mac 的电脑名称。
 Use 50 bytes or fewer for the receiver name.	接收器名稱最多可用 50 個位元組。	接收器名称最多可用 50 个字节。
+Show controls	顯示控制項	显示控件
+Exit full screen	離開全螢幕	退出全屏
+Receiver	接收器	接收器
+Video Quality	影片品質	视频质量
+The iPad chooses the final resolution and frame rate.	iPad 會決定實際解像度和影格率。	iPad 会决定实际分辨率和帧率。
+Applying these changes restarts the receiver.	套用這些變更會重新啟動接收器。	应用这些更改会重启接收器。
+Stream details	串流資料	视频流详情
+Bitrate	位元速率	码率
+Codec	編解碼器	编解码器
+If USB disconnects, this Mac switches to Wi-Fi. You may need to select it again on your iPad.	拔線後，Mac 會轉用 Wi-Fi。你可能需要在 iPad 再次選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。你可能需要在 iPad 上重新选择这台 Mac。
+Connection Settings…	連線設定⋯	连接设置…
+Close recording tools	關閉錄製工具	关闭录制工具
+Expanded	已展開	已展开
+Collapsed	已收合	已折叠
+On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」→「螢幕鏡像輸出」選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。

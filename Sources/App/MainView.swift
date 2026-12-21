@@ -2,12 +2,6 @@ import SwiftUI
 
 extension Notification.Name { static let pairingSaveFailed = Notification.Name("PairingSaveFailed") }
 
-extension Color {
-    static let ink = Color(red: 0.064, green: 0.076, blue: 0.094)
-    static let frost = Color(red: 0.41, green: 0.91, blue: 0.82)
-    static let mist = Color(red: 0.68, green: 0.72, blue: 0.77)
-}
-
 struct MainView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var obs: OBSController
@@ -19,6 +13,8 @@ struct MainView: View {
     @State private var fullscreen = false
     @State private var lastFocus = false
     @State private var saveFailed = false
+    @State private var details = false
+    @State private var loadedPanel = false
 
     private var warning: String? {
         if obs.recording && engine.metrics.stale { return loc("No new frames for 6 seconds") }
@@ -29,48 +25,72 @@ struct MainView: View {
         return nil
     }
 
+    private var subtitle: String {
+        let state = engine.testing ? loc("Test card") : engine.active ? loc("Mirroring") :
+            engine.ready ? loc("Ready to mirror") : loc(engine.status)
+        guard let link = engine.link else { return state }
+        return state + " · " + link.title
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var showPanel: Bool { controls && !focus }
+    private var hasPicture: Bool { engine.metrics.frames > 0 }
+
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                if !focus { toolbar }
-                ZStack {
-                    Color.black
-                    MirrorSurface(mirror: engine.mirror).accessibilityLabel(loc("iPad display"))
-                    if engine.metrics.frames == 0 { waiting }
-                    if !focus, let warning {
-                        VStack {
-                            Spacer()
-                            Label(warning, systemImage: "exclamationmark.triangle.fill").font(.headline)
-                                .foregroundStyle(Color.orange).padding(12).background(.black.opacity(0.85), in: Capsule())
-                                .padding(.bottom, 20)
-                        }
-                    }
+        GeometryReader { geometry in
+            let narrow = geometry.size.width < 820
+            let width = min(372, max(332, geometry.size.width * 0.33))
+            ZStack(alignment: .trailing) {
+                picture
+                    .padding(.trailing, showPanel && !narrow ? width + 8 : 0)
+                    .accessibilityHidden(showPanel && narrow)
+                if narrow && showPanel {
+                    Color.black.opacity(0.13)
+                        .onTapGesture { controls = false }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) { focus.toggle() }
-                .onExitCommand { focus = false }
-                .accessibilityAction(named: Text(loc("Hide controls"))) { focus.toggle() }
-                if !focus { footer }
-            }.frame(minWidth: 580, minHeight: 404)
-            if controls && !focus {
-                Divider()
-                RecordingView().frame(width: 330)
+                // Load on first use, then keep the checklist and draft fields between visits.
+                if showPanel || loadedPanel {
+                    RecordingView(isPresented: $controls)
+                        .frame(width: width - 16)
+                        .frame(maxHeight: .infinity)
+                        .recordingPanel()
+                        .padding(.trailing, 12)
+                        .padding(.vertical, 12)
+                        .offset(x: showPanel || reduceMotion ? 0 : width + 16)
+                        .opacity(showPanel ? 1 : 0)
+                        .allowsHitTesting(showPanel)
+                        .disabled(!showPanel)
+                        .accessibilityHidden(!showPanel)
+                        .transition(reduceMotion ? .identity : .move(edge: .trailing).combined(with: .opacity))
+                        .onAppear { loadedPanel = true }
+                }
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 1), value: showPanel)
         }
-        .background(Color.ink).tint(.frost)
-        .sheet(isPresented: $settings) { Preferences(options: engine.options) }
+        .ignoresSafeArea(.container, edges: focus ? .top : [])
+        .frame(minWidth: 480, minHeight: 390)
+        .background {
+            if focus && hasPicture { Color.black.ignoresSafeArea() }
+            else { CastBackdrop() }
+        }
+        .navigationSubtitle(subtitle)
+        .toolbar { tools }
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar(focus ? .hidden : .visible, for: .windowToolbar)
+        .sheet(isPresented: $settings) { Preferences(options: engine.options) }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .alert(loc("Could not remember this iPad. You may need a code next time."), isPresented: $saveFailed) {
             Button(loc("OK")) { }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
+            guard event.object as? NSWindow === NSApp.mainWindow else { return }
             fullscreen = true
             lastFocus = focus
             focus = true
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
+            guard event.object as? NSWindow === NSApp.mainWindow else { return }
             fullscreen = false
             focus = lastFocus
         }
@@ -82,117 +102,213 @@ struct MainView: View {
         }
     }
 
-    private func tool(_ label: String, _ icon: String, selected: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Image(systemName: icon).font(.system(size: 15, weight: .medium))
-                .frame(width: 30, height: 28).contentShape(Rectangle()) }
-            .foregroundStyle(selected ? Color.frost : .white)
-            .buttonStyle(.borderless)
-            .accessibilityLabel(label).help(label)
-    }
-    private var toolbar: some View {
-        HStack(spacing: 8) {
-            Circle().fill(engine.active || engine.testing ? Color.frost : engine.ready ? .blue : Color.mist)
-                .frame(width: 8, height: 8)
-            Text(engine.active ? loc("Mirroring") : loc(engine.status)).font(.headline).lineLimit(1)
-            if let link = engine.link {
-                Label(link.title, systemImage: link.wifi ? "wifi" : "cable.connector")
-                    .font(.callout.weight(.medium)).foregroundStyle(Color.frost).fixedSize()
-                    .help(link.name)
+    private var picture: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                MirrorSurface(mirror: engine.mirror)
+                    .accessibilityLabel(loc("iPad display"))
+                    .accessibilityHidden(!hasPicture)
+                    .opacity(hasPicture ? 1 : 0)
+                if !hasPicture {
+                    ReceiverWelcome(settings: $settings)
+                        .transition(.opacity)
+                }
             }
-            if obs.recording || obs.localTimer {
-                Text(obs.paused ? loc("Paused") : obs.recording ? "REC" : loc("Timer"))
-                    .font(.caption.bold()).foregroundStyle(obs.recording ? Color.red : Color.orange)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) { focus.toggle() }
+            .onExitCommand { focus = false }
+            .accessibilityAction(named: Text(focus ? loc("Show controls") : loc("Hide controls"))) { focus.toggle() }
+            if !focus, let warning {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.callout.weight(.medium)).multilineTextAlignment(.center)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .background(.regularMaterial, in: Capsule()).padding(6)
             }
-            Spacer(minLength: 0)
-            if engine.testing {
-                Button(loc("Exit test card")) { engine.toggleTest() }
+            if !focus && hasPicture {
+                StreamStatus()
             }
-            tool(engine.muted ? loc("Unmute") : loc("Mute"), engine.muted ? "speaker.slash.fill" : "speaker.wave.2", selected: engine.muted) { engine.muted.toggle() }
-            tool(loc("Always on top"), pinned ? "pin.fill" : "pin", selected: pinned) { pinned.toggle() }
-            tool(loc("Full screen"), fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") { NSApp.mainWindow?.toggleFullScreen(nil) }
-            tool(loc("Settings…"), "gearshape") { settings = true }
-            Divider().frame(height: 19).padding(.horizontal, 3)
-            Button { controls.toggle() } label: {
-                Label(loc("Recording"), systemImage: "record.circle").font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(controls ? Color.frost : .white)
-                    .padding(.horizontal, 9).frame(height: 28)
-                    .background(.white.opacity(controls ? 0.12 : 0.07), in: RoundedRectangle(cornerRadius: 7))
-            }.buttonStyle(.plain).help(loc("Recording tools"))
         }
-        .padding(.horizontal, 18).frame(height: 52)
     }
 
-    private var waiting: some View {
-        ZStack {
-            RadialGradient(colors: [Color(red: 0.075, green: 0.155, blue: 0.18), Color(red: 0.028, green: 0.045, blue: 0.064)],
-                           center: .center, startRadius: 10, endRadius: 450)
-            VStack(spacing: 16) {
-                if engine.pin.isEmpty {
-                    CastGlyph().frame(width: 156, height: 110).accessibilityHidden(true)
-                } else {
-                    Text(engine.pin).font(.system(size: 58, weight: .semibold, design: .rounded))
-                        .monospacedDigit().tracking(10).foregroundStyle(Color.frost).textSelection(.enabled)
+    @ToolbarContentBuilder private var tools: some ToolbarContent {
+        if engine.testing {
+            ToolbarItem(placement: .primaryAction) {
+                Button(loc("Exit test card")) { engine.toggleTest() }
+            }
+        }
+        if obs.recording || obs.localTimer {
+            ToolbarItem(placement: .status) {
+                Label(obs.paused ? loc("Paused") : obs.recording ? "REC" : loc("Timer"),
+                      systemImage: obs.paused ? "pause.fill" : obs.recording ? "record.circle.fill" : "timer")
+                    .labelStyle(.titleAndIcon).font(.callout.weight(.semibold))
+                    .foregroundStyle(obs.recording ? Color.red : .primary)
+            }
+        }
+        if hasPicture {
+            ToolbarItemGroup(placement: .primaryAction) {
+                tool(engine.muted ? loc("Unmute") : loc("Mute"),
+                     engine.muted ? "speaker.slash.fill" : "speaker.wave.2", active: engine.muted) { engine.muted.toggle() }
+                tool(loc("Always on top"), pinned ? "pin.fill" : "pin", active: pinned) { pinned.toggle() }
+                tool(fullscreen ? loc("Exit full screen") : loc("Full screen"),
+                     fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
+                    NSApp.mainWindow?.toggleFullScreen(nil)
                 }
-                Text(engine.pin.isEmpty && engine.ready ? loc("Mirror your iPad") : loc(engine.status))
-                    .font(.system(size: 26, weight: .semibold)).multilineTextAlignment(.center)
-                if engine.pin.isEmpty && engine.ready {
-                    VStack(spacing: 7) {
-                        Text(loc("On your iPad, open Control Center and tap Screen Mirroring."))
-                        Text(verbatim: engine.name).font(.title2.bold()).foregroundStyle(Color.frost).textSelection(.enabled)
-                        if engine.fallback { Text(loc("USB disconnected. Wi-Fi is ready. Select this Mac again if needed.")).foregroundStyle(Color.orange) }
-                        else if engine.link?.wifi == true { Text(loc("Keep both devices on the same Wi-Fi network.")) }
-                    }.font(.system(size: 15)).foregroundStyle(Color.mist).multilineTextAlignment(.center)
-                } else if !engine.enabled && !engine.testing {
-                    Button(loc("Start receiver")) { engine.toggle() }.controlSize(.large)
-                }
-                if engine.pin.isEmpty && !engine.active && !engine.testing {
-                    HStack(spacing: 22) {
-                        Button { settings = true } label: { Label(loc("Connection settings"), systemImage: "slider.horizontal.3") }
-                        Button { engine.toggleTest() } label: { Label(loc("Show test card"), systemImage: "rectangle.split.3x1") }
-                            .disabled(obs.recording)
-                    }.buttonStyle(.borderless).foregroundStyle(Color.frost).padding(.top, 8)
-                }
-            }.padding(18)
+            }
+            #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+            }
+            #endif
+        }
+        ToolbarItemGroup(placement: .primaryAction) {
+            tool(loc("Stream details"), "info.circle", active: details) { details.toggle() }
+                .popover(isPresented: $details) { StreamDetails() }
+            tool(loc("Settings…"), "gearshape") { settings = true }
+            tool(loc("Recording tools"), "sidebar.right", active: controls) { controls.toggle() }
         }
     }
-    private var footer: some View {
-        let m = engine.metrics
-        return HStack(spacing: 13) {
-            if m.frames == 0 {
-                Text(loc(engine.options.policy.rawValue))
-                Text("·")
-                Text(loc("Requested") + "  \(engine.options.size.title) / \(engine.options.fps) fps")
-            } else {
-                Text(m.dimensions).foregroundStyle(Color.white)
-                Text(m.codec)
-                Text(String(format: "%.1f fps", m.fps))
-                if !engine.testing { Text(String(format: "%.2f Mbps", m.mbps)) }
-                Text(loc("Dropped") + " \(m.drops)").foregroundStyle(m.drops > 0 ? .orange : Color.mist)
-                if !engine.audio.status.isEmpty { Text(loc(engine.audio.status)).layoutPriority(-1) }
-            }
-            Spacer(minLength: 0)
-            Label(m.client ? loc("Syphon connected") : loc("Syphon ready"), systemImage: "rectangle.connected.to.line.below")
-                .foregroundStyle(m.client ? Color.frost : Color.mist)
-                .help(loc("In OBS, add a Syphon Client and choose iPadCast."))
-        }.font(.system(size: 12, weight: .medium)).monospacedDigit().foregroundStyle(Color.mist)
-            .lineLimit(1).padding(.horizontal, 18).frame(height: 37)
+
+    private func tool(_ title: String, _ symbol: String, active: Bool = false,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .foregroundStyle(active ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+        }
+        .help(title)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
-struct CastGlyph: View {
+private struct ReceiverWelcome: View {
+    @EnvironmentObject var engine: Engine
+    @EnvironmentObject var loc: Language
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Binding var settings: Bool
+    @State private var appeared = false
+
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 11).fill(LinearGradient(colors: [.frost.opacity(0.2), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(RoundedRectangle(cornerRadius: 11).stroke(Color.frost, lineWidth: 3))
-                .frame(width: 127, height: 80).offset(x: 11, y: -7)
-            Image(systemName: "airplayvideo").font(.system(size: 30, weight: .medium))
-                .foregroundStyle(Color.frost).offset(x: 11, y: -6)
-            Capsule().fill(Color.frost).frame(width: 70, height: 3).offset(x: 11, y: 42)
-            RoundedRectangle(cornerRadius: 8).fill(Color(red: 0.085, green: 0.18, blue: 0.20))
-                .frame(width: 49, height: 70)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white, lineWidth: 3))
-                .overlay(alignment: .bottom) { Capsule().fill(.white).frame(width: 15, height: 2).padding(5) }
-                .rotationEffect(.degrees(-12)).offset(x: -48, y: 14)
+        VStack(spacing: 10) {
+            if !engine.pin.isEmpty {
+                Text(loc("Enter this code on your iPad")).font(.title2.weight(.semibold))
+                Text(verbatim: engine.pin).font(.system(size: 62, weight: .semibold, design: .rounded))
+                    .monospacedDigit().tracking(10).textSelection(.enabled)
+                    .privacySensitive()
+            } else if engine.testing || engine.active || engine.status == "Starting receiver" {
+                ProgressView(loc(engine.status))
+            } else if engine.ready {
+                DeviceArtwork()
+                    .frame(maxHeight: 148)
+                    .padding(.bottom, 10)
+                    .scaleEffect(appeared || reduceMotion ? 1 : 0.96)
+                    .offset(y: appeared || reduceMotion ? 0 : 6)
+                    .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 1), value: appeared)
+                    .onAppear { appeared = true }
+                Button { settings = true } label: {
+                    Text(verbatim: engine.name)
+                        .font(.system(size: 28, weight: .semibold))
+                        .lineLimit(2).minimumScaleFactor(0.75)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHint(loc("Connection Settings…"))
+                .help(loc("Connection Settings…"))
+                Text(engine.fallback ? loc("USB disconnected. Wi-Fi is ready. Select this Mac again if needed.") :
+                         loc("On your iPad, select this Mac in Control Center → Screen Mirroring."))
+                    .font(.system(size: 15)).foregroundStyle(.primary.opacity(0.68))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2)
+            } else {
+                Text(loc(engine.status)).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                if engine.enabled {
+                    Button(loc("Connection Settings…")) { settings = true }
+                        .buttonStyle(CapsuleActionStyle())
+                } else {
+                    Button(loc("Start receiver")) { engine.toggle() }
+                        .buttonStyle(CapsuleActionStyle(prominent: true))
+                }
+            }
         }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 26)
+        .padding(.bottom, 32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: engine.pin.isEmpty)
+    }
+}
+
+private struct StreamStatus: View {
+    @EnvironmentObject var engine: Engine
+    @EnvironmentObject var loc: Language
+    var body: some View {
+        let m = engine.metrics
+        HStack(spacing: 14) {
+            Text(m.dimensions).foregroundStyle(.primary)
+            Text(m.codec)
+            Text(String(format: "%.1f fps", m.fps))
+            if !engine.testing { Text(String(format: "%.2f Mbps", m.mbps)) }
+            Text(loc("Dropped") + " \(m.drops)").foregroundStyle(m.drops > 0 ? Color.orange : .secondary)
+            if !engine.audio.status.isEmpty { Text(loc(engine.audio.status)).layoutPriority(-1) }
+            Spacer(minLength: 0)
+            Image(systemName: m.client ? "checkmark.circle.fill" : "display")
+                .foregroundStyle(m.client ? Color.green : .secondary)
+                .accessibilityLabel(m.client ? loc("Syphon connected") : loc("Syphon ready"))
+                .help(m.client ? loc("Syphon connected") : loc("Syphon ready"))
+        }
+        .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        .lineLimit(1).padding(.horizontal, 16).frame(height: 31)
+
+    }
+}
+
+private struct StreamDetails: View {
+    private func row(_ label: String, value: String) -> some View {
+        HStack {
+            Text(label).foregroundStyle(.secondary)
+            Spacer()
+            Text(value).fontWeight(.medium)
+        }
+    }
+    @EnvironmentObject var engine: Engine
+    @EnvironmentObject var loc: Language
+    @EnvironmentObject var obs: OBSController
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let m = engine.metrics
+        VStack(alignment: .leading, spacing: 10) {
+            Text(loc("Stream details")).font(.headline)
+            row(loc("Connection"), value: engine.link?.title ?? loc(engine.options.policy.rawValue))
+            row(loc("Requested"), value: "\(engine.options.size.title) · \(engine.options.fps) fps")
+            if m.frames > 0 {
+                Divider()
+                row(loc("Resolution"), value: m.dimensions)
+                row(loc("Codec"), value: m.codec)
+                row(loc("Frame rate"), value: String(format: "%.1f fps", m.fps))
+                if !engine.testing {
+                    row(loc("Bitrate"), value: String(format: "%.2f Mbps", m.mbps))
+                }
+                row(loc("Dropped"), value: "\(m.drops)")
+                if !engine.audio.status.isEmpty { Text(loc(engine.audio.status)) }
+            }
+            if !engine.active && !engine.testing {
+                Button {
+                    dismiss()
+                    engine.toggleTest()
+                } label: {
+                    Label(loc("Show test card"), systemImage: "rectangle.split.3x1")
+                }
+                .buttonStyle(CapsuleActionStyle())
+                .disabled(obs.recording)
+            }
+            Divider()
+            Label(m.client ? loc("Syphon connected") : loc("Syphon ready"),
+                  systemImage: m.client ? "checkmark.circle.fill" : "display")
+            if !m.client {
+                Text(loc("In OBS, add a Syphon Client and choose iPadCast."))
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }.monospacedDigit().padding(18).frame(width: 280)
     }
 }

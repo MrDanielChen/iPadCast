@@ -24,13 +24,13 @@ struct IPadCastApp: App {
             MainView(controls: $controls, settings: $settings, focus: $focus, pinned: $pinned)
                 .environmentObject(engine).environmentObject(obs).environmentObject(loc)
                 .environment(\.locale, loc.locale)
-                .preferredColorScheme(.dark)
                 .onAppear {
                     delegate.engine = engine
                     engine.launch()
                 }
         }
         .defaultSize(width: 1060, height: 698)
+        .windowToolbarStyle(.unified)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .appSettings) {

@@ -42,6 +42,13 @@ expect to move around with the iPad. **USB only** disables wireless fallback.
 
 ## Controls
 
+In the 0.2 interface, click the receiver name to open Settings. Use the
+info button for stream details or the idle test card. Mute, pin and
+full-screen buttons appear when a picture arrives. The rightmost toolbar
+button opens recording tools. The inspector slides beside the picture in
+wide windows and overlays it in narrow ones. Closing and reopening the
+panel preserves the preflight checklist for the current session.
+
 | Action | Shortcut |
 | --- | --- |
 | Settings | ⌘, |
@@ -82,6 +89,12 @@ with Swift 6 and a local OBS installation containing Syphon.framework.
 The build downloads pinned receiver sources, verifies their checksums
 and compiles them under `.build/`. The first build needs internet access.
 The resulting app embeds Syphon and can mirror without OBS running.
+
+For native Liquid Glass and the new window corners, use the macOS 26 SDK
+with Swift 6.2 or later. Check the active SDK with `xcrun --show-sdk-version`.
+The deployment target stays at macOS 14. Earlier systems use a standard
+material for the inspector. The video and Syphon output have no glass
+effects or corner masks.
 
 ```sh
 Scripts/build.sh
