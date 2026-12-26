@@ -30,21 +30,45 @@ final class Engine: ObservableObject {
     func apply(_ next: Options) { options = next }
 }
 
-/// Use a real SwiftUI window for the unified toolbar and keyboard focus.
-/// The additional views below use separate hosts for repeatable size checks.
 @main @MainActor
+struct ReviewRunner {
+    static func main() {
+        setbuf(stdout, nil)
+        if CommandLine.arguments.contains("--window") {
+            print("Starting the SwiftUI window review")
+            ReviewApp.main()
+            return
+        }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            do {
+                let review = try InterfaceReview()
+                try await review.run(port: Int(CommandLine.arguments[2])!)
+                NSApp.terminate(nil)
+            } catch {
+                fatalError("Interface review failed: \(error)")
+            }
+        }
+        app.run()
+    }
+}
+
+final class ReviewDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        print("SwiftUI launched with \(NSApp.windows.count) windows")
+        NSApp.activate()
+    }
+}
+
+/// Keep the system window separate from the fixed-size content checks.
+@MainActor
 struct ReviewApp: App {
+    @NSApplicationDelegateAdaptor(ReviewDelegate.self) private var delegate
     @StateObject private var shell = Engine()
     @State private var presentation = MirrorPresentation()
     @State private var started = false
-    private let review: InterfaceReview
-
-    init() {
-        let args = CommandLine.arguments
-        review = try! InterfaceReview(directory: URL(fileURLWithPath: args[1]),
-                                      output: URL(fileURLWithPath: args[3]),
-                                      translations: URL(fileURLWithPath: args[4]))
-    }
+    private let review = try! InterfaceReview()
 
     var body: some Scene {
         Window("iPadCast", id: "mirror") {
@@ -55,9 +79,9 @@ struct ReviewApp: App {
                 .task {
                     guard !started else { return }
                     started = true
+                    print("The test mirror is visible")
                     do {
                         try await review.window(shell, presentation: $presentation)
-                        try await review.run(port: Int(CommandLine.arguments[2])!)
                         NSApp.terminate(nil)
                     } catch {
                         fatalError("Interface review failed: \(error)")
@@ -79,8 +103,11 @@ struct InterfaceReview {
     private let preferenceSuite = "iPadCast.Review.\(UUID())"
     private var code: String { language.locale.identifier }
 
-    init(directory: URL, output: URL, translations: URL) throws {
-        self.output = output
+    init() throws {
+        let args = CommandLine.arguments
+        let directory = URL(fileURLWithPath: args[1])
+        output = URL(fileURLWithPath: args[3])
+        let translations = URL(fileURLWithPath: args[4])
         obs = OBSController(markerDirectory: directory)
         timer = OBSController(markerDirectory: directory)
         let info = try PropertyListSerialization.propertyList(
@@ -92,10 +119,10 @@ struct InterfaceReview {
     }
 
     func window(_ shell: Engine, presentation: Binding<MirrorPresentation>) async throws {
+        defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
         try await wait { shell.mirror.surface?.window != nil }
         let window = shell.mirror.surface!.window!
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
         func capture(_ name: String) async throws {
             try await Task.sleep(for: .milliseconds(500))
             guard let frame = window.contentView?.superview, frame.window === window else {
@@ -103,7 +130,11 @@ struct InterfaceReview {
             }
             try save(frame, name: name)
         }
-        try await capture("window")
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            try await capture("window")
+        }
+        language.choice = "en"
         presentation.wrappedValue.toggleInspector()
         try await capture("tools")
         window.setContentSize(NSSize(width: 480, height: 390))
