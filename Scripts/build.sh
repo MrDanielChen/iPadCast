@@ -12,7 +12,7 @@ while IFS= read -r line; do
   if [ -n "$line" ]; then flags+=("$line"); fi
 done < <(cat .build/receiver-link.txt .build/video-link.txt)
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$(uname -m)-apple-macos14.0" \
-    -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS}/*.swift \
+    -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Camera}/*.swift \
     .build/libReceiver.a .build/libVideo.a "${flags[@]}" \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$base/MacOS/iPadCast"
 cp Resources/Info.plist "$base/"

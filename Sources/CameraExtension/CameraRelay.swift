@@ -1,0 +1,44 @@
+import CoreMedia
+import Foundation
+
+/// The app repeats static slides. A missing producer heartbeat is different:
+/// continuously send opaque black so a call cannot freeze on the last slide.
+final class CameraRelay {
+    let format: CMVideoFormatDescription
+    private let black: CVPixelBuffer
+    private var latest: CVPixelBuffer?
+    private var received = CMTime.invalid
+    private(set) var generation: UInt64 = 0
+
+    init() throws {
+        format = try CameraVideo.makeFormat()
+        var pixelBuffer: CVPixelBuffer?
+        let result = CVPixelBufferCreate(nil, CameraVideo.width, CameraVideo.height, kCVPixelFormatType_32BGRA,
+                                         CameraVideo.attributes as CFDictionary, &pixelBuffer)
+        guard result == kCVReturnSuccess, let pixelBuffer,
+              CVPixelBufferLockBaseAddress(pixelBuffer, []) == kCVReturnSuccess else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        CameraVideo.fillBlack(pixelBuffer)
+        CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
+        black = pixelBuffer
+    }
+
+    func reset() {
+        generation &+= 1
+        latest = nil
+        received = .invalid
+    }
+
+    func receive(_ sample: CMSampleBuffer, generation: UInt64, at now: CMTime) {
+        guard self.generation == generation, let image = CMSampleBufferGetImageBuffer(sample),
+              CameraVideo.matches(image) else { return }
+        latest = image
+        received = now
+    }
+
+    func sample(at now: CMTime) -> CMSampleBuffer? {
+        if latest != nil, CMTimeSubtract(now, received) >= CMTime(value: 1, timescale: 2) { latest = nil }
+        return CameraVideo.sample(latest ?? black, format: format, at: now)
+    }
+}

@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
+Tests/Camera/run.sh
 swiftc -swift-version 5 Sources/App/Route.swift Tests/App/RouteTests.swift -o .build/test-route
 .build/test-route
 swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pairing
