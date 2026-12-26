@@ -1,0 +1,106 @@
+import SwiftUI
+
+struct ReceiverWelcome: View {
+    @EnvironmentObject private var engine: Engine
+    @EnvironmentObject private var loc: Language
+
+    private var starting: Bool { engine.status == "Starting receiver" }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if !engine.pin.isEmpty {
+                pairing
+            } else if engine.testing || (engine.active && engine.ready) {
+                if engine.status == "iPad paused mirroring." {
+                    Label(loc(engine.status), systemImage: "pause.circle")
+                } else {
+                    ProgressView().accessibilityLabel(loc(engine.status))
+                }
+            } else if starting || engine.ready {
+                ready
+            } else {
+                unavailable
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var pairing: some View {
+        VStack(spacing: 8) {
+            Text(loc("Enter this code on your iPad"))
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: engine.pin)
+                .font(.system(size: 52, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .tracking(5)
+                .textSelection(.enabled)
+                .speechSpellsOutCharacters()
+                .privacySensitive()
+        }
+    }
+
+    private var ready: some View {
+        VStack(spacing: 8) {
+            DeviceArtwork()
+                .frame(maxHeight: 136)
+                .padding(.bottom, 12)
+            // Use the very same layout during discovery. Don't offer a name
+            // to select until the receiver has actually started.
+            if starting {
+                instructions.redacted(reason: .placeholder).disabled(true)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(loc("Starting receiver"))
+            } else {
+                instructions
+            }
+        }
+        .frame(maxWidth: 540)
+    }
+
+    private var instructions: some View {
+        VStack(spacing: 8) {
+            SettingsLink {
+                Text(verbatim: engine.name)
+                    .font(.largeTitle.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(loc("Receiver Settings…"))
+            .accessibilityHint(loc("Open receiver settings"))
+            .accessibilityAddTraits(.isHeader)
+            Text(engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
+                    loc("On your iPad, open Control Center, tap Screen Mirroring, then select this Mac."))
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 360, minHeight: 36)
+        }
+    }
+
+    private var unavailable: some View {
+        VStack(spacing: 12) {
+            Image(systemName: engine.enabled ? "rectangle.on.rectangle.slash" : "power")
+                .font(.largeTitle)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(loc(engine.status))
+                .font(.title2.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal: false, vertical: true)
+            if engine.enabled {
+                SettingsLink { Text(loc("Receiver Settings…")) }
+            } else if engine.videoAvailable {
+                Button(loc("Start Receiver")) { engine.toggle() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .controlSize(.large)
+        .frame(maxWidth: 380)
+    }
+}

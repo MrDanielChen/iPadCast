@@ -15,20 +15,22 @@ struct IPadCastApp: App {
     @StateObject private var obs = OBSController()
     @StateObject private var loc = Language()
     @StateObject private var updates = UpdateChecker()
-    @State private var controls = false
-    @State private var settings = false
-    @State private var focus = false
-    @State private var pinned = false
+    @State private var presentation = MirrorPresentation()
+    @State private var settingsVisible = false
 
     var body: some Scene {
         Window("iPadCast", id: "mirror") {
-            MainView(controls: $controls, settings: $settings, focus: $focus, pinned: $pinned)
+            MainView(presentation: $presentation)
                 .environmentObject(engine).environmentObject(obs).environmentObject(loc)
                 .environmentObject(updates)
                 .environment(\.locale, loc.locale)
                 .onAppear {
                     delegate.engine = engine
                     engine.launch()
+                }
+                // Don't let a pinned mirror cover its own Settings window.
+                .onChange(of: presentation.pinned && !settingsVisible) { _, pin in
+                    engine.mirror.surface?.window?.level = pin ? .floating : .normal
                 }
                 .task {
                     if updates.state == .idle { await updates.check() }
@@ -39,38 +41,69 @@ struct IPadCastApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(after: .appInfo) {
-                Button(loc("Check for Updates…")) {
-                    settings = true
-                    Task { await updates.check() }
-                }
+                CheckForUpdates(title: loc("Check for Updates…"), updates: updates)
             }
             CommandGroup(replacing: .appSettings) {
-                Button(loc("Settings…")) { settings = true }.keyboardShortcut(",")
+                SettingsLink { Text(loc("Settings…")) }.keyboardShortcut(",")
+            }
+            CommandGroup(after: .toolbar) {
+                Button(presentation.hidesControls ? loc("Show Controls") : loc("Hide Controls")) {
+                    presentation.toggleControls()
+                }.keyboardShortcut("h", modifiers: [.command, .shift])
+                Button(loc("Stream Details")) { presentation.toggleDetails() }.keyboardShortcut("i")
+                Button(presentation.showsInspector ? loc("Hide Recording Tools") : loc("Show Recording Tools")) {
+                    presentation.toggleInspector()
+                }.keyboardShortcut("r", modifiers: [.command, .shift])
+                Toggle(loc("Always on Top"), isOn: $presentation.pinned)
+                    .keyboardShortcut("p", modifiers: [.command, .shift])
             }
             CommandMenu(loc("Mirror")) {
-                Button(engine.enabled ? loc("Turn receiver off") : loc("Start receiver")) { engine.toggle() }
-                Button(loc("Restart receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing)
+                Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) { engine.toggle() }
+                    .disabled(!engine.videoAvailable)
+                Button(loc("Restart Receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing)
                 Divider()
-                Button(engine.testing ? loc("Exit test card") : loc("Show test card")) { engine.toggleTest() }
-                    .keyboardShortcut("t", modifiers: [.command, .shift]).disabled(engine.active || obs.recording)
-                Button(engine.muted ? loc("Unmute") : loc("Mute")) { engine.muted.toggle() }
+                Button(engine.testing ? loc("Exit Test Card") : loc("Show Test Card")) { engine.toggleTest() }
+                    .keyboardShortcut("t", modifiers: [.command, .shift])
+                    .disabled(!engine.testing && (!engine.canShowTestCard || obs.recording))
+                Button(engine.muted ? loc("Unmute iPad Audio") : loc("Mute iPad Audio")) { engine.muted.toggle() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
-                Toggle(loc("Always on top"), isOn: $pinned).keyboardShortcut("p", modifiers: [.command, .shift])
-                Toggle(loc("Hide controls"), isOn: $focus).keyboardShortcut("h", modifiers: [.command, .shift])
-                Button(loc("Full screen")) { NSApp.mainWindow?.toggleFullScreen(nil) }
-                    .keyboardShortcut("f", modifiers: [.command, .control])
+                Button(presentation.fullScreen ? loc("Exit Full Screen") : loc("Enter Full Screen")) {
+                    engine.mirror.surface?.window?.toggleFullScreen(nil)
+                }.keyboardShortcut("f", modifiers: [.command, .control])
             }
             CommandMenu(loc("Recording")) {
-                Button(loc("Recording tools")) { controls.toggle(); focus = false }
-                    .keyboardShortcut("r", modifiers: [.command, .shift])
-                Divider()
-                Button(loc("Example")) { obs.mark(.example) }.keyboardShortcut("1", modifiers: [.command, .option])
+                Button(loc("Mark Example")) { obs.mark(.example) }
+                    .keyboardShortcut("1", modifiers: [.command, .option])
                     .disabled(!obs.active || obs.paused)
-                Button(loc("Retake")) { obs.mark(.retake) }.keyboardShortcut("2", modifiers: [.command, .option])
+                Button(loc("Mark Retake")) { obs.mark(.retake) }
+                    .keyboardShortcut("2", modifiers: [.command, .option])
                     .disabled(!obs.active || obs.paused)
-                Button(loc("Slip")) { obs.mark(.mistake) }.keyboardShortcut("3", modifiers: [.command, .option])
+                Button(loc("Mark Slip")) { obs.mark(.mistake) }
+                    .keyboardShortcut("3", modifiers: [.command, .option])
                     .disabled(!obs.active || obs.paused)
             }
+        }
+
+        Settings {
+            Preferences(options: engine.options)
+                .environmentObject(engine).environmentObject(loc).environmentObject(updates)
+                .environment(\.locale, loc.locale)
+                .onAppear { settingsVisible = true }
+                .onDisappear { settingsVisible = false }
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+private struct CheckForUpdates: View {
+    @Environment(\.openSettings) private var openSettings
+    let title: String
+    let updates: UpdateChecker
+
+    var body: some View {
+        Button(title) {
+            openSettings()
+            Task { await updates.check() }
         }
     }
 }

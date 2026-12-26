@@ -55,6 +55,7 @@ struct Integration {
         obs.mark(.example)
         precondition(obs.markerFile == nil && obs.markers.isEmpty)
         obs.startTimer()
+        precondition(obs.localTimer && !obs.estimated)
         try await Task.sleep(nanoseconds: 200_000_000)
         obs.mark(.example)
         obs.mark(.retake)
@@ -172,11 +173,12 @@ struct Integration {
         print("Chapters, sidecar fallback, pause and mute OK")
         obs.mark(.retake) // Mock server closes connection.
         try await wait("lost connection") { obs.localTimer && obs.connecting }
+        precondition(obs.estimated && !obs.recording)
         obs.mark(.example)
         let fallback = try String(contentsOf: second, encoding: .utf8)
         precondition(fallback.contains("Example 2,Estimated"))
         try await wait("reconnected") { obs.connected && !obs.localTimer && obs.recording }
-        precondition(obs.markerFile == second && obs.markers.count == 4)
+        precondition(!obs.estimated && obs.markerFile == second && obs.markers.count == 4)
         try await wait("silence", timeout: 10) { mic.issue(recording: true) == .silent && ipad.reading.quiet }
         precondition(ipad.issue(recording: true) == nil)
         precondition(ipad.issue(recording: true, playing: true) == .silent)

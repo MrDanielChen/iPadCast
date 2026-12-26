@@ -1,94 +1,113 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// File selection uses the system panel. Analysis, results and retry all
+/// stay in the inspector, with one task per selection (including rechecks).
 struct VerifyRecordingButton: View {
     private struct Selection: Identifiable {
         let id = UUID()
         let url: URL
     }
 
-    @EnvironmentObject var loc: Language
+    @EnvironmentObject private var loc: Language
     @State private var selecting = false
     @State private var file: Selection?
-    @State private var failed = false
+    @State private var tracks: [RecordingLevels] = []
+    @State private var error: String?
 
     var body: some View {
-        Button { selecting = true } label: {
-            Label(loc("Verify recording…"), systemImage: "doc.text.magnifyingglass")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Button { selecting = true } label: {
+                    Label(loc("Verify Recording…"), systemImage: "doc.text.magnifyingglass")
+                }
+                Spacer(minLength: 0)
+                if file != nil || error != nil {
+                    Button(loc("Clear")) { clear() }
+                        .help(loc("Clear audio results"))
+                }
+            }
+            .frame(minHeight: 28)
+            if let file {
+                Text(verbatim: file.url.lastPathComponent)
+                    .lineLimit(1).truncationMode(.middle)
+                    .privacySensitive()
+            }
+            if let error {
+                Label(loc(error), systemImage: "exclamationmark.triangle")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            } else if file != nil {
+                if tracks.isEmpty {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small).accessibilityHidden(true)
+                        Text(loc("Checking audio…")).supportingText()
+                    }
+                    .frame(minHeight: 40)
+                } else {
+                    ForEach(tracks.indices, id: \.self) { index in
+                        result(tracks[index], number: index + 1)
+                    }
+                    Text(loc("First 30 seconds of each audio track. Play the file to check clarity and sync."))
+                        .supportingText()
+                }
+            }
         }
-        .buttonStyle(.link)
         .fileImporter(isPresented: $selecting, allowedContentTypes: [.movie, .audio]) { result in
+            clear()
             switch result {
             case .success(let url): file = Selection(url: url)
-            case .failure: failed = true
+            case .failure: error = "Could not read audio. Try an MP4, MOV or WAV file."
             }
         }
-        .alert(loc("Could not read audio. Try an MP4, MOV or WAV file."), isPresented: $failed) {
-            Button(loc("OK")) {}
+        .task(id: file?.id) {
+            if let file { await analyze(file) }
         }
-        .sheet(item: $file) { item in RecordingVerification(url: item.url) }
     }
-}
 
-private struct RecordingVerification: View {
-    @EnvironmentObject var loc: Language
-    @Environment(\.dismiss) private var dismiss
-    let url: URL
-    @State private var tracks: [RecordingLevels] = []
-    @State private var error = ""
+    private func clear() {
+        file = nil
+        error = nil
+        tracks = []
+    }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(loc("Recording audio")).font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-            Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle).privacySensitive()
-            Text(loc("First 30 seconds of each audio track. Play the file to check clarity and sync."))
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Divider()
-            if !error.isEmpty {
-                Text(loc(error)).fixedSize(horizontal: false, vertical: true)
-            } else if tracks.isEmpty {
-                ProgressView(loc("Checking audio…")).controlSize(.small)
+    private func analyze(_ selection: Selection) async {
+        let url = selection.url
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let readings = try await RecordingProbe.analyze(url)
+            guard !Task.isCancelled, file?.id == selection.id else { return }
+            tracks = readings
+        } catch let failure {
+            guard !Task.isCancelled, file?.id == selection.id else { return }
+            if case RecordingProbe.Failure.noTracks = failure {
+                error = "No readable audio tracks. Check OBS Output settings or remux MKV to MP4."
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(tracks.indices, id: \.self) { index in
-                            let track = tracks[index]
-                            HStack {
-                                Text(loc("Track") + " \(index + 1)").fontWeight(.medium)
-                                Spacer()
-                                Text(label(track.result))
-                                    .foregroundStyle(track.result == .signal ? Color.primary : Color.orange)
-                            }
-                            if let peak = track.peak, let rms = track.rms {
-                                Text(loc("Peak") + String(format: "  %.1f dBFS     RMS  %.1f dBFS", peak, rms))
-                                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
+                error = "Could not read audio. Try an MP4, MOV or WAV file."
+            }
+        }
+    }
+
+    private func result(_ track: RecordingLevels, number: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(loc("Track") + " \(number)").fontWeight(.medium)
+                Spacer(minLength: 0)
+                if track.result != .signal {
+                    Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(height: min(250, CGFloat(tracks.count) * 66))
+                Text(label(track.result)).multilineTextAlignment(.trailing)
             }
-            HStack {
-                Spacer()
-                Button(loc("Done")) { dismiss() }.keyboardShortcut(.defaultAction)
-                    .buttonStyle(CapsuleActionStyle(prominent: true))
-            }
-        }
-        .padding(24).frame(width: 430)
-        .background { CastBackdrop() }
-        .task {
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                tracks = try await RecordingProbe.analyze(url)
-            } catch RecordingProbe.Failure.noTracks {
-                self.error = "No readable audio tracks. Check OBS Output settings or remux MKV to MP4."
-            } catch {
-                self.error = "Could not read audio. Try an MP4, MOV or WAV file."
+            if let peak = track.peak, let rms = track.rms {
+                HStack {
+                    Text(loc("Peak") + String(format: " %.1f dBFS", peak))
+                    Spacer(minLength: 4)
+                    Text(verbatim: String(format: "RMS %.1f dBFS", rms))
+                }
+                .monospacedDigit().supportingText()
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     private func label(_ result: RecordingLevels.Result) -> String {

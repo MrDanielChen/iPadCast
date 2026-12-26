@@ -160,6 +160,8 @@ final class Engine: ObservableObject {
     private var lastTick: TimeInterval = 0
     private var lastFrame: TimeInterval = 0
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+    var videoAvailable: Bool { video != nil }
+    var canShowTestCard: Bool { videoAvailable && !active && pin.isEmpty }
 
     func launch() {
         guard !started else { return }
@@ -172,7 +174,10 @@ final class Engine: ObservableObject {
         let args = CommandLine.arguments
         if args.contains("--test-card") { testing = true }
         if args.contains("--idle") { enabled = false }
-        restart()
+        // Stay in the starting state until discovery finishes. An empty list
+        // before the first scan doesn't mean the Mac is offline.
+        if testing || !enabled { restart() }
+        else { name = displayName(options.customName) }
         let clock = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -209,7 +214,7 @@ final class Engine: ObservableObject {
                 self.links = found
                 guard self.enabled, !self.testing else { return }
                 let next = self.options.policy.choose(found, current: self.link, streaming: self.active || !self.pin.isEmpty)
-                if next != self.link || (self.retry.map { self.now >= $0 } ?? false) {
+                if self.stream == nil || next != self.link || (self.retry.map { self.now >= $0 } ?? false) {
                     self.restart(to: next)
                 }
             }

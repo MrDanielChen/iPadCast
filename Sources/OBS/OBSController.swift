@@ -25,9 +25,10 @@ final class OBSController: ObservableObject {
     @Published private(set) var message = ""
     @Published private(set) var busy = false
     var active: Bool { recording || localTimer }
+    var estimated: Bool { localTimer && fallback }
 
     private let markerDirectory: URL
-    private var port = 4455
+    private var port = OBSSettings.defaultPort
     private var password = ""
     private var link: OBSLink?
     private var retry: Task<Void, Never>?
@@ -46,9 +47,9 @@ final class OBSController: ObservableObject {
         self.markerDirectory = markerDirectory
     }
 
-    func connect(port: Int = 4455, password: String) {
+    func connect(port: Int = OBSSettings.defaultPort, password: String) {
         guard !connected, !connecting, !active else { return }
-        guard (1...65535).contains(port) else { status = "Use a port from 1 to 65535"; return }
+        guard OBSSettings.ports.contains(port) else { status = "Use a port from 1 to 65535"; return }
         self.port = port
         self.password = password
         backoff = 1
@@ -123,7 +124,6 @@ final class OBSController: ObservableObject {
         started = now
         paused = false
         elapsed = 0
-        message = "Timer only. Start recording separately in OBS."
         startTicker()
     }
 
@@ -163,7 +163,7 @@ final class OBSController: ObservableObject {
         do {
             markerFile = try OBSMarker.save(markers, in: markerDirectory, file: markerFile)
             saved = true
-            message = "\(title) · CSV saved"
+            message = "CSV saved"
         } catch {
             saved = false
             message = "CSV write failed. Check space and Movies access."
@@ -171,8 +171,7 @@ final class OBSController: ObservableObject {
         guard connected, recording else { return }
         link?.request("CreateRecordChapter", ["chapterName": title]) { [weak self] ok, _ in
             guard let self, self.markers.last?.id == marker.id, saved else { return }
-            self.message = ok ? "\(title) · OBS accepted the chapter · CSV saved"
-                              : "\(title) · CSV only · OBS rejected the chapter"
+            self.message = ok ? "OBS accepted the chapter" : "CSV only · OBS rejected the chapter"
         }
     }
 
@@ -367,7 +366,7 @@ final class OBSController: ObservableObject {
             message = "Choose an available OBS audio input first"
             return
         }
-        guard (-950...20_000).contains(milliseconds) else {
+        guard OBSSettings.offsets.contains(milliseconds) else {
             message = "Offset range is −950 to 20000 ms"
             return
         }
