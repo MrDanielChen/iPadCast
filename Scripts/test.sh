@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
+swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
+.build/test-updates
+swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
+.build/test-installer
 Scripts/build-denoiser.sh
 swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
     -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift
@@ -21,10 +25,6 @@ swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pai
 .build/test-pairing
 swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
 .build/test-language
-swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
-.build/test-updates
-swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
-.build/test-installer
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
 Tests/Receiver/run.sh

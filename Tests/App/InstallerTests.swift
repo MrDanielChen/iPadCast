@@ -28,10 +28,12 @@ import Foundation
         precondition(metadata.quarantineProperties != nil, "Keep macOS quarantine on the downloaded file")
         try await UpdateInstaller.verify(result, release)
         try manager.createSymbolicLink(at: download, withDestinationURL: result)
-        do {
-            try await UpdateInstaller.verify(download, release)
-            fatalError("Refusing a symlink to an installer")
-        } catch UpdateChecker.DownloadProblem.checksum {}
+        for item in [download, URL(fileURLWithPath: download.path), folder, folder.appendingPathComponent("missing.pkg")] {
+            do {
+                try await UpdateInstaller.verify(item, release)
+                fatalError("Only a local regular installer is valid")
+            } catch UpdateChecker.DownloadProblem.checksum {}
+        }
         try original.write(to: result)
         do {
             try await UpdateInstaller.verify(result, release)

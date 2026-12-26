@@ -1,5 +1,6 @@
 import CoreServices
 import CryptoKit
+import Darwin
 import Foundation
 
 /// Downloads require an explicit click. macOS Installer handles authorization and installation.
@@ -49,12 +50,27 @@ enum UpdateInstaller {
     }
 
     static func verify(_ file: URL, _ release: Release) async throws {
-        guard release.hasInstaller, let expected = release.sha256, file.isFileURL,
-              let values = try? file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]),
-              values.isRegularFile == true, values.isSymbolicLink != true,
-              let size = values.fileSize, (1...100_000_000).contains(size),
-              let bytes = try? Data(contentsOf: file, options: .mappedIfSafe) else { throw Failure.checksum }
-        let hash = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        guard hash == expected else { throw Failure.checksum }
+        guard release.hasInstaller, let expected = release.sha256, file.isFileURL else { throw Failure.checksum }
+        // URL resource values may be cached, and some keys follow symlinks. Check the
+        // object we actually opened and read from that same descriptor.
+        let fd = file.withUnsafeFileSystemRepresentation { path -> Int32 in
+            guard let path else { return -1 }
+            return Darwin.open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+        }
+        guard fd >= 0 else { throw Failure.checksum }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(fd, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG,
+              (1...100_000_000).contains(info.st_size) else { throw Failure.checksum }
+        var sha = SHA256()
+        var total: Int64 = 0
+        while let bytes = try handle.read(upToCount: 256 * 1024), !bytes.isEmpty {
+            total += Int64(bytes.count)
+            guard total <= info.st_size else { throw Failure.checksum }
+            sha.update(data: bytes)
+        }
+        let hash = sha.finalize().map { String(format: "%02x", $0) }.joined()
+        guard total == info.st_size, hash == expected else { throw Failure.checksum }
     }
 }
