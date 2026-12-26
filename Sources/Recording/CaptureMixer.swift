@@ -165,7 +165,8 @@ final class CaptureMixer {
         let count = min(VoiceStrip.frames, max(0, limit - frame))
         guard count > 0 else { return [] }
         let raw = mic?.block(until: limit) ?? []
-        let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [])
+        let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [],
+                                   following: mic?.block(offset: 2 * VoiceStrip.frames, until: limit) ?? [])
         let stereo = iPad?.block(until: limit)
         rawMic = raw
         rawPad = stereo ?? []

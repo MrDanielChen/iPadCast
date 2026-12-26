@@ -62,8 +62,11 @@ final class LocalRecorder: ObservableObject {
     }
     @Published var deviceID: String {
         didSet {
+            guard deviceID != oldValue else { return }
             defaults.set(deviceID, forKey: "localMic")
             clearCheck()
+            // A room profile is specific to the signal that was measured.
+            if voice.roomSpectrum != nil { voice.roomSpectrum = nil }
             permissionDenied = false
             notice = ""
         }

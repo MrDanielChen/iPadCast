@@ -10,7 +10,7 @@ Scripts/build-denoiser.sh
 swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
     -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift
 swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
-    Sources/Recording/{VoiceStrip,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
+    Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
     Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
 .build/test-capture
 swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \

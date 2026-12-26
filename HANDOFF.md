@@ -236,3 +236,15 @@ suite. AppKit cacheDisplay can return a false-color rectangle for live glass
 on macOS 26. Check the inspector in the running app. On this Mac the native
 panel and keyboard focus rendered correctly. The test suite passed, including
 synthetic recordings and the OBS plugin probe. Live inputs remain untested.
+
+## Speech hiss in local build 11
+
+The original dry mix restored hiss under speech even with quiet pauses.
+VoiceNoise now masks stationary noise before both sides of the RNNoise
+blend. Keep the 20 ms lookahead inside the existing 200 ms write queue.
+Tune saves only noise power by frequency. Changing the selected mic clears
+it. Older settings learn from quiet frames until the next mic check.
+Scripts/test.sh covers voiced noise, consonants, first word, bypass,
+persistence, raw tracks and sample parity between calibration and recording.
+The full suite passed on macOS 26. Compare matched speech in addition to
+the room reading. The system playback test excludes live capture.

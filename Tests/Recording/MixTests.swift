@@ -6,7 +6,7 @@ import Foundation
         bypass.bypass()
         let tone: [Float] = (0..<480).map { 0.5 * sin(Float($0) * .pi / 24) }
         let dry = VoiceStrip(bypass)
-        precondition(dry.render(tone, next: tone) == tone)
+        precondition(dry.render(tone, next: tone, following: tone) == tone)
 
         func rms(_ x: [Float]) -> Double {
             sqrt(x.reduce(0.0) { $0 + Double($1 * $1) } / Double(x.count))
@@ -15,7 +15,7 @@ import Foundation
             let signal = (0..<480).map { Float(0.6 * sin(2 * Double.pi * hz * Double($0) / 48_000)) }
             let strip = VoiceStrip(settings)
             var filtered = [Float]()
-            for _ in 0..<100 { filtered = strip.render(signal, next: signal) }
+            for _ in 0..<100 { filtered = strip.render(signal, next: signal, following: signal) }
             return 20 * log10(rms(filtered) / rms(signal))
         }
         var eq = bypass
@@ -32,13 +32,15 @@ import Foundation
         var seed: UInt32 = 0
         var processed = [Float]()
         var original = [Float](repeating: 0, count: 480)
+        var next = original
         for _ in 0..<600 {
-            let next = (0..<480).map { _ in
+            let following = (0..<480).map { _ in
                 seed = seed &* 1_664_525 &+ 1_013_904_223
                 return 0.02 * Float(Int32(bitPattern: seed)) / Float(Int32.max)
             }
-            processed = clean.render(original, next: next)
+            processed = clean.render(original, next: next, following: following)
             original = next
+            next = following
         }
         let attenuation = 20 * log10(rms(processed) / rms(original))
         precondition(attenuation < -8, "RNNoise change \(attenuation)")
@@ -92,6 +94,87 @@ import Foundation
         print("Video cadence held 30 and 60 fps with an asynchronous timer.")
         drift()
         try calibration()
+        try speechNoise()
+    }
+
+    // Measure hiss under a voiced signal, where a gate alone cannot help.
+    // Check onsets, sibilants, legacy settings, and real mixer/preview parity.
+    private static func speechNoise() throws {
+        var seed: UInt32 = 25
+        func noise() -> Float {
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return 0.004 * Float(Int32(bitPattern: seed)) / Float(Int32.max)
+        }
+        var raw = (0..<(48_000 * 7)).map { _ in noise() }
+        let start = 96_000
+        for i in start..<raw.count {
+            let t = Double(i) / 48_000
+            let body = 0.044 * sin(2 * Double.pi * 205 * t)
+            let consonant = (i - start) % 24_000 < 2_400 ? 0.021 * sin(2 * Double.pi * 6_200 * t) : 0
+            raw[i] += Float(body + consonant)
+        }
+        let calibration = VoiceCalibration.run(raw, style: .speech, existing: VoiceSettings())
+        precondition(calibration.adjusted && calibration.settings.roomSpectrum != nil)
+        let data = try JSONEncoder().encode(calibration.settings)
+        let saved = try JSONDecoder().decode(VoiceSettings.self, from: data)
+        precondition(saved == calibration.settings)
+        var legacy = saved
+        legacy.roomSpectrum = nil
+        let old = try JSONEncoder().encode(legacy)
+        let loaded = try JSONDecoder().decode(VoiceSettings.self, from: old)
+        precondition(loaded == legacy)
+        let phrase = Array(raw[start..<(start + 96_137)])
+        for preset in [saved, loaded] {
+            guard let filter = VoiceNoise(preset) else { fatalError("Missing FFT setup") }
+            // With a calibrated profile begin speaking immediately. Old
+            // preferences get a quiet lead-in to estimate the spectrum.
+            let offset = preset.roomSpectrum == nil ? 0 : start
+            var cleaned = [Float]()
+            for i in stride(from: offset, to: start + 96_000, by: 480) {
+                cleaned += filter.render(Array(raw[i..<(i + 480)]), next: Array(raw[(i + 480)..<(i + 960)]))
+            }
+            var hiss = 0.0, residual = 0.0, body = 0.0, direct = 0.0, sibilant = 0.0, source = 0.0
+            for i in start..<(start + 96_000) {
+                let t = Double(i) / 48_000
+                let a = Double(raw[i]), b = Double(cleaned[i - offset])
+                let wave = sin(2 * Double.pi * 205 * t)
+                body += b * wave
+                direct += a * wave
+                let phase = (i - start) % 24_000
+                if phase < 2_400 {
+                    let high = sin(2 * Double.pi * 6_200 * t)
+                    sibilant += b * high
+                    source += a * high
+                } else if phase > 6_000 && phase < 22_000 {
+                    let x = a - Double(raw[i - 1])
+                    let y = b - Double(cleaned[i - offset - 1])
+                    hiss += x * x
+                    residual += y * y
+                }
+            }
+            precondition(residual < 0.25 * hiss, "Hiss persisted under the voice")
+            precondition((0.92...1.05).contains(body / direct) && (0.85...1.05).contains(sibilant / source))
+        }
+        let preview = VoiceCalibration.process(phrase, with: saved)
+        let mixer = CaptureMixer(mic: saved, iPadDB: nil)
+        mixer.mic?.add(phrase, at: 0)
+        var captured = [Float]()
+        while mixer.frame < phrase.count {
+            let offset = mixer.frame
+            let stereo = mixer.render(until: phrase.count)
+            for j in 0..<(stereo.count / 2) {
+                precondition(mixer.rawMic[j] == phrase[offset + j])
+                captured.append(stereo[2 * j])
+            }
+        }
+        precondition(captured == preview, "Recording and preview must share sample timing")
+        var flat = saved
+        flat.bypass()
+        precondition(VoiceCalibration.process(phrase, with: flat) == phrase)
+        flat.denoise = true
+        flat.isolation = 0
+        precondition(VoiceCalibration.process(phrase, with: flat) == phrase)
+        print("Hiss during speech, consonants, old settings, first word, preview, raw track and tail passed.")
     }
 
     private static func drift() {

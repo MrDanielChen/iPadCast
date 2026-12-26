@@ -77,11 +77,13 @@ struct VoiceCalibration {
             return slice
         }
         var current = block(0)
+        var next = block(count)
         for index in stride(from: 0, to: samples.count, by: count) {
-            let next = block(index + count)
-            let output = voice.render(current, next: next)
+            let following = block(index + 2 * count)
+            let output = voice.render(current, next: next, following: following)
             result.append(contentsOf: output.prefix(min(count, samples.count - index)))
             current = next
+            next = following
         }
         return result
     }
@@ -120,8 +122,9 @@ struct VoiceCalibration {
 
         let singing = style == .singing
         var settings = style.preset
+        settings.roomSpectrum = VoiceNoise.reference(samples)
         // Blend in more suppression only as the measured noise floor rises.
-        // Give sustained notes and quiet consonants a dry path throughout.
+        // Keep a lighter spectral mask and neural blend for sustained notes.
         let noise = bound((room + 64) / 25, 0, 1)
         settings.isolation = singing ? 0.12 + 0.46 * noise : 0.35 + 0.60 * noise
         settings.expansionFloor = bound(original.level(0.8) - (singing ? 23 : 13), -60, singing ? -49 : -40)

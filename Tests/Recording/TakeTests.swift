@@ -188,6 +188,10 @@ import AVFoundation
         defaults.set(MicDevice.off, forKey: "localMic")
         let feed = RecordingFeed()
         let controls = LocalRecorder(feed: feed, defaults: defaults)
+        controls.voice.roomSpectrum = [Float](repeating: 0.01, count: 513)
+        controls.deviceID = MicDevice.system
+        precondition(controls.voice.roomSpectrum == nil)
+        controls.deviceID = MicDevice.off
         func waitFor(_ condition: () -> Bool) async throws {
             for _ in 0..<500 {
                 if condition() { return }

@@ -15,6 +15,7 @@ struct VoiceSettings: Equatable, Codable {
     var threshold = -24.0
     var ratio = 2.5
     var gain = 9.0
+    var roomSpectrum: [Float]?
 
     static var singing: Self {
         Self(isolation: 0.12, expansionFloor: -50, lowCut: false, low: -1, mid: 1, high: 1,
@@ -92,7 +93,8 @@ struct Biquad {
 final class VoiceStrip {
     static let frames = 480     // RNNoise consumes exactly 10 ms at 48 kHz.
     private let state: OpaquePointer?
-    private var primed = false
+    private let cleaner: VoiceNoise?
+    private var pending: [Float]?
     private var cut = Biquad(.lowCut, 75, 0)
     private var presenceHold = 0
     private var noiseGain: Float = 1
@@ -108,6 +110,7 @@ final class VoiceStrip {
     init(_ settings: VoiceSettings) {
         self.settings = settings
         state = settings.denoise && settings.isolation > 0 ? rnnoise_create(nil) : nil
+        cleaner = state == nil ? nil : VoiceNoise(settings)
         low = Biquad(.bass, 150, settings.low)
         mid = Biquad(.presence, 2_200, settings.mid)
         high = Biquad(.treble, 5_000, settings.high)
@@ -118,10 +121,11 @@ final class VoiceStrip {
 
     deinit { if let state { rnnoise_destroy(state) } }
 
-    /// RNNoise has one frame of algorithmic delay. Prime the first frame and
-    /// use 10 ms of lookahead from the mix queue, including zeros at EOF.
-    func render(_ mic: [Float], next: [Float]) -> [Float] {
-        precondition(mic.count == Self.frames && next.count == Self.frames)
+    /// The spectral filter and RNNoise each use 10 ms of lookahead from
+    /// the existing mix queue. The returned samples still belong to mic.
+    func render(_ mic: [Float], next: [Float], following: [Float]) -> [Float] {
+        precondition(mic.count == Self.frames && next.count == Self.frames && following.count == Self.frames)
+        var dry = mic
         var output = mic
         var nextExpansion: Float = 1
         if let state {
@@ -129,10 +133,17 @@ final class VoiceStrip {
                 let pcm = samples.map { min(1, max(-1, $0)) * 32768 }
                 return rnnoise_process_frame(state, &output, pcm)
             }
-            if !primed { _ = suppress(mic); primed = true }
+            if let pending {
+                dry = pending
+            } else {
+                dry = cleaner?.render(mic, next: next) ?? mic
+                _ = suppress(dry)
+            }
+            let ahead = cleaner?.render(next, next: following) ?? next
+            pending = ahead
             // Steady hiss can survive RNNoise. Ease down the residual by at
             // most 12 dB between phrases. Hold through consonants and breaths.
-            let probability = suppress(next)
+            let probability = suppress(ahead)
             presenceHold = probability >= 0.5 ? 20 : max(0, presenceHold - 1)
             let target: Float = presenceHold > 0 ? 1 : 0.25 + min(0.75, probability * 1.5)
             let end = target > noiseGain ? target : noiseGain + 0.055 * (target - noiseGain)
@@ -155,7 +166,7 @@ final class VoiceStrip {
             nextExpansion = quiet >= expansion ? quiet : expansion + 0.25 * (quiet - expansion)
         }
         for i in output.indices {
-            var sample = mic[i]
+            var sample = dry[i]
             if state != nil {
                 sample += Float(min(1, max(0, settings.isolation))) * (output[i] / 32768 - sample)
                 sample *= expansion + (nextExpansion - expansion) * Float(i + 1) / Float(output.count)
