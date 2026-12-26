@@ -154,8 +154,16 @@ struct InterfaceReview {
             try await capture("window")
         }
         language.choice = "en"
+        let surface = shell.mirror.surface!
+        precondition(!recorder.discoveredDevices, "Hidden tools should not scan for microphones")
+        presentation.wrappedValue.toggleInspector()
+        try await wait("device discovery") { recorder.discoveredDevices }
+        // Reverse an in-flight transition. Recreating the surface can interrupt live video.
+        presentation.wrappedValue.toggleInspector()
+        try await Task.sleep(for: .milliseconds(70))
         presentation.wrappedValue.toggleInspector()
         try await capture("tools")
+        precondition(shell.mirror.surface === surface && presentation.wrappedValue.showsInspector)
         window.setContentSize(NSSize(width: 480, height: 390))
         try await capture("tools-compact")
         precondition(presentation.wrappedValue.showsInspector)
@@ -184,6 +192,12 @@ struct InterfaceReview {
             try await render("welcome", 1060, 640, MainView(presentation: .constant(open)))
             try await render("settings", Preferences.windowSize.width, Preferences.windowSize.height,
                              Preferences(options: engine.options))
+            let camera = VirtualCamera(frames: CameraFrames(), extensionID: nil, probe: { true })
+            camera.check()
+            try await wait("camera fixture") { camera.state == .ready }
+            try await render("camera", 410, nil, CameraView(camera: camera))
+            try await render("video-tools", 328, 366, RecordingView(draft: .constant(RecordingDraft()),
+                                                                   external: .constant(false)) {}, dark: true)
             try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
             recorder.movie = false
             try await render("audio", 328, 640, RecordingView(draft: .constant(RecordingDraft()),
@@ -229,7 +243,7 @@ struct InterfaceReview {
 
         obs.connect(port: port, password: "test")
         try await wait { obs.connected && obs.inputs.count == 2 }
-        try await render("choose-mic", 480, 560, MicrophoneView(input: obs.microphone))
+        try await render("choose-mic", 480, 396, MicrophoneView(input: obs.microphone))
         obs.select("Course mic", for: obs.microphone)
         obs.select("iPad capture", for: obs.iPadAudio)
         try await wait { obs.microphone.syncOffset == -20 && obs.iPadAudio.syncOffset == 0
@@ -241,7 +255,7 @@ struct InterfaceReview {
             language.choice = locale
             let dark = locale == "zh-HK"
             try await render("sound", 328, 785, inspector(draft), dark: dark)
-            try await render("microphone", 480, 560,
+            try await render("microphone", 480, 396,
                              MicrophoneView(input: obs.microphone), dark: dark)
         }
         language.choice = "en"
@@ -250,7 +264,7 @@ struct InterfaceReview {
         preset.speechPreset(available: initial.available)
         _ = try await obs.applyMicrophone(preset, to: initial)
         try await wait { obs.microphone.reading.db != nil }
-        try await render("speech-preset", 480, 560, MicrophoneView(input: obs.microphone), dark: true)
+        try await render("speech-preset", 480, 396, MicrophoneView(input: obs.microphone), dark: true)
         obs.startRecording()
         try await wait { obs.recording }
         obs.mark(.example)

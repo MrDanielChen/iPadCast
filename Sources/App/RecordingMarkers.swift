@@ -7,21 +7,25 @@ struct RecordingMarkers: View {
     let active: Bool
     let paused: Bool
     let mark: (OBSMarkKind) -> Void
+    var chapterAccepted = false
     @State private var copied: UUID?
+    @State private var hovered: UUID?
+    @State private var showHistory = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(items.count > 8 ? loc("Recent Markers") : loc("Markers")).sectionHeading()
+                Text(loc("Markers")).sectionHeading()
+                if chapterAccepted {
+                    Image(systemName: "checkmark.circle")
+                        .help(loc("OBS accepted the chapter"))
+                        .accessibilityLabel(loc("OBS accepted the chapter"))
+                }
                 Spacer(minLength: 4)
                 if let file {
-                    Button {
+                    SymbolButton(loc("Show CSV"), "folder", hint: loc("Markers are saved to a CSV file.")) {
                         NSWorkspace.shared.activateFileViewerSelecting([file])
-                    } label: {
-                        Label(loc("Show CSV"), systemImage: "folder")
-                            .frame(minHeight: 28).contentShape(Rectangle())
                     }
-                    .buttonStyle(.link)
                 }
             }
             // The file action appears on the first successful write. Keep the
@@ -35,11 +39,19 @@ struct RecordingMarkers: View {
                 }
                 .disabled(paused)
             }
-            if !items.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(items.suffix(8).reversed()) { item in
-                        markerRow(item)
+            if let latest = items.last {
+                markerRow(latest)
+            }
+            if items.count > 1 {
+                DisclosureGroup(isExpanded: $showHistory) {
+                    VStack(spacing: 0) {
+                        ForEach(items.dropLast().suffix(7).reversed()) { item in
+                            markerRow(item)
+                        }
                     }
+                    .padding(.top, 8)
+                } label: {
+                    Text(loc("Recent Markers")).fontWeight(.semibold)
                 }
             }
         }
@@ -52,14 +64,12 @@ struct RecordingMarkers: View {
 
     private func marker(_ name: String, _ key: String, _ kind: OBSMarkKind) -> some View {
         Button { mark(kind) } label: {
-            VStack(spacing: 2) {
-                Text(name).fontWeight(.medium)
-                Text(verbatim: "⌥⌘" + key).font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
-            }
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .contentShape(Rectangle())
+            Text(name).fontWeight(.medium)
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.bordered)
+        .help(name + "  ⌥⌘" + key)
         .accessibilityLabel(name)
         .accessibilityHint("⌥⌘" + key)
     }
@@ -84,10 +94,16 @@ struct RecordingMarkers: View {
                     .font(.callout).foregroundStyle(.supportingLabel)
                     .frame(width: 16).accessibilityHidden(true)
             }
+            .padding(.horizontal, 4)
             .frame(minHeight: 28)
+            .background(hovered == item.id ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hovered = item.id }
+            else if hovered == item.id { hovered = nil }
+        }
         .help(action)
         .accessibilityHint(action)
     }

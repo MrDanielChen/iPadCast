@@ -24,8 +24,7 @@ struct VerifyRecordingButton: View {
                 }
                 Spacer(minLength: 0)
                 if file != nil || error != nil {
-                    Button(loc("Clear")) { clear() }
-                        .help(loc("Clear audio results"))
+                    SymbolButton(loc("Clear audio results"), "xmark.circle", action: clear)
                 }
             }
             .frame(minHeight: 28)

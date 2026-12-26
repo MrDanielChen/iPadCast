@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct Preferences: View {
-    static let windowSize = CGSize(width: 540, height: 580)
+    static let windowSize = CGSize(width: 500, height: 348)
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
@@ -16,13 +16,14 @@ struct Preferences: View {
 
     private var invalidName: Bool { options.customName.utf8.count > 50 }
     private var changed: Bool { options != engine.options || language != loc.choice }
+    private var willDisconnect: Bool { willRestart && (engine.active || !engine.pin.isEmpty) }
     private var willRestart: Bool { engine.enabled && !engine.testing && options != engine.options }
 
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                receiver.disabled(recorder.usesMirror)
                 Section {
-                    softwareUpdate
                     Picker(loc("Language"), selection: $language) {
                         Text(loc("System default")).tag("auto")
                         Text(verbatim: "English").tag("en")
@@ -30,13 +31,13 @@ struct Preferences: View {
                         Text(verbatim: loc.nativeName("zh-Hans")).tag("zh-Hans")
                     }
                     .pickerStyle(.menu)
+                    softwareUpdate
                 }
-
-                receiver.disabled(recorder.usesMirror)
-                video.disabled(recorder.usesMirror)
             }
             .formStyle(.grouped)
             .scrollBounceBehavior(.basedOnSize)
+            .smoothChange(invalidName)
+            .smoothChange(willDisconnect)
 
             actions
         }
@@ -50,32 +51,33 @@ struct Preferences: View {
 
     private var receiver: some View {
         Section {
-            TextField(loc("Name"), text: $options.customName, prompt: Text(verbatim: macName()))
+            TextField(loc("Receiver name"), text: $options.customName, prompt: Text(verbatim: macName()))
                 .textFieldStyle(.roundedBorder)
-                .accessibilityLabel(loc("Receiver name"))
                 .help(loc("Leave blank to use the Mac’s computer name."))
+                .accessibilityHint(loc("Leave blank to use the Mac’s computer name."))
             Picker(loc("Connection"), selection: $options.policy) {
                 ForEach(Policy.allCases, id: \.self) { policy in
                     Text(loc(policy.rawValue)).tag(policy)
                 }
             }
-            .pickerStyle(.segmented)
-        } header: {
-            Text(loc("Receiver"))
+            .pickerStyle(.menu)
+            .help(connectionHint)
+            .accessibilityHint(connectionHint)
+            video
         } footer: {
-            Group {
-                if invalidName {
-                    Label(loc("Use 50 bytes or fewer for the receiver name."), systemImage: "exclamationmark.circle")
-                        .foregroundStyle(.primary)
-                } else {
-                    Text(connectionHint).foregroundStyle(.supportingLabel)
-                }
+            if invalidName {
+                warning(loc("Use 50 bytes or fewer for the receiver name."))
+            } else if willDisconnect {
+                warning(loc("Restarting the receiver disconnects your iPad."))
             }
-            .font(.callout)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    private func warning(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.triangle")
+            .font(.callout).foregroundStyle(.primary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var connectionHint: String {
@@ -87,62 +89,55 @@ struct Preferences: View {
     }
 
     private var video: some View {
-        Section {
-            Picker(loc("Resolution"), selection: $options.size) {
-                ForEach(Size.allCases, id: \.self) { size in
-                    Text(verbatim: size.title).tag(size)
+        let summary = options.requestedFormat + (options.hevc ? "" : " · H.264")
+        return LabeledContent(loc("Video Quality")) {
+            Menu {
+                Picker(loc("Resolution"), selection: $options.size) {
+                    ForEach(Size.allCases, id: \.self) { size in
+                        Text(verbatim: size.title).tag(size)
+                    }
                 }
-            }
-            .pickerStyle(.segmented)
-            Picker(loc("Frame Rate"), selection: $options.fps) {
-                Text(verbatim: "30 fps").tag(Int32(30))
-                Text(verbatim: "60 fps").tag(Int32(60))
-            }
-            .pickerStyle(.segmented)
-            Toggle(isOn: $options.hevc) {
-                Text(loc("Allow HEVC when available"))
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .toggleStyle(.checkbox)
-        } header: {
-            Text(loc("Video"))
-        } footer: {
-            Group {
-                if willRestart && (engine.active || !engine.pin.isEmpty) {
-                    Label(loc("Restarting the receiver disconnects your iPad."), systemImage: "exclamationmark.triangle")
-                        .font(.callout).foregroundStyle(.primary)
-                } else {
-                    Text(loc("The iPad chooses the final resolution and frame rate.")).supportingText()
+                .pickerStyle(.inline)
+                Picker(loc("Frame Rate"), selection: $options.fps) {
+                    Text(verbatim: "30 fps").tag(Int32(30))
+                    Text(verbatim: "60 fps").tag(Int32(60))
                 }
+                .pickerStyle(.inline)
+                Divider()
+                Toggle(loc("Allow HEVC when available"), isOn: $options.hevc)
+            } label: {
+                Text(verbatim: summary).monospacedDigit()
             }
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize()
+            .accessibilityLabel(loc("Video Quality"))
+            .accessibilityValue(summary)
+            .help(loc("The iPad chooses the final resolution and frame rate."))
+            .accessibilityHint(loc("The iPad chooses the final resolution and frame rate."))
         }
     }
 
     private var softwareUpdate: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "iPadCast \(updates.installedVersion)").monospacedDigit()
-                    if let updateStatus { Text(verbatim: updateStatus).supportingText() }
-                }
+                Text(verbatim: updateStatus)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help("iPadCast \(updates.installedVersion)")
                 Spacer(minLength: 0)
                 updateActions
             }
             if let updateNotice { Text(verbatim: updateNotice).supportingText() }
         }
-        .frame(minHeight: 36)
+        .frame(minHeight: 28)
     }
 
-    private var updateStatus: String? {
+    private var updateStatus: String {
+        let version = "iPadCast \(updates.installedVersion)"
         switch updates.state {
-        case .idle: return nil
+        case .idle, .failed: return version
         case .checking: return loc("Checking for updates…")
-        case .upToDate: return loc("Up to date")
+        case .upToDate: return version + " · " + loc("Up to date")
         case .available(let release): return loc("Version {} is available").replacingOccurrences(of: "{}", with: release.version)
-        case .failed: return nil
         }
     }
 
@@ -193,7 +188,7 @@ struct Preferences: View {
                 case .verifying:
                     ProgressView(loc("Verifying installer…")).controlSize(.small)
                 case .ready(let file):
-                    Button(loc("Show in Finder")) {
+                    SymbolButton(loc("Show in Finder"), "folder") {
                         NSWorkspace.shared.activateFileViewerSelecting([file])
                     }.buttonStyle(.link)
                     Button(loc("Quit & Install…")) {
@@ -217,33 +212,38 @@ struct Preferences: View {
             }
         case .failed:
             Button(loc("View Release on GitHub")) { openURL(UpdateChecker.latestPage) }.buttonStyle(.link)
-            Button(loc("Try Again")) { Task { await updates.check() } }
+            SymbolButton(loc("Try Again"), "arrow.clockwise") { Task { await updates.check() } }
         case .idle, .upToDate:
-            Button(loc("Check for Updates")) { Task { await updates.check() } }
+            SymbolButton(loc("Check for Updates"), "arrow.clockwise") { Task { await updates.check() } }
         }
     }
 
     private var actions: some View {
         HStack(spacing: 8) {
-            if engine.testing {
-                Button(loc("Exit Test Card")) { engine.toggleTest() }.disabled(changed || recorder.usesMirror)
-            } else {
-                Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) {
-                    engine.toggle()
+            if !changed {
+                if engine.testing {
+                    Button(loc("Exit Test Card")) { engine.toggleTest() }.disabled(recorder.usesMirror)
+                } else {
+                    Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) {
+                        engine.toggle()
+                    }
+                    .disabled(!engine.videoAvailable || recorder.usesMirror)
                 }
-                .disabled(!engine.videoAvailable || changed || recorder.usesMirror)
             }
             Spacer(minLength: 8)
             Button(changed ? loc("Cancel") : loc("Close")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button(willRestart ? loc("Apply and Restart Receiver") : loc("Apply Changes")) {
-                loc.choice = language
-                engine.apply(options)
-                dismiss()
+            if changed {
+                Button(willRestart ? loc("Apply and Restart Receiver") : loc("Apply Changes")) {
+                    loc.choice = language
+                    engine.apply(options)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(invalidName || (recorder.usesMirror && options != engine.options))
             }
-            .keyboardShortcut(.defaultAction)
-            .disabled(!changed || invalidName || (recorder.usesMirror && options != engine.options))
         }
+        .smoothChange(changed)
         .controlSize(.large)
         .padding(.horizontal, 20)
         .padding(.top, 8)

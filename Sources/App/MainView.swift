@@ -75,18 +75,25 @@ struct MainView: View {
                         .onTapGesture { presentation.toggleInspector() }
                         .accessibilityHidden(true)
                 }
-                if presentation.showsInspector {
-                    RecordingView(draft: $draft, external: $externalTools) { presentation.toggleInspector() }
-                        .frame(width: layout.inspectorWidth)
-                        .frame(maxHeight: .infinity)
-                        .recordingPanel()
-                        .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
-                        .padding(.vertical, MirrorLayout.inset)
-                        .transition(reduceMotion ? .identity : compactIdle ? .opacity : .move(edge: .trailing))
+                // Keep the inspector's layout and controls alive across toggles. Moving
+                // a stable surface also lets a second click reverse an in-flight slide.
+                let visible = presentation.showsInspector
+                RecordingView(draft: $draft, external: $externalTools, visible: visible) {
+                    if presentation.showsInspector { presentation.toggleInspector() }
                 }
+                .frame(width: layout.inspectorWidth)
+                .frame(maxHeight: .infinity)
+                .recordingPanel()
+                .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
+                .padding(.vertical, MirrorLayout.inset)
+                .offset(x: visible || compactIdle || reduceMotion ? 0 : layout.inspectorWidth + MirrorLayout.inset)
+                .opacity(visible ? 1 : 0)
+                .disabled(!visible)
+                .allowsHitTesting(visible)
+                .accessibilityHidden(!visible)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .animation(reduceMotion || focus ? nil : .easeInOut(duration: 0.2), value: presentation.showsInspector)
+            .animation(reduceMotion || focus ? nil : .timingCurve(0.22, 0.72, 0.25, 1, duration: 0.20), value: presentation.showsInspector)
             .onChange(of: layout.overlaysPicture && !engine.pin.isEmpty, initial: true) { _, needsCode in
                 if needsCode && presentation.showsInspector { presentation.toggleInspector() }
             }
@@ -234,7 +241,7 @@ struct MainView: View {
         }
         if engine.testing {
             ToolbarItem(placement: .primaryAction) {
-                Button(loc("Exit Test Card")) { engine.toggleTest() }
+                SymbolButton(loc("Exit Test Card"), "xmark.circle", hint: "⇧⌘T") { engine.toggleTest() }
                     .disabled(recorder.usesMirror)
             }
         }
@@ -244,39 +251,32 @@ struct MainView: View {
         if hasPicture {
             ToolbarItemGroup(placement: .primaryAction) {
                 tool(engine.muted ? loc("Unmute iPad Audio") : loc("Mute iPad Audio"),
-                     engine.muted ? "speaker.slash.fill" : "speaker.wave.2", active: engine.muted) { engine.muted.toggle() }
-                tool(loc("Always on Top"), presentation.pinned ? "pin.fill" : "pin", active: presentation.pinned) {
-                    presentation.pinned.toggle()
-                }
-                tool(fullscreen ? loc("Exit Full Screen") : loc("Enter Full Screen"),
-                     fullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
-                    engine.mirror.surface?.window?.toggleFullScreen(nil)
+                     engine.muted ? "speaker.slash.fill" : "speaker.wave.2", active: engine.muted, shortcut: "⇧⌘M") { engine.muted.toggle() }
+                if presentation.pinned {
+                    tool(loc("Always on Top"), "pin.fill", active: true, shortcut: "⇧⌘P") { presentation.pinned = false }
                 }
             }
-            #if compiler(>=6.2)
-            if #available(macOS 26, *) {
-                ToolbarSpacer(.fixed, placement: .primaryAction)
-            }
-            #endif
         }
         ToolbarItem(placement: .primaryAction) {
             CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera)
         }
         ToolbarItemGroup(placement: .primaryAction) {
-            tool(loc("Stream Details"), "info.circle", active: presentation.details) { presentation.toggleDetails() }
+            tool(loc("Stream Details"), "info.circle", active: presentation.details, shortcut: "⌘I") { presentation.toggleDetails() }
                 .popover(isPresented: $presentation.details) { StreamDetails() }
             tool(presentation.showsInspector ? loc("Hide Recording Tools") : loc("Show Recording Tools"),
-                 "sidebar.right", active: presentation.showsInspector) { presentation.toggleInspector() }
+                 "sidebar.right", active: presentation.showsInspector, shortcut: "⇧⌘R") {
+                    presentation.toggleInspector()
+                }
         }
     }
 
-    private func tool(_ title: String, _ symbol: String, active: Bool = false,
+    private func tool(_ title: String, _ symbol: String, active: Bool = false, shortcut: String,
                       action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .foregroundStyle(active ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         }
-        .help(title)
+        .help(title + "  " + shortcut)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

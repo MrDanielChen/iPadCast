@@ -36,6 +36,8 @@ struct CameraMenu: View {
 struct CameraView: View {
     @EnvironmentObject var loc: Language
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject private var obs: OBSController
+    @EnvironmentObject private var recorder: LocalRecorder
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var camera: VirtualCamera
     @State private var confirmingRemoval = false
@@ -54,11 +56,11 @@ struct CameraView: View {
             HStack(spacing: 12) {
                 Image(systemName: camera.state.sharing ? "video.fill" : "video")
                     .font(.title).foregroundStyle(.tint).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(loc("Virtual Camera")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: camera.external ? "VirtualCamera4Mac · 1080p · 30 fps" : "iPadCast Camera · 1080p · 30 fps")
-                        .foregroundStyle(.secondary)
-                }
+                Text(verbatim: camera.external ? "VirtualCamera4Mac" : "iPadCast Camera")
+                    .font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    .help("1080p · 30 fps")
+                Spacer()
+                SymbolButton(loc("Close"), "xmark") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             status.fixedSize(horizontal: false, vertical: true)
             if let failure = camera.failure {
@@ -67,7 +69,7 @@ struct CameraView: View {
             }
             HStack {
                 if camera.state == .setup {
-                    Button(loc("Check Again")) { refresh() }
+                    SymbolButton(loc("Check Again"), "arrow.clockwise") { refresh() }
                 } else if camera.state == .ready && !camera.external {
                     Button(loc("Remove Camera…"), role: .destructive) { confirmingRemoval = true }
                         .confirmationDialog(loc("Remove iPadCast Camera from this Mac?"), isPresented: $confirmingRemoval) {
@@ -76,11 +78,10 @@ struct CameraView: View {
                         }
                 }
                 Spacer()
-                Button(loc("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
                 action
             }
         }
-        .padding(24).frame(width: 480)
+        .padding(20).frame(width: 410)
         .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if camera.external && !camera.state.sharing { refresh() }
@@ -94,11 +95,11 @@ struct CameraView: View {
         case .setup:
             if helperInstalled {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(loc("Choose Install / Activate from the VirtualCamera4Mac menu bar icon. Allow the extension in System Settings. If the camera is still missing, quit and reopen iPadCast."))
+                    Text(loc("Choose Install / Activate in the menu bar, then approve the extension in System Settings."))
                     Button(loc("Open System Settings")) { openSettings() }.buttonStyle(.link)
                 }
             } else {
-                Text(loc("Move VirtualCamera4Mac to Applications to set up this camera. You can find it on the iPadCast disk image or download it separately."))
+                Text(loc("Move VirtualCamera4Mac to Applications and open it."))
             }
         case .checking, .enabling, .removing:
             ProgressView(loc("Updating camera status…")).controlSize(.small)
@@ -110,22 +111,14 @@ struct CameraView: View {
             Text(loc("Restart your Mac to finish updating the camera extension."))
         case .ready:
             if engine.canSharePicture {
-                if camera.external {
-                    Text(loc("Select VirtualCamera4Mac in your call. Choose a microphone separately."))
-                } else {
-                    Text(loc("Share the mirror with apps that use iPadCast Camera. Only video is sent. Choose a microphone separately in your call."))
-                }
+                Text(loc("Choose this camera and a separate microphone in your call."))
             } else {
-                Text(loc("Mirror your iPad or show the test card before starting the camera."))
+                Text(loc("Mirror your iPad or show a test card."))
             }
         case .starting:
             ProgressView(loc("Starting camera…")).controlSize(.small)
         case .live:
-            if camera.external {
-                Text(loc("Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing."))
-            } else {
-                Text(loc("Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects."))
-            }
+            Text(loc("Sharing video. Disconnecting the mirror stops sharing."))
         }
     }
 
@@ -155,8 +148,12 @@ struct CameraView: View {
         case .approval:
             Button(loc("Open System Settings")) { openSettings() }
         case .ready:
-            Button(loc("Start Virtual Camera")) { camera.start() }
-                .buttonStyle(.borderedProminent).disabled(!engine.canSharePicture)
+            if engine.canSharePicture {
+                Button(loc("Start Virtual Camera")) { camera.start() }.buttonStyle(.borderedProminent)
+            } else if engine.canShowTestCard && !engine.testing {
+                Button(loc("Show Test Card")) { engine.toggleTest() }
+                    .disabled(obs.recording || recorder.usesMirror)
+            }
         case .starting, .live:
             Button(loc("Stop Virtual Camera")) { camera.stop() }
         default: EmptyView()

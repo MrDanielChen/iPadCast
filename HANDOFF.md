@@ -1,5 +1,32 @@
 # iPadCast handoff
 
+## Simplified Mac interface in 0.2.8 (build 17)
+
+This release promotes the interface tested in local build 16 on top of v0.2.7.
+Keep the mirror surface and the single inspector mounted while opening and
+closing it. Creating the inspector on each open and running microphone and
+disk discovery synchronously delayed the first visible change. The hidden
+inspector must ignore input, keyboard shortcuts and accessibility navigation.
+Only refresh on display, explicit rescan or hardware changes while visible.
+Discard stale results after a newer request or a folder change.
+
+A 200 ms easing curve finished sooner and used less CPU than a spring with
+a long settling tail. Keep the transition tied to inspector visibility so
+meter and timer updates do not retrigger it. Respect Reduce Motion. In a
+1060 × 640 synthetic window at 60 Hz with fixture microphone discovery, two
+runs of seven warm opens per build gave median first width changes around
+117 ms on build 15 and 38 ms on build 16. The callback gaps measure the
+test window on this Mac. They do not establish frame rates with live input.
+
+Run the interface review after changing these controls. It checks hidden
+device discovery, reversing a transition without replacing the video surface,
+compact pairing and three languages including an isolated camera panel.
+Test Esc, keyboard focus, icon names and the glass panel in the running app.
+The extra disclosure inside the Stream Details popover failed to expand in
+repeated accessibility checks. Show available readings in the popover itself.
+Selecting Audio only changes mode. Starting a recording, tuning a microphone
+and sending camera video each require a separate action.
+
 ## VirtualCamera4Mac in 0.2.7
 
 The standard PKG and ZIP support an independently installed VirtualCamera4Mac.

@@ -8,12 +8,12 @@ For direct recording, see [Recording inside iPadCast](AUDIO.md). This page cover
 2. For your voice, use an existing Mac microphone source or add **Audio Input Capture**. Give OBS microphone permission. Avoid capturing the same device through both this source and the global Mic/Aux setting.
 3. For iPad sound, add **macOS Audio Capture** in OBS 30 or newer. Choose application audio and select **iPadCast**. Grant OBS the requested macOS capture permission. Keep iPadCast unmuted and wear headphones. Check that a second desktop or screen source isn't capturing the same audio.
 4. Set the OBS audio sample rate to **48 kHz**. For easy playback and editing, include both sources on track 1, the mic alone on track 2 and iPad alone on track 3 in **Advanced Audio Properties**. In **Settings → Output → Recording** select all three tracks. Use Advanced output mode if needed. Choose the recording drive, format and encoder. Hybrid MP4 and Hybrid MOV support chapters on compatible versions of OBS.
-5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **OBS & Timer**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
+5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **OBS & Timer → Connect to OBS**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
 
 ## Set up the mic before recording
 
 1. Under **Sound → Mic Setup…** choose your OBS microphone source, then select the physical **Input device** or the system default. If you plugged in a new mic, choose **Reload from OBS**. Other OBS audio sources can be metered from the main panel. Only macOS Audio Input Capture sources support device and filter edits.
-2. Try **Speech Preset** or enable the effects individually. These run in OBS on the microphone in the following order.
+2. Try **Speech Preset** or open **Adjust effects** to enable each effect individually. These run in OBS on the microphone in the following order.
 
 | Effect | Starting point | Adjustment |
 | --- | --- | --- |
@@ -33,15 +33,15 @@ Changes persist in OBS and affect every scene that shares the source. iPadCast m
 - **Recording tracks** lists the source's mixer tracks that are also selected for recording in the current OBS profile. **Mixer tracks** means iPadCast could only check the source assignments. Verify Output settings manually for custom outputs. Monitor Only, no assigned tracks and a known mismatch with the recording profile all trigger warnings.
 - Select **Checks off** for any unused source. This stops its checks and leaves OBS settings, filters and mute state alone. The live checks use numerical OBS levels. In OBS mode the microphone and recording are handled by OBS.
 
-If Wi-Fi playback is uneven, enable **Buffer iPad audio for recording** before the test take. It adds about 180 ms compared with normal playback. Check sync again after toggling it. See [iPad audio buffering](AUDIO.md).
+If Wi-Fi playback is uneven, enable **Audio tools → Buffer iPad audio for recording** before the test take. It adds about 180 ms compared with normal playback. Check sync again after toggling it. See [iPad audio buffering](AUDIO.md).
 
 ## Verify a test take
 
-Start a short recording in OBS or iPadCast. Speak, play an iPad clip and make a visible tap with an audible click in the first 30 seconds. Stop the recording and wait for OBS to finish writing the file. Choose **Verify Recording…** and select the file. Track results appear below the button. Use **Clear** to remove them. This also works offline. If macOS cannot read an MKV, use **File → Remux Recordings** in OBS to make an MP4.
+Start a short recording in OBS or iPadCast. Speak, play an iPad clip and make a visible tap with an audible click in the first 30 seconds. Stop the recording and wait for OBS to finish writing the file. Choose **Audio tools → Verify Recording…** and select the file. Track results appear below the button. Use **Clear** to remove them. This also works offline. If macOS cannot read an MKV, use **File → Remux Recordings** in OBS to make an MP4.
 
 iPadCast decodes the first 30 seconds of each audio track locally. It shows sample peak and RMS across channels, including pauses. It flags missing samples, silence below −55 dBFS, very brief sound, low peaks below −24 dBFS and peaks at or above −1 dBFS. Track numbers follow the order in the file. **Signal present** confirms measurable audio in that interval. Listen to the individual tracks to check the source, clarity, echo and sync. A mixed track can hide a missing mic.
 
-To adjust sync, compare several visible taps with their audio transients in an editor. Click **Sync** on the relevant source to edit its offset in milliseconds. If sound leads by three frames at 30 fps, add 100 ms to its current offset. If it lags by 180 ms, subtract 180 ms. Record the original setting first. OBS accepts −950 through 20000 ms. **Apply to OBS** affects all scenes that use the source. Wait for iPadCast to verify the offset with OBS, then record and measure again.
+To adjust sync, compare several visible taps with their audio transients in an editor. Click **Tracks & Sync** on the relevant source to edit its offset in milliseconds. If sound leads by three frames at 30 fps, add 100 ms to its current offset. If it lags by 180 ms, subtract 180 ms. Record the original setting first. OBS accepts −950 through 20000 ms. **Apply to OBS** affects all scenes that use the source. Wait for iPadCast to verify the offset with OBS, then record and measure again.
 
 ## During a recording
 

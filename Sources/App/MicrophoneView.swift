@@ -8,6 +8,7 @@ struct MicrophoneView: View {
     @State private var profile: MicProfile?
     @State private var loadedSession: UUID?
     @State private var draft = MicSettings()
+    @State private var showEffects = false
     @State private var working = false
     @State private var verified = false
     @State private var failure: MicError?
@@ -25,8 +26,11 @@ struct MicrophoneView: View {
                         ProgressView().controlSize(.small)
                             .accessibilityLabel(loc("Updating microphone settings"))
                     }
-                    Button(loc("Reload from OBS")) { Task { await load() } }
-                        .disabled(working || input.step != nil)
+                    Button { Task { await load() } } label: {
+                        Label(loc("Reload from OBS"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                    }
+                    .disabled(working || input.step != nil)
+                    .help(loc("Reload from OBS"))
                 }
             }
             SoundSourcePicker(input: input, excluding: obs.iPadAudio.name, microphonesOnly: true)
@@ -34,7 +38,7 @@ struct MicrophoneView: View {
 
             if let profile, loadedSession == input.session {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 16) {
                         devicePicker(profile)
                         processing(profile)
                     }
@@ -48,8 +52,9 @@ struct MicrophoneView: View {
                 ContentUnavailableView {
                     Label(hasMic ? loc("Choose a Microphone") : loc("No Microphone Source"), systemImage: "mic")
                 } description: {
-                    Text(hasMic ? loc("Select an OBS source above to choose a device and adjust your voice.") :
-                         loc("In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice."))
+                    if !hasMic {
+                        Text(loc("In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice."))
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failure {
@@ -67,23 +72,18 @@ struct MicrophoneView: View {
             if profile != nil, let failure {
                 Label(message(failure), systemImage: "exclamationmark.triangle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
-            } else if verified && !changed {
+            } else if changed {
+                Text(loc("Applying changes affects every OBS scene that uses this microphone."))
+                    .supportingText()
+            } else if verified {
                 Label(loc("OBS settings verified"), systemImage: "checkmark.circle")
                     .font(.callout)
             }
-            if input.available {
-                VStack(alignment: .leading, spacing: 4) {
-                    SoundReadout(input: input)
-                    if input.step == nil && input.report == nil {
-                        Text(loc("Stay quiet for 2 seconds, then speak for 5. The check uses OBS levels and saves no audio."))
-                            .supportingText()
-                    }
-                }
-            }
+            if input.available { SoundReadout(input: input) }
             actions
         }
         .padding(20)
-        .frame(width: 480, height: 560)
+        .frame(width: 480, height: showEffects ? 560 : 396)
         .interactiveDismissDisabled(working)
         .task(id: input.session) { await load() }
         .onChange(of: obs.connected) { _, on in if !on { dismiss() } }
@@ -106,17 +106,16 @@ struct MicrophoneView: View {
                     Text(verbatim: device.name).lineLimit(1).truncationMode(.middle).tag(device.id)
                 }
             }
-            Text(profile.devices.isEmpty ? loc("No devices found. Check microphone access for OBS in System Settings, then reload.") :
-                 loc("Applying changes affects every OBS scene that uses this microphone."))
-                .supportingText()
+            if profile.devices.isEmpty {
+                Text(loc("No devices found. Check microphone access for OBS in System Settings, then reload."))
+                    .supportingText()
+            }
         }
     }
 
     private func processing(_ profile: MicProfile) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(loc("Voice Processing")).sectionHeading()
-                Spacer()
                 Button(loc("Speech Preset")) {
                     draft.speechPreset(available: profile.available)
                     if !profile.noiseMethods.contains(draft.noiseMethod), let first = profile.noiseMethods.first {
@@ -128,6 +127,17 @@ struct MicrophoneView: View {
                     .help(loc("Disable only the filters added by iPadCast."))
                     .disabled(draft.enabled.isEmpty)
             }
+            DisclosureGroup(isExpanded: $showEffects) {
+                effectControls(profile).padding(.top, 8)
+            } label: {
+                Text(loc("Adjust effects")).fontWeight(.semibold)
+            }
+            .disclosureGroupStyle(PanelDisclosureStyle())
+        }
+    }
+
+    private func effectControls(_ profile: MicProfile) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             effect(.noise, loc("Noise reduction"), profile)
             if draft.enabled.contains(.noise), profile.available.contains(.noise) {
                 Picker(loc("Method"), selection: $draft.noiseMethod) {
@@ -137,9 +147,8 @@ struct MicrophoneView: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(profile.noiseMethods.count == 1 && profile.noiseMethods.first == draft.noiseMethod)
-                Text(draft.noiseMethod == .rnnoise ? loc("For voice with fan noise or hum.") :
-                     loc("For steady hiss. Suppression is set to −20 dB."))
-                    .supportingText()
+                .help(draft.noiseMethod == .rnnoise ? loc("For voice with fan noise or hum.") :
+                      loc("For steady hiss. Suppression is set to −20 dB."))
             }
             effect(.eq, loc("Three-band EQ"), profile)
             if draft.enabled.contains(.eq), profile.available.contains(.eq) {
@@ -153,6 +162,7 @@ struct MicrophoneView: View {
                 slider(loc("Ratio"), $draft.ratio, 1...32, ratio: true)
             }
         }
+        .smoothChange(draft.enabled)
     }
 
     private func effect(_ effect: MicEffect, _ title: String, _ profile: MicProfile) -> some View {
@@ -172,7 +182,8 @@ struct MicrophoneView: View {
             .contentShape(Rectangle())
         }
         .disabled(!supported && !draft.enabled.contains(effect))
-        .toggleStyle(.checkbox)
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
@@ -192,7 +203,8 @@ struct MicrophoneView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: 8) {
+        let hint = loc("Stay quiet for 2 seconds, then speak for 5. The check uses OBS levels and saves no audio.")
+        return HStack(spacing: 8) {
             Spacer()
             Button(changed ? loc("Cancel") : loc("Done")) { dismiss() }
                 .keyboardShortcut(.cancelAction).disabled(working)
@@ -200,10 +212,14 @@ struct MicrophoneView: View {
                 Button(loc("Apply and Check")) { Task { await apply(profile) } }
                     .buttonStyle(.borderedProminent)
                     .disabled(working || input.adjusting || !profile.supports(draft))
+                    .help(hint)
+                    .accessibilityHint(hint)
             } else if input.available && input.step == nil {
                 Button(loc("Test Mic")) { obs.startCheck(input) }
                     .buttonStyle(.borderedProminent)
                     .disabled(working || input.muted || input.adjusting)
+                    .help(hint)
+                    .accessibilityHint(hint)
             }
         }
         .controlSize(.large)
@@ -213,7 +229,10 @@ struct MicrophoneView: View {
         let session = input.session
         // Keep the form in place when refreshing the same device. Never
         // display another source's settings while its replacement loads.
-        if loadedSession != session { profile = nil }
+        if loadedSession != session {
+            profile = nil
+            showEffects = false
+        }
         failure = nil
         verified = false
         guard input.available else { working = false; return }

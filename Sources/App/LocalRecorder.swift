@@ -21,6 +21,8 @@ final class LocalRecorder: ObservableObject {
     private var previewTask: Task<Void, Never>?
     private var renderTask: Task<Void, Never>?
     private var verification: Task<Void, Never>?
+    private var discovery: Task<Void, Never>?
+    @Published private(set) var discoveredDevices = false
     private var example = 0
 
     @Published private(set) var state = State.idle
@@ -120,13 +122,26 @@ final class LocalRecorder: ObservableObject {
         return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
 
+    // Device discovery and volume queries can block for several frames.
+    // Keep the last good values while refreshing. An older scan must never
+    // overwrite a newer device list or the capacity of a different folder.
     func refresh() {
-        devices = MicDevice.devices()
-        var parent = folder
-        while !FileManager.default.fileExists(atPath: parent.path) && parent.path.count > 1 {
-            parent.deleteLastPathComponent()
+        discovery?.cancel()
+        let destination = folder
+        discovery = Task { [weak self] in
+            let (inputs, space) = await Task.detached(priority: .userInitiated) {
+                let inputs = MicDevice.devices()
+                var parent = destination
+                while !FileManager.default.fileExists(atPath: parent.path) && parent.path.count > 1 {
+                    parent.deleteLastPathComponent()
+                }
+                return (inputs, TakePlan.freeSpace(parent).map { Double($0) / 1e9 })
+            }.value
+            guard !Task.isCancelled, let self, folder == destination else { return }
+            if devices != inputs { devices = inputs }
+            if !discoveredDevices { discoveredDevices = true }
+            if !active && freeGB != space { freeGB = space }
         }
-        freeGB = TakePlan.freeSpace(parent).map { Double($0) / 1e9 }
     }
 
     func chooseFolder() {

@@ -42,8 +42,11 @@ struct RecordingView: View {
     @EnvironmentObject private var loc: Language
     @Binding var draft: RecordingDraft
     @Binding var external: Bool
+    var visible = true
     let close: () -> Void
     @State private var confirmStop = false
+    @State private var showLogin = false
+    @State private var showConnection = false
     @FocusState private var focused: Field?
     private enum Field { case port, password }
 
@@ -69,25 +72,24 @@ struct RecordingView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            if !obs.active && !recorder.active {
-                Picker(loc("Recording mode"), selection: mode) {
-                    Text(loc("iPad video")).tag(Mode.video)
-                    Text(loc("Audio only")).tag(Mode.audio)
-                    Text(loc("OBS & Timer")).tag(Mode.obs)
+            VStack(spacing: 0) {
+                if external {
+                    obsTools.transition(.opacity)
+                } else {
+                    LocalRecordingView(visible: visible).transition(.opacity)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityLabel(loc("Recording mode"))
-                .disabled(obs.busy)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 6)
             }
-            if external { obsTools } else { LocalRecordingView() }
+            .smoothChange(mode.wrappedValue)
         }
+        .disclosureGroupStyle(PanelDisclosureStyle())
         .onChange(of: obs.recording) { _, recording in
             if !recording { confirmStop = false }
         }
+        .onChange(of: visible) { _, shown in
+            if !shown { focused = nil; confirmStop = false }
+        }
         .onExitCommand {
+            guard visible else { return }
             if confirmStop { confirmStop = false }
             else if focused != nil { focused = nil }
             else { close() }
@@ -103,20 +105,21 @@ struct RecordingView: View {
                     .padding(.bottom, 4)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 16) {
                     if !obs.active {
-                        connection
                         transport
+                        if !obs.connected { connection }
                     }
                     if obs.active || !obs.markers.isEmpty {
                         RecordingMarkers(items: obs.markers, file: obs.markerFile,
-                                         active: obs.active, paused: obs.paused, mark: obs.mark)
+                                         active: obs.active, paused: obs.paused, mark: obs.mark,
+                                         chapterAccepted: obs.message == "OBS accepted the chapter")
                     }
                     if !obs.localTimer {
                         RecordingSound(microphone: obs.microphone, iPad: obs.iPadAudio,
                                        microphoneSync: $draft.microphone, iPadSync: $draft.iPad)
                     }
-                    if obs.active { connection }
+                    if obs.connected || obs.active { connection }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -135,19 +138,29 @@ struct RecordingView: View {
                     clock
                 }
             } else {
-                Text(loc("Recording"))
-                    .font(.title2.weight(.semibold))
+                Text(external ? loc("OBS & Timer") : recorder.movie ? loc("iPad video") : loc("Audio only"))
+                    .font(.headline)
                     .accessibilityAddTraits(.isHeader)
+                    .lineLimit(1).minimumScaleFactor(0.9)
+                    .contentTransition(.opacity)
+                    .smoothChange(mode.wrappedValue)
             }
             Spacer(minLength: 0)
-            if let gb = external ? obs.freeGB : recorder.freeGB {
-                let amount = String(format: "%.1f GB", gb)
-                Label(amount, systemImage: gb < 5 ? "exclamationmark.triangle" : "internaldrive")
-                    .font(.callout.monospacedDigit())
-                    .foregroundStyle(gb < 5 ? AnyShapeStyle(.primary) : AnyShapeStyle(.supportingLabel))
-                    .help(loc("Free space on the recording drive"))
-                    .accessibilityLabel(loc("Free space on the recording drive"))
-                    .accessibilityValue(amount)
+            if !obs.active && !recorder.active {
+                Picker(loc("Recording mode"), selection: mode) {
+                    Label(loc("iPad video"), systemImage: "ipad.landscape").labelStyle(.iconOnly)
+                        .help(loc("iPad video")).tag(Mode.video)
+                    Label(loc("Audio only"), systemImage: "mic").labelStyle(.iconOnly)
+                        .help(loc("Audio only")).tag(Mode.audio)
+                    Label(loc("OBS & Timer"), systemImage: "timer").labelStyle(.iconOnly)
+                        .help(loc("OBS & Timer")).tag(Mode.obs)
+                }
+                .pickerStyle(.segmented).labelsHidden().accessibilityLabel(loc("Recording mode"))
+                .frame(width: 126)
+                .disabled(obs.busy)
+            }
+            if let gb = external ? obs.freeGB : recorder.freeGB, gb < 5 {
+                freeSpace(gb)
             }
             Button(action: close) {
                 Label(loc("Hide Recording Tools"), systemImage: "xmark")
@@ -156,7 +169,8 @@ struct RecordingView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(loc("Hide Recording Tools"))
+            .keyboardShortcut(visible && focused == nil && !confirmStop ? .cancelAction : nil)
+            .help(loc("Hide Recording Tools") + "  ⇧⌘R")
         }
         .padding(.leading, 20)
         .padding(.trailing, 12)
@@ -164,62 +178,75 @@ struct RecordingView: View {
         .padding(.bottom, 4)
     }
 
+    private func freeSpace(_ gb: Double) -> some View {
+        let amount = String(format: "%.1f GB", gb)
+        return Label(amount, systemImage: gb < 5 ? "exclamationmark.triangle" : "internaldrive")
+            .font(.callout.monospacedDigit())
+            .help(loc("Free space on the recording drive"))
+            .accessibilityLabel(loc("Free space on the recording drive"))
+            .accessibilityValue(amount)
+    }
+
     @ViewBuilder private var connection: some View {
-        if obs.connected || (obs.localTimer && obs.connecting) {
-            HStack(spacing: 8) {
-                if obs.connecting {
-                    ProgressView().controlSize(.small).accessibilityHidden(true)
+        if obs.connected {
+            DisclosureGroup(isExpanded: $showConnection) {
+                HStack {
+                    if let gb = obs.freeGB, gb >= 5 { freeSpace(gb) }
+                    Spacer(minLength: 0)
+                    Button(loc("Disconnect")) { obs.disconnect() }
+                        .disabled(obs.busy)
+                        .help(loc("Disconnecting doesn’t stop a recording in OBS."))
                 }
+                .padding(.top, 8)
+            } label: {
+                Text(loc(obs.status)).fontWeight(.semibold)
+            }
+        } else if obs.connecting {
+            // Reconnection can continue in the background during an estimated timer.
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
                 Text(loc(obs.status)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button(obs.connected ? loc("Disconnect") : loc("Cancel")) { obs.disconnect() }
-                    .disabled(obs.busy)
-                    .help(loc("Disconnecting doesn’t stop a recording in OBS."))
+                Button(loc("Cancel")) { obs.disconnect() }
             }
-            .frame(minHeight: 28)
         } else if !obs.localTimer {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .bottom, spacing: 8) {
-                    input(loc("Port"), field: .port) {
-                        TextField("", text: $draft.port)
-                            .onSubmit { focused = .password }
-                    }
-                    .frame(width: 68)
-                    .disabled(obs.connecting)
-                    input(loc("OBS Password"), field: .password) {
-                        SecureField("", text: $draft.password)
-                            .onSubmit(connect)
-                    }
-                    .disabled(obs.connecting)
-                    if obs.connecting {
-                        Button { obs.disconnect() } label: {
-                            Text(loc("Cancel")).frame(minWidth: 56)
-                        }
-                    } else {
-                        Button(action: connect) {
-                            Text(loc("Connect")).frame(minWidth: 56)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(draft.validPort == nil)
-                    }
+            DisclosureGroup(isExpanded: $showLogin) {
+                login.padding(.top, 8)
+            } label: {
+                Text(loc("Connect to OBS")).fontWeight(.semibold)
+            }
+            .onAppear {
+                if draft.validPort == nil || !draft.password.isEmpty || obs.status != "OBS disconnected" {
+                    showLogin = true
                 }
-                .controlSize(.large)
+            }
+        }
+    }
 
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    if obs.connecting {
-                        ProgressView().controlSize(.small).accessibilityHidden(true)
-                    }
-                    if draft.validPort == nil {
-                        Label(loc("Use a port from 1 to 65535"), systemImage: "exclamationmark.circle")
-                    } else if obs.status == "OBS disconnected" {
-                        Text(loc("In OBS, enable the WebSocket server in Tools.")).foregroundStyle(.supportingLabel)
-                    } else {
-                        Text(loc(obs.status))
-                    }
+    private var login: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .bottom, spacing: 8) {
+                input(loc("Port"), field: .port) {
+                    TextField("", text: $draft.port)
+                        .onSubmit { focused = .password }
                 }
-                .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 18, alignment: .topLeading)
+                .frame(width: 68)
+                input(loc("OBS Password"), field: .password) {
+                    SecureField("", text: $draft.password).onSubmit(connect)
+                }
+                Button(loc("Connect"), action: connect)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(draft.validPort == nil)
+            }
+            .controlSize(.large)
+            if draft.validPort == nil {
+                Label(loc("Use a port from 1 to 65535"), systemImage: "exclamationmark.circle")
+                    .font(.callout)
+            } else if obs.status != "OBS disconnected" {
+                Label(loc(obs.status), systemImage: "exclamationmark.triangle")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(loc("In OBS, enable the WebSocket server in Tools.")).supportingText()
             }
         }
     }
@@ -245,24 +272,28 @@ struct RecordingView: View {
 
     private var transport: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !obs.active && obs.elapsed > 0 { clock }
             transportActions
                 .controlSize(.large)
                 .disabled(obs.busy)
             if let feedback {
                 Text(feedback).supportingText()
-                    .frame(maxWidth: .infinity, minHeight: obs.active ? 32 : 0, alignment: .topLeading)
+            }
+            if !obs.active && obs.elapsed > 0 {
+                Text(verbatim: time).monospacedDigit()
+                    .accessibilityLabel(loc("Elapsed time"))
+                    .accessibilityValue(time)
             }
         }
     }
 
     private var feedback: String? {
-        if !obs.message.isEmpty { return loc(obs.message) }
+        // Successful writes are shown on the marker row. Avoid shifting the
+        // controls on every chapter acknowledgement.
+        if !obs.message.isEmpty && obs.message != "CSV saved" && obs.message != "OBS accepted the chapter" {
+            return loc(obs.message)
+        }
         if obs.paused && obs.recording { return loc("Resume recording to mark") }
-        if obs.recording { return loc("Use Hybrid MP4 or MOV in OBS to save chapters.") }
-        if obs.localTimer { return loc("Markers are saved to a CSV file.") }
-        if engine.testing && obs.connected { return loc("Exit the test card to start recording.") }
-        if !obs.connected { return loc("The timer saves markers without recording video.") }
+        if engine.testing && obs.connected && !obs.recording { return loc("Exit the test card to start recording.") }
         return nil
     }
 
@@ -282,9 +313,8 @@ struct RecordingView: View {
 
     @ViewBuilder private var transportActions: some View {
         if obs.localTimer {
-            Button(action: obs.stopTimer) {
-                Label(loc("Stop Timer"), systemImage: "stop.fill").frame(maxWidth: .infinity)
-            }
+            TransportButton(title: loc("Stop Timer"), symbol: "stop.fill", action: obs.stopTimer)
+                .frame(maxWidth: .infinity)
         } else if obs.recording {
             if confirmStop {
                 Text(loc("Stop recording in OBS?")).sectionHeading()
@@ -298,30 +328,27 @@ struct RecordingView: View {
                     Button(loc("Cancel"), role: .cancel) { confirmStop = false }
                 }
             } else {
-                HStack(spacing: 8) {
-                    Button(action: obs.togglePause) {
-                        Label(obs.paused ? loc("Resume") : loc("Pause"),
-                              systemImage: obs.paused ? "play.fill" : "pause.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button { confirmStop = true } label: {
-                        Label(loc("Stop Recording"), systemImage: "stop.fill").fixedSize()
-                    }
+                HStack(spacing: 20) {
+                    TransportButton(title: obs.paused ? loc("Resume") : loc("Pause"),
+                                    symbol: obs.paused ? "play.fill" : "pause.fill", action: obs.togglePause)
+                    TransportButton(title: loc("Stop Recording"), symbol: "stop.fill") { confirmStop = true }
                 }
+                .frame(maxWidth: .infinity)
             }
         } else if obs.connected {
-            Button(action: obs.startRecording) {
-                Label(loc("Start Recording"), systemImage: "record.circle")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(engine.testing)
+            TransportButton(title: loc("Start Recording"), symbol: "circle.fill", action: obs.startRecording)
+                .frame(maxWidth: .infinity)
+                .disabled(engine.testing)
+                .accessibilityHint(loc("Use Hybrid MP4 or MOV in OBS to save chapters."))
         } else {
+            let hint = loc("The timer saves markers without recording video.")
             Button(action: obs.startTimer) {
-                Label(loc("Start Marker Timer"), systemImage: "timer")
-                    .frame(maxWidth: .infinity)
+                Label(loc("Start Marker Timer"), systemImage: "play.fill")
             }
+            .frame(maxWidth: .infinity, minHeight: 42)
             .disabled(obs.connecting)
+            .accessibilityHint(hint)
+            .help(hint)
         }
     }
 }

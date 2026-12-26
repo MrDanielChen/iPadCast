@@ -11,41 +11,32 @@ struct StreamStatus: View {
 
     var body: some View {
         let m = engine.metrics
+        let audio = engine.audio.status
         HStack(spacing: 12) {
-            Text(m.dimensions).foregroundStyle(.primary)
-            // Drop whole groups at compact widths instead of truncating numbers or units.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
-                    video
-                    if !engine.testing { Text(m.bitrate).frame(minWidth: 72, alignment: .leading) }
-                    if !engine.audio.status.isEmpty { Text(loc(engine.audio.status)) }
+                    Text(m.dimensions)
+                    Text(m.frameRate).foregroundStyle(.supportingLabel)
                 }.fixedSize()
-                video.fixedSize()
-                Text(m.frameRate).fixedSize()
-                Color.clear.frame(width: 0, height: 0)
+                Text(m.dimensions).fixedSize()
             }
             Spacer(minLength: 0)
+            // Keep faults visible without filling the mirror with codec or output data.
+            switch audio {
+            case "Unsupported audio", "Audio decode error", "Audio output unavailable":
+                Label(loc(audio), systemImage: "exclamationmark.triangle")
+            default:
+                EmptyView()
+            }
             if m.drops > 0 {
                 Label(loc("Dropped") + " \(m.drops)", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.primary)
             }
-            Image(systemName: m.client ? "checkmark.circle" : "display")
-                .accessibilityLabel(m.client ? loc("Syphon connected") : loc("Syphon ready"))
-                .help(m.client ? loc("Syphon connected") : loc("Syphon ready"))
         }
         .lineLimit(1)
         .monospacedDigit()
-        .foregroundStyle(.supportingLabel)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: 36)
         .contentShape(Rectangle())
-    }
-
-    private var video: some View {
-        HStack(spacing: 12) {
-            Text(engine.metrics.codec)
-            Text(engine.metrics.frameRate).frame(minWidth: 50, alignment: .leading)
-        }
     }
 }
 
@@ -58,35 +49,34 @@ struct StreamDetails: View {
 
     var body: some View {
         let m = engine.metrics
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(loc("Stream Details")).sectionHeading()
             VStack(alignment: .leading, spacing: 8) {
-                Text(loc("Stream Details")).sectionHeading()
                 if engine.testing {
                     Text(loc("Test Card"))
                 } else if engine.ready, let link = engine.link {
                     value(loc("Connection"), link.title)
                 } else {
-                    Text(loc(engine.status)).supportingText()
+                    Text(loc(engine.status)).fixedSize(horizontal: false, vertical: true)
                 }
-                value(loc("Requested"), "\(engine.options.size.title), \(engine.options.fps) fps")
-            }
-            if m.frames > 0 {
-                VStack(spacing: 8) {
+                value(loc("Requested"), engine.options.requestedFormat)
+                if m.frames > 0 {
                     value(loc("Resolution"), m.dimensions)
-                    value(loc("Codec"), m.codec)
                     value(loc("Frame Rate"), m.frameRate)
+                    value(loc("Codec"), m.codec)
                     if !engine.testing { value(loc("Bitrate"), m.bitrate) }
-                    value(loc("Dropped"), String(m.drops))
-                    if !engine.audio.status.isEmpty { value(loc("Audio"), loc(engine.audio.status)) }
+                    if m.drops > 0 { value(loc("Dropped"), String(m.drops)) }
+                    let audio = engine.audio.status
+                    if !audio.isEmpty { value(loc("Audio"), loc(audio)) }
                 }
             }
             if engine.videoAvailable {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(m.client ? loc("Syphon connected") : loc("Syphon ready"),
-                          systemImage: m.client ? "checkmark.circle" : "display")
-                    if !m.client {
-                        Text(loc("In OBS, add a Syphon Client and choose iPadCast.")).supportingText()
-                    }
+                if m.client {
+                    Text(loc("Syphon connected")).font(.callout)
+                } else {
+                    Text(loc("Syphon ready")).font(.callout)
+                        .help(loc("In OBS, add a Syphon Client and choose iPadCast."))
+                        .accessibilityHint(loc("In OBS, add a Syphon Client and choose iPadCast."))
                 }
             }
             if engine.canShowTestCard && !engine.testing {
@@ -102,7 +92,7 @@ struct StreamDetails: View {
             }
         }
         .padding(20)
-        .frame(width: 300)
+        .frame(width: 300, alignment: .leading)
     }
 
     private func value(_ label: String, _ reading: String) -> some View {

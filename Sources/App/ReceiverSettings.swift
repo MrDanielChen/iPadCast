@@ -13,6 +13,8 @@ struct Options: Equatable {
     var fps: Int32 = 30
     var hevc = true
 
+    var requestedFormat: String { "\(size.title) · \(fps) fps" }
+
     static func load() -> Self {
         let d = UserDefaults.standard
         return Options(customName: d.string(forKey: "receiverName") ?? "", policy: Policy(rawValue: d.string(forKey: "policy") ?? "") ?? .auto,

@@ -31,7 +31,7 @@ before updating. Choose one download.
 
 - **PKG** — Open the installer and follow the prompts to install iPadCast in Applications. Updates replace the copy in Applications and keep your settings and paired devices.
 - **ZIP** — Double-click the archive in Finder and drag **iPadCast.app** to **Applications**.
-- **[DMG with VirtualCamera4Mac](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.7/iPadCast-VirtualCamera-macOS-arm64.dmg)** — For video calls, drag both **iPadCast** and **VirtualCamera4Mac** to **Applications**. [Activate the camera](CAMERA.md) on each Mac.
+- **[DMG with VirtualCamera4Mac](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.8/iPadCast-VirtualCamera-macOS-arm64.dmg)** — For video calls, drag both **iPadCast** and **VirtualCamera4Mac** to **Applications**. [Activate the camera](CAMERA.md) on each Mac.
 
 iPadCast checks GitHub for the latest stable release at launch. Choose
 **iPadCast → Check for Updates…** to check again. If a newer version is
@@ -94,12 +94,15 @@ its timecode or **Show CSV** to locate the file in Finder.
 
 Click the receiver name while waiting for an iPad, or press **⌘,** at any
 time to open Settings. Use the info button for **Stream Details** and the
-idle test card. Mute, pin and full-screen controls appear with the picture.
+idle test card. Mute appears with the picture. Use **View → Always on Top**
+to pin the window and the green window button to enter full screen.
 
 The rightmost toolbar button opens the recording tools beside the picture
 in wide windows or over it in narrow ones. The clock and recording controls
 stay visible while you scroll. Hiding the tools preserves pending
-connection and audio sync edits for the current session.
+connection and audio sync edits for the current session. The iPad, microphone
+and timer icons select the recording mode. The heading
+shows the current mode. Click anywhere on a row with a chevron to expand it.
 
 | Action | Shortcut |
 | --- | --- |
@@ -122,13 +125,13 @@ and disconnects any mirrored iPad.
 By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
 enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
 chooses the actual stream. The status bar adjusts to the window width and
-flags dropped frames. Click the readout for all measurements, including
-resolution, codec, frame rate, bitrate and Syphon status. Static pages can
+flags dropped frames. Click the readout for resolution, frame rate, codec,
+bitrate and Syphon status. Static pages can
 produce very few new frames.
 
 ## Use the mirror as a camera
 
-iPadCast 0.2.7 (build 15) supports the third-party camera app
+iPadCast 0.2.8 (build 17) supports the third-party camera app
 [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7).
 If you installed the PKG or ZIP, download the helper separately and put it in
 **Applications**. The optional DMG includes both apps. You can use the camera
@@ -155,10 +158,10 @@ VirtualCamera4Mac instead.
 
 ## Recording in iPadCast
 
-1. Select **Audio recording…** on the welcome screen for a mic test, or use
+1. Click the microphone on the welcome screen for a mic test, or use
    **⇧⌘R** for all tools. Choose **iPad video** for a MOV or
    **Audio only** for a WAV. Audio only works with just your Mac and a mic.
-2. Select the microphone and **Speech** or **Singing**. **Check & tune mic**
+2. Select the mic. Choose **Speech** or **Singing** in **Voice processing**. **Tune**
    requests permission, measures two quiet seconds, then takes five seconds
    of your normal speaking or singing. Compare **Original** with **Tuned**.
    Use **Undo** to restore the previous settings. You can adjust isolation,
@@ -166,8 +169,8 @@ VirtualCamera4Mac instead.
 3. Turn **iPad audio** on if needed. Play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
    Select **Mic off** to record iPad audio by itself.
-4. Check **Save to**. Enable **Save separate WAVs** if you also want the
-   original inputs before effects and volume changes. Choose **Start Recording**.
+4. Open **Recording options** and check **Save to**. Enable **Save separate WAVs** if you also want the
+   original inputs before effects and volume changes. Click the red record button.
    Use **⌥⌘P** to pause or resume.
    **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
    first 30 seconds of audio. Use **Play** to hear the take and **Show in
@@ -180,7 +183,7 @@ test, speak while playing a short iPad clip and check timing by ear.
 
 ## Optional OBS recording
 
-Press **⇧⌘R** and choose **OBS & Timer** to control OBS on this Mac.
+Press **⇧⌘R** and choose **OBS & Timer → Connect to OBS** to control OBS on this Mac.
 In this mode, OBS saves the video. The [OBS setup guide](OBS.md) covers
 Syphon, microphone setup, audio sync, recording alerts and chapter markers.
 

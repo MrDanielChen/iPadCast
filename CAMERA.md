@@ -2,7 +2,7 @@
 
 ## Standard iPadCast with VirtualCamera4Mac
 
-iPadCast 0.2.7 (build 15) sends your mirrored iPad or a test card to
+iPadCast 0.2.8 (build 17) sends your mirrored iPad or a test card to
 **VirtualCamera4Mac** at 1080p and 30 fps. This third-party app manages
 its own signed camera extension. You can use the two apps without OBS,
 a paid Apple Developer account or signing tools.
@@ -12,7 +12,7 @@ a paid Apple Developer account or signing tools.
 - **Already have the standard PKG or ZIP?** These include iPadCast with
   support for the external camera. Download [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)
   separately and drag **VirtualCamera4Mac.app** to **Applications**.
-- **Installing both apps?** Open the [iPadCast 0.2.7 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.7/iPadCast-VirtualCamera-macOS-arm64.dmg)
+- **Installing both apps?** Open the [iPadCast 0.2.8 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.8/iPadCast-VirtualCamera-macOS-arm64.dmg)
   and drag both apps to **Applications**.
 
 1. Open **VirtualCamera4Mac** from **Applications**. Click its menu bar
@@ -149,7 +149,7 @@ For a live check, use the signed build on a Mac and quit OBS.
    disconnect the iPad, reconnect and quit iPadCast with the preview open.
    Each stop should clear the picture. A new mirror must stay private until
    you start sharing again.
-4. In the camera-enabled app, run **Check & tune mic** and allow microphone
+4. In the camera-enabled app, run **Tune** and allow microphone
    access for local recording. Record a short MOV while sharing the test
    card. Check that stopping the camera leaves the recording running and
    that the saved MOV includes the microphone. The extension sends only video.

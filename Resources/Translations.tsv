@@ -447,3 +447,19 @@ Choose Install / Activate from the VirtualCamera4Mac menu bar icon. Allow the ex
 Select VirtualCamera4Mac in your call. Choose a microphone separately.	請在通話中選擇 VirtualCamera4Mac，並另選咪高峰。	请在通话中选择 VirtualCamera4Mac，并另选麦克风。
 Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing.	正在透過 VirtualCamera4Mac 分享畫面。鏡像輸出中斷時，分享會自動停止。	正在通过 VirtualCamera4Mac 共享画面。投屏断开时将自动停止共享。
 Couldn’t send video to VirtualCamera4Mac. Check the extension and stop any other video source before retrying.	未能將畫面傳送至 VirtualCamera4Mac。請檢查攝影機延伸功能，並停止其他影像來源後再試。	无法将画面发送到 VirtualCamera4Mac。请检查摄像头扩展，停止其他视频源后再试。
+Select this Mac in Screen Mirroring on your iPad.	在 iPad 的「螢幕鏡像輸出」選擇這部 Mac。	在 iPad 的“屏幕镜像”中选择这台 Mac。
+Checking devices…	正在檢查裝置…	正在检查设备…
+Recording options	錄影選項	录制选项
+Effects	音效	效果
+Noise	降噪	降噪
+EQ	均衡器	均衡器
+Connect to OBS	連接 OBS	连接 OBS
+Audio tools	音訊工具	音频工具
+Adjust effects	調校音效	调整效果
+Tracks & Sync	音軌與同步	音轨与同步
+Choose Install / Activate in the menu bar, then approve the extension in System Settings.	在選單列選擇「Install / Activate」，再到「系統設定」允許延伸功能。	在菜单栏选择“Install / Activate”，再到“系统设置”中允许扩展。
+Move VirtualCamera4Mac to Applications and open it.	將 VirtualCamera4Mac 移至「應用程式」並開啟。	将 VirtualCamera4Mac 移到“应用程序”并打开。
+Choose this camera and a separate microphone in your call.	通話時選擇此攝影機，並另選咪高峰。	通话时选择此摄像头，并另选麦克风。
+Mirror your iPad or show a test card.	從 iPad 開始鏡像輸出，或顯示測試圖。	开始投屏或显示测试图。
+Sharing video. Disconnecting the mirror stops sharing.	正在分享畫面。鏡像輸出中斷時會停止分享。	正在共享画面。投屏断开后会停止共享。
+Tune	調校	调音

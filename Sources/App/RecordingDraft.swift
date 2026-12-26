@@ -1,7 +1,7 @@
 import Foundation
 
-/// Session-only edits live outside the inspector so it can leave the view
-/// hierarchy completely when the user hides it. Nothing here is persisted.
+/// Session-only edits belong to the window and survive switching tools.
+/// Nothing here is persisted.
 struct RecordingDraft {
     var port = String(OBSSettings.defaultPort)
     var password = ""

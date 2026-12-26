@@ -26,13 +26,21 @@ struct ReceiverWelcome: View {
             } else {
                 unavailable
             }
-            if showAudio && !starting && engine.pin.isEmpty && !engine.active && !engine.testing &&
+            if engine.pin.isEmpty && !engine.active && !engine.testing &&
                 !recorder.active && !obs.connected && !obs.connecting && !obs.active {
-                Button(action: openAudio) {
-                    Label(loc("Audio recording…"), systemImage: "mic")
+                // Reserve the same height to avoid a vertical jump as tools slide in.
+                ZStack {
+                    if showAudio && !starting {
+                        Button(action: openAudio) {
+                            Label(loc("Audio recording…"), systemImage: "mic")
+                                .labelStyle(.iconOnly).frame(width: 26, height: 26)
+                        }
+                        .buttonBorderShape(.circle)
+                        .help(loc("Audio recording…"))
+                        .transition(.opacity)
+                    }
                 }
-                .controlSize(.large)
-                .padding(.top, 4)
+                .frame(height: 40)
             }
         }
         .multilineTextAlignment(.center)
@@ -58,8 +66,8 @@ struct ReceiverWelcome: View {
     private var ready: some View {
         VStack(spacing: 8) {
             DeviceArtwork()
-                .frame(maxHeight: 136)
-                .padding(.bottom, 12)
+                .frame(maxHeight: 112)
+                .padding(.bottom, 8)
             // Use the very same layout during discovery. Don't offer a name
             // to select until the receiver has actually started.
             if starting {
@@ -77,7 +85,7 @@ struct ReceiverWelcome: View {
         VStack(spacing: 8) {
             SettingsLink {
                 Text(verbatim: engine.name)
-                    .font(.largeTitle.weight(.semibold))
+                    .font(.title.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: 32)
                     .contentShape(Rectangle())
@@ -87,12 +95,12 @@ struct ReceiverWelcome: View {
             .accessibilityHint(loc("Open receiver settings"))
             .accessibilityAddTraits(.isHeader)
             Text(engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
-                    loc("On your iPad, open Control Center, tap Screen Mirroring, then select this Mac."))
+                    loc("Select this Mac in Screen Mirroring on your iPad."))
                 .font(.body)
                 .foregroundStyle(.supportingLabel)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: 360, minHeight: 36)
+                .frame(maxWidth: 380, minHeight: 20)
         }
     }
 
