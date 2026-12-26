@@ -8,10 +8,9 @@ struct RecordingView: View {
     @Binding var isPresented: Bool
     @State private var expanded = true
     @FocusState private var focused: Field?
-    private enum Field { case port, password, offset }
+    private enum Field { case port, password }
     @State private var port = "4455"
     @State private var password = ""
-    @State private var offset = "0"
     @State private var checks = Set<Int>()
     @State private var confirmStop = false
 
@@ -45,12 +44,12 @@ struct RecordingView: View {
                 }
                 connection
                 transport
+                if !obs.localTimer {
+                    Divider()
+                    RecordingSound(microphone: obs.microphone, iPad: obs.iPadAudio)
+                }
                 Divider()
                 markers
-                if obs.connected {
-                    Divider()
-                    microphone
-                }
                 Divider()
                 checklist
             }
@@ -64,7 +63,6 @@ struct RecordingView: View {
             Button(loc("Cancel"), role: .cancel) {}
             Button(loc("Stop recording"), role: .destructive) { obs.stopRecording() }
         }
-        .onChange(of: obs.syncOffset, initial: true) { _, value in offset = String(value ?? 0) }
     }
 
     private func connect() {
@@ -248,52 +246,9 @@ struct RecordingView: View {
         .accessibilityHint("⌥⌘" + key)
     }
 
-    private var microphone: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Picker(loc("Microphone"), selection: $obs.selectedInput) {
-                Text(loc("Off")).tag("")
-                ForEach(obs.inputs, id: \.self) { name in
-                    Text(name).lineLimit(1).truncationMode(.middle).tag(name)
-                }
-            }
-            .pickerStyle(.menu)
-            .help(obs.selectedInput.isEmpty ? loc("Microphone") : obs.selectedInput)
-
-            if !obs.selectedInput.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    ProgressView(value: min(1, max(0, ((obs.levelDB ?? -60) + 60) / 60)))
-                        .tint(obs.silent ? Color.orange : Color.accentColor)
-                        .accessibilityLabel(loc("Input level"))
-                    if obs.silent {
-                        Label(loc("Check microphone · silent or muted"), systemImage: "mic.slash")
-                            .font(.callout)
-                    }
-                }
-                DisclosureGroup(loc("Audio sync")) {
-                    HStack {
-                        input(loc("Offset"), field: .offset) {
-                            TextField(loc("Offset"), text: $offset)
-                        }.frame(width: 76)
-                        Text("ms").foregroundStyle(.secondary)
-                        Spacer(minLength: 0)
-                        Button(loc("Apply to OBS")) {
-                            if let ms = Int(offset) { obs.setSyncOffset(ms) }
-                        }
-                        .buttonStyle(CapsuleActionStyle())
-                        .disabled(obs.syncOffset == nil || Int(offset) == nil)
-                    }
-                    Text(loc("Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms per frame at 30 fps."))
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
     private var checklist: some View {
         let items = [loc("Focus on · notifications hidden"), loc("Split View and Stage Manager off"),
-                     loc("Goodnotes presenter page · 16:9"), loc("OBS source fits canvas · no filters"),
+                     loc("Goodnotes presenter page · 16:9"), loc("OBS video fits canvas · no video filters"),
                      loc("Check mic, format and free space")]
         return VStack(alignment: .leading, spacing: 7) {
             Button {

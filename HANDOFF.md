@@ -146,6 +146,32 @@ loop for Syphon’s Versions/Current even when the links are intact.
 Check the packaged app with `--idle --test-card` and confirm that it
 loads Syphon from its own Frameworks directory.
 
+## Recording sound changes in the source tree
+
+The OBS controller uses the selected macOS Audio Input Capture source for
+device and filter writes. Keep the three managed filter names stable across
+languages. Level checks use WebSocket events. File checks run only on the
+local file the user selects. See [OBS setup](OBS.md) and [audio timing](AUDIO.md).
+
+Linux checks for these changes used Swift 6.2.3 in Swift 5 mode. Meter,
+profile, microphone, file statistics and queue simulations ran directly.
+The loopback OBS test used OpenCombine and a test-only WebSocket transport
+adapter. The real filter probe used libobs 30.2.3 and also ran with the
+EQ, compressor and RNNoise sources from OBS 33.0.3. One separate 48 kHz
+synthetic speech fixture with fan noise and hum measured −40.05 dBFS
+background RMS before processing and −73.74 dBFS with the RNNoise speech
+preset. Its processed speech peak was −6.67 dBFS. These measurements apply
+to that fixture. Real rooms, voices and devices will differ.
+
+The macOS build, sheets, AVFoundation file reader, physical device
+switching and end-to-end audio capture still need a native run. Use
+`Scripts/test.sh` with OBS and FFmpeg installed. For the live test, use
+a temporary OBS scene collection and an isolated mic source. Compare
+**Speech preset** and **Bypass effects**, switch devices, and check both
+the mixer and saved channels. Temporarily deselect all recording tracks
+fed by one source to verify that the warning appears. Check the narrow
+recording tools and microphone sheet in all three languages.
+
 ## Next live check
 
 Use a moving pen and a static page, rotate the iPad and switch apps.

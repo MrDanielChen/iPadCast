@@ -19,10 +19,13 @@ struct MainView: View {
     @State private var loadedPanel = false
 
     private var warning: String? {
-        if obs.recording && engine.metrics.stale { return loc("No new frames for 6 seconds") }
-        if obs.recording && !engine.active && !engine.testing { return loc("Recording without a mirror signal") }
-        if obs.silent { return loc("Check microphone · silent or muted") }
+        if obs.recording && !obs.paused {
+            if !engine.active && !engine.testing { return loc("Recording without a mirror signal") }
+            if let mic = obs.microphone.warning(loc, engine: engine, recording: true) { return mic }
+            if let iPad = obs.iPadAudio.warning(loc, engine: engine, recording: true) { return iPad }
+        }
         if let gb = obs.freeGB, gb < 5 { return loc("Less than 5 GB left on the recording drive") }
+        if obs.recording && !obs.paused && engine.metrics.stale { return loc("No new frames for 6 seconds") }
         if engine.metrics.errors > 0 && engine.metrics.frames == 0 { return loc("Cannot decode video. Try H.264.") }
         return nil
     }

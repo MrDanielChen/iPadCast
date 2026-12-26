@@ -1,6 +1,7 @@
 """Generate synthetic packets and test decoding and manual mixing without using speakers."""
 import math
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -26,4 +27,17 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(["swiftc", "-swift-version", "5", "-O", "-D", "AUDIO_OFFLINE_TEST",
                     *sorted((ROOT / "Sources/Audio").glob("*.swift")), ROOT / "Tests/Audio/Decode.swift",
                     "-o", exe], check=True)
-    subprocess.run([exe, *files], check=True)
+    probes = [source]
+    if shutil.which("ffmpeg"):
+        video = directory / "video.mov"
+        multi = directory / "multi.mov"
+        ffmpeg = ["ffmpeg", "-loglevel", "error"]
+        subprocess.run([*ffmpeg, "-f", "lavfi", "-i", "color=c=black:s=64x64:r=5:d=1",
+                        "-an", "-c:v", "mpeg4", video], check=True)
+        # The third track has a tone, but only after the 30-second probe.
+        subprocess.run([*ffmpeg, "-i", video, "-i", source, "-f", "lavfi", "-i",
+                        "anullsrc=r=44100:cl=stereo:d=31", "-filter_complex", "[1:a]adelay=30500:all=1[late]",
+                        "-map", "0:v", "-map", "1:a", "-map", "2:a", "-map", "[late]",
+                        "-c:v", "copy", "-c:a", "pcm_s16le", multi], check=True)
+        probes.extend([multi, video])
+    subprocess.run([exe, *files, *probes], check=True)

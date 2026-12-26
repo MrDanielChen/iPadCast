@@ -8,7 +8,7 @@ import AudioToolbox
 
 @main
 struct OfflineAudio {
-    static func main() {
+    static func main() async throws {
         setbuf(stdout, nil)
         let audio = CastAudio()
         audio.muted = true
@@ -47,9 +47,10 @@ struct OfflineAudio {
             print("\(decoder.label): \(packet) packets, \(samples[0].count) frames, \(String(format: "%.1f", ms)) ms")
             precondition(abs(samples[0].count - 88_200) < 4_096)
             let format = buffers[0].format
-            let player = CastPlayback(format: format)!
+            let worker = DispatchQueue(label: "iPadCast.offline")
+            let player = CastPlayback(format: format, mode: .live, worker: worker)!
             precondition(player.engine.isInManualRenderingMode)
-            buffers.forEach(player.enqueue)
+            worker.sync { for pcm in buffers { precondition(player.enqueue(pcm)) } }
             let count = buffers.reduce(UInt32.zero) { $0 + $1.frameLength }
             let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)!
             let state = try! player.engine.renderOffline(count, to: out)
@@ -57,6 +58,24 @@ struct OfflineAudio {
             let peak = UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(count)).map(abs).max()!
             print("  Offline mixer peak: \(peak)")
             precondition(peak > 0.15 && peak < 0.31)
+            let recording = CastPlayback(format: format, mode: .recording, worker: worker)!
+            precondition(recording.engine.isInManualRenderingMode)
+            worker.sync {
+                var time: UInt32 = 0
+                for i in 0..<32 {
+                    let pcm = buffers[i % 4]
+                    if i == 4 { time += pcm.frameLength }
+                    precondition(recording.enqueue(pcm, timestamp: time))
+                    time += pcm.frameLength
+                    if time >= 9_000 { break }
+                }
+            }
+            let buffered = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!
+            let rendered = try! recording.engine.renderOffline(4096, to: buffered)
+            precondition(rendered == .success && buffered.frameLength == 4096)
+            let bufferedPeak = UnsafeBufferPointer(start: buffered.floatChannelData![0], count: 4096).map(abs).max()!
+            precondition(bufferedPeak > 0.1 && bufferedPeak < 0.4)
+            print("  Buffered mixer peak: \(bufferedPeak)")
             for ch in 0..<2 {
                 let span = samples[ch][5000..<80000]
                 let crossings = zip(span, span.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
@@ -66,6 +85,23 @@ struct OfflineAudio {
                 precondition(abs(hz - (ch == 0 ? 440 : 660)) < 2)
                 precondition(amplitude > 0.09 && amplitude < 0.31)
             }
+        }
+
+        let wav = URL(fileURLWithPath: CommandLine.arguments[4])
+        let levels = try await RecordingProbe.analyze(wav)
+        precondition(levels.count == 1 && levels[0].result == .signal)
+        precondition(abs(levels[0].peak! + 12.0412) < 0.01 && abs(levels[0].rms! + 17.093) < 0.02)
+        print("WAV sample peak and RMS OK")
+        if CommandLine.arguments.count == 7 {
+            let multi = URL(fileURLWithPath: CommandLine.arguments[5])
+            let tracks = try await RecordingProbe.analyze(multi)
+            precondition(tracks.map(\.result) == [.signal, .silent, .silent])
+            let video = URL(fileURLWithPath: CommandLine.arguments[6])
+            do {
+                _ = try await RecordingProbe.analyze(video)
+                fatalError("Video without audio passed verification")
+            } catch RecordingProbe.Failure.noTracks {}
+            print("Separate recording tracks, 30-second cutoff and video without audio OK")
         }
     }
 }

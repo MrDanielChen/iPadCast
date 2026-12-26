@@ -99,9 +99,11 @@ private final class Worker: @unchecked Sendable {
             stream.report(Int32(LC_ERROR), "Could not save this Mac’s pairing identity.")
             return
         }
-        lc_receiver_set_audio { ctx, data, length, ct in
-            guard let ctx, let data, length > 0 else { return }
-            Unmanaged<Stream>.fromOpaque(ctx).takeUnretainedValue().audio.push(data, length: Int(length), ct: Int(ct))
+        lc_receiver_set_audio { ctx, data, length, ct, time in
+            guard let ctx else { return }
+            let audio = Unmanaged<Stream>.fromOpaque(ctx).takeUnretainedValue().audio
+            guard let data else { audio.reset(); return }
+            audio.push(data, length: Int(length), ct: Int(ct), timestamp: time)
         }
         let code = lc_receiver_start(name, options.size.width, options.size.rawValue, options.fps, options.hevc ? 1 : 0, {
             ctx, data, length, hevc in
@@ -142,6 +144,9 @@ final class Engine: ObservableObject {
     @Published private(set) var active = false
     @Published private(set) var fallback = false
     @Published var muted = false { didSet { audio.muted = muted } }
+    @Published var recordingBuffer = false {
+        didSet { audio.buffering = recordingBuffer ? .recording : .live }
+    }
     private var timer: Timer?
     private let worker = Worker()
     private var video: UnsafeMutableRawPointer?
