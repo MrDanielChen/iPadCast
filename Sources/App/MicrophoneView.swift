@@ -6,6 +6,7 @@ struct MicrophoneView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var input: OBSAudioInput
     @State private var profile: MicProfile?
+    @State private var loadedSession: UUID?
     @State private var draft = MicSettings()
     @State private var working = false
     @State private var verified = false
@@ -19,34 +20,49 @@ struct MicrophoneView: View {
                 Text(loc("Microphone Setup")).font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if working && profile != nil { ProgressView().controlSize(.small) }
-                Button(loc("Reload from OBS")) { Task { await load() } }
-                    .disabled(working || !input.available || input.step != nil)
+                if input.available {
+                    if working && profile != nil {
+                        ProgressView().controlSize(.small)
+                            .accessibilityLabel(loc("Updating microphone settings"))
+                    }
+                    Button(loc("Reload from OBS")) { Task { await load() } }
+                        .disabled(working || input.step != nil)
+                }
             }
             SoundSourcePicker(input: input, excluding: obs.iPadAudio.name, microphonesOnly: true)
                 .disabled(working)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if let profile {
+            if let profile, loadedSession == input.session {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
                         devicePicker(profile)
                         processing(profile)
-                    } else if !input.available {
-                        Text(loc("In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice."))
-                            .supportingText()
-                    } else if failure == nil {
-                        ProgressView()
-                            .accessibilityLabel(loc("Loading microphone settings"))
-                            .frame(maxWidth: .infinity, minHeight: 120)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .disabled(working || input.step != nil)
+                    .padding(4)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .disabled(working || input.step != nil)
-                .padding(4)
+                .scrollBounceBehavior(.basedOnSize)
+            } else if !input.available {
+                let hasMic = obs.micSources.contains { $0 != obs.iPadAudio.name }
+                ContentUnavailableView {
+                    Label(hasMic ? loc("Choose a Microphone") : loc("No Microphone Source"), systemImage: "mic")
+                } description: {
+                    Text(hasMic ? loc("Select an OBS source above to choose a device and adjust your voice.") :
+                         loc("In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice."))
+                }
+            } else if let failure {
+                ContentUnavailableView {
+                    Label(loc("Microphone Settings Unavailable"), systemImage: "mic.slash")
+                } description: {
+                    Text(message(failure))
+                }
+            } else {
+                ProgressView(loc("Loading microphone settings"))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .scrollBounceBehavior(.basedOnSize)
 
-            if let failure {
+            if profile != nil, let failure {
                 Label(message(failure), systemImage: "exclamationmark.triangle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             } else if verified && !changed {
@@ -189,7 +205,9 @@ struct MicrophoneView: View {
 
     private func load() async {
         let session = input.session
-        profile = nil
+        // Keep the form in place when refreshing the same device. Never
+        // display another source's settings while its replacement loads.
+        if loadedSession != session { profile = nil }
         failure = nil
         verified = false
         guard input.available else { working = false; return }
@@ -197,11 +215,15 @@ struct MicrophoneView: View {
         defer { if session == input.session { working = false } }
         do {
             let fresh = try await obs.readMicrophone()
-            guard session == input.session else { return }
+            guard !Task.isCancelled, session == input.session else { return }
+            loadedSession = session
             profile = fresh
             draft = fresh.settings
         } catch {
-            if session == input.session { failure = error as? MicError ?? .readFailed }
+            if !Task.isCancelled, session == input.session {
+                profile = nil
+                failure = error as? MicError ?? .readFailed
+            }
         }
     }
 

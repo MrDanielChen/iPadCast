@@ -171,9 +171,25 @@ private struct SourceControls: View {
                 .disabled(obs.busy || input.syncOffset == nil || sync.validOffset == nil ||
                           sync.validOffset == input.syncOffset)
             }
+            .disabled(input.offsetChange == .applying)
+            offsetFeedback
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+        }
+    }
+
+    @ViewBuilder private var offsetFeedback: some View {
+        switch input.offsetChange {
+        case .applying:
+            Text(loc("Checking the offset in OBS…")).foregroundStyle(.secondary)
+        case .verified(let value) where value == sync.validOffset:
+            Label(loc("Offset verified in OBS"), systemImage: "checkmark.circle")
+        case .failed(let value) where value == sync.validOffset:
+            Label(loc("Offset not confirmed. Check the source in OBS."), systemImage: "exclamationmark.triangle")
+        default:
             if sync.validOffset == nil {
                 Label(loc("Offset range is −950 to 20000 ms"), systemImage: "exclamationmark.circle")
-                    .font(.callout)
             } else {
                 Text(loc("Add time if the sound is early. Subtract time if it’s late.")).supportingText()
             }

@@ -348,3 +348,11 @@ Version {} is available	版本 {} 已推出	版本 {} 可用
 iPadCast Settings	iPadCast 設定	iPadCast 设置
 OBS Password	OBS 密碼	OBS 密码
 The timer saves markers without recording video.	計時器只儲存標記，不會錄影。	计时器只保存标记，不会录制视频。
+Choose a Microphone	選擇咪高峰	选择麦克风
+No Microphone Source	未有咪高峰來源	没有麦克风来源
+Select an OBS source above to choose a device and adjust your voice.	請在上方選擇 OBS 來源，即可選用輸入裝置和調校人聲。	请在上方选择 OBS 来源，然后选择输入设备并调整人声。
+Microphone Settings Unavailable	未能讀取咪高峰設定	无法读取麦克风设置
+Updating microphone settings	正在更新咪高峰設定	正在更新麦克风设置
+Checking the offset in OBS…	正在核對 OBS 的偏移量…	正在核对 OBS 偏移量…
+Offset verified in OBS	已核對 OBS 的偏移量	已核对 OBS 偏移量
+Offset not confirmed. Check the source in OBS.	未能核對偏移量。請在 OBS 檢查音訊來源。	未能确认偏移量。请在 OBS 中检查音频来源。

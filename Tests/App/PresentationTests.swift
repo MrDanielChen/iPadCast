@@ -92,6 +92,11 @@ import Foundation
         draft.checks = [0, 3]
         draft.microphone.updateOffset(input: a, milliseconds: -20)
         precondition(draft.microphone.validOffset == 83 && draft.microphone.expanded)
+        draft.microphone.updateOffset(input: a, milliseconds: -21)
+        precondition(draft.microphone.validOffset == 83)
+        draft.microphone.updateOffset(input: a, milliseconds: 83)
+        draft.microphone.updateOffset(input: a, milliseconds: 80)
+        precondition(draft.microphone.validOffset == 80)
         draft.microphone.updateOffset(input: b, milliseconds: -20)
         precondition(draft.microphone.validOffset == -20)
         precondition(!draft.microphone.expanded && draft.iPad.validOffset == -180)

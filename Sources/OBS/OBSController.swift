@@ -370,9 +370,7 @@ final class OBSController: ObservableObject {
             message = "Offset range is −950 to 20000 ms"
             return
         }
-        input.setOffset(milliseconds) { [weak self] ok in
-            self?.message = ok ? "OBS accepted the audio offset" : "OBS could not set the audio offset"
-        }
+        input.setOffset(milliseconds)
     }
 
     private func event(_ type: String, _ data: OBSData) {

@@ -31,9 +31,14 @@ struct SyncDraft {
     // source must never inherit another input's offset.
     mutating func updateOffset(input: UUID, milliseconds: Int?) {
         guard source != input || reportedOffset != milliseconds else { return }
-        if source != input { expanded = false }
+        let switched = source != input
+        if switched { expanded = false }
+        // A readback from OBS may differ from the pending edit. Leave the
+        // proposed value in place so the user can correct or retry it.
+        if switched || milliseconds == nil || reportedOffset == nil || validOffset == reportedOffset {
+            offset = milliseconds.map(String.init) ?? ""
+        }
         source = input
         reportedOffset = milliseconds
-        offset = milliseconds.map(String.init) ?? ""
     }
 }
