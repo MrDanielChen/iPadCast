@@ -281,11 +281,11 @@ struct InterfaceReview {
     }
 
     // Use an isolated checker with a simulated release. Exercise both actions
-    // without a network request, saving a package or opening Installer.
+    // without a network request, downloading an archive or opening Finder.
     private func updateViews() async throws {
         let sample = UpdateChecker(installedVersion: "0.2.4")
         let digest = String(repeating: "ab", count: 32)
-        let package = "iPadCast-macOS-arm64.pkg"
+        let package = "iPadCast-macOS-arm64.zip"
         await sample.check { req in
             let json = """
             {"tag_name":"v0.2.5","draft":false,"prerelease":false,
@@ -294,13 +294,16 @@ struct InterfaceReview {
             return (Data(json.utf8), HTTPURLResponse(url: req.url!, statusCode: 200,
                                                    httpVersion: nil, headerFields: nil)!)
         }
-        guard case .available(let release) = sample.state, release.hasInstaller else {
-            fatalError("Missing installer controls in the Settings fixture")
+        guard case .available(let release) = sample.state, release.hasArchive else {
+            fatalError("Missing ZIP update controls in the Settings fixture")
         }
         for state in ["download", "install"] {
             if state == "install" {
-                await sample.download { _ in URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(package) }
-                guard case .ready = sample.transfer else { fatalError("Expected installer actions") }
+                await sample.prepare { _ in
+                    .init(app: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("iPadCast.app"),
+                          executableSHA256: digest)
+                }
+                guard case .ready = sample.transfer else { fatalError("Expected Finder action") }
             }
             for locale in ["en", "zh-HK", "zh-Hans"] {
                 language.choice = locale

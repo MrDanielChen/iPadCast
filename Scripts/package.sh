@@ -1,5 +1,5 @@
 #!/bin/bash
-# Package a tested local build. Creates an unsigned Installer and an ad hoc app.
+# Package a tested local build. Only the ZIP belongs in the public updater.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 src=".build/iPadCast.app"
@@ -10,9 +10,8 @@ for strings in Resources/*.lproj/InfoPlist.strings; do
     cmp "$strings" "$src/Contents/$strings"
 done
 version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
-minimum=$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)
 arch=$(lipo -archs "$src/Contents/MacOS/iPadCast")
-[[ "$arch" == arm64 ]] || { echo 'This installer targets Apple silicon.' >&2; exit 1; }
+[[ "$arch" == arm64 ]] || { echo 'This build targets Apple silicon.' >&2; exit 1; }
 out="$PWD/.build/releases/$version"
 mkdir -p "$out"
 stage=$(mktemp -d "$PWD/.build/package.XXXXXX")
@@ -26,33 +25,16 @@ codesign --verify --deep --strict "$app"
 
 name="iPadCast-macOS-$arch"
 ditto -c -k --keepParent --norsrc --noextattr --noacl "$app" "$stage/$name.zip"
-# Install one bundle only. Disable relocation so Installer never selects a
-# development build, download or backup instead of the copy in Applications.
-pkgbuild --root "$stage/root" --install-location /Applications \
-    --identifier com.mrdanielchen.iPadCast.pkg --version "$version" \
-    --component-plist Installer/Components.plist "$stage/App.pkg"
-cat > "$stage/requirements.plist" <<PLIST
-<plist version="1.0"><dict>
-    <key>os</key><array><string>$minimum</string></array>
-    <key>arch</key><array><string>$arch</string></array>
-    <key>home</key><false/>
-</dict></plist>
-PLIST
-productbuild --synthesize --product "$stage/requirements.plist" \
-    --package "$stage/App.pkg" "$stage/template.xml"
-# Retain the system-generated choices and hardware requirements.
-sed "/<installer-gui-script /a\\
-    <title>iPadCast $version</title>\\
-    <welcome file=\"Welcome.txt\"/>\\
-    <conclusion file=\"Conclusion.txt\"/>
-" "$stage/template.xml" > "$stage/Distribution"
-productbuild --distribution "$stage/Distribution" --package-path "$stage" \
-    --resources Installer/Resources "$stage/$name.pkg"
 unzip -tq "$stage/$name.zip"
-pkgutil --expand-full "$stage/$name.pkg" "$stage/expanded"
-grep -q 'hostArchitectures="arm64"' "$stage/expanded/Distribution"
-grep -q 'Welcome.txt' "$stage/expanded/Distribution"
-codesign --verify --deep --strict "$stage/expanded/App.pkg/Payload/iPadCast.app"
-mv "$stage/$name.pkg" "$stage/$name.zip" "$out/"
-(cd "$out" && shasum -a 256 "$name.pkg" "$name.zip")
+# Exercise the production download handler on the packaged app without
+# opening it or touching the installed bundle.
+swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift \
+    Tests/App/InstallerTests.swift -o "$stage/test-archive"
+"$stage/test-archive" "$stage/$name.zip" "$version"
+if [[ -e "$out/$name.pkg" ]]; then
+    echo "This release directory contains a legacy PKG. Use a clean output directory." >&2
+    exit 1
+fi
+mv "$stage/$name.zip" "$out/"
+(cd "$out" && shasum -a 256 "$name.zip" | tee SHA256SUMS)
 echo "Packaged in $out"

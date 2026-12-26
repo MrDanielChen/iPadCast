@@ -6,7 +6,6 @@ struct Preferences: View {
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
-    @EnvironmentObject private var obs: OBSController
     @EnvironmentObject private var loc: Language
     @EnvironmentObject private var updates: UpdateChecker
     @Environment(\.openURL) private var openURL
@@ -141,8 +140,6 @@ struct Preferences: View {
         }
     }
 
-    private var canInstall: Bool { !recorder.active && !obs.recording }
-
     private var updateNotice: String? {
         if case .failed(let problem) = updates.state {
             switch problem {
@@ -156,16 +153,15 @@ struct Preferences: View {
         }
         guard case .available = updates.state else { return nil }
         if updates.cameraEnabled {
-            return loc("Use the camera-enabled ZIP to keep the built-in iPadCast Camera extension. The regular installer removes this extension.")
+            return loc("Use only the camera ZIP to keep the built-in iPadCast Camera extension.")
         }
         switch updates.transfer {
         case .ready:
-            return canInstall ? loc("Installer verified. macOS will ask you to confirm installation.") :
-                loc("Finish recording or checking sound before installing.")
-        case .failed(.checksum): return loc("Installer verification failed. Download a fresh copy.")
-        case .failed(.save): return loc("Couldn’t save the installer. Check Downloads access and free space.")
+            return loc("Quit iPadCast, then drag the new app to Applications and choose Replace.")
+        case .failed(.checksum): return loc("ZIP verification failed. Download a fresh copy.")
+        case .failed(.save): return loc("Check Downloads access and free space, then try again.")
         case .failed(.network): return loc("Download failed. Try again or use the release page.")
-        case .failed(.open): return loc("Couldn’t open the installer. Check the installation notes on GitHub.")
+        case .failed(.archive): return loc("Couldn’t verify the app. Prepare the update again or visit GitHub.")
         default: return nil
         }
     }
@@ -175,32 +171,26 @@ struct Preferences: View {
         case .checking:
             ProgressView().controlSize(.small).accessibilityHidden(true)
         case .available(let release):
-            if release.hasInstaller {
+            if release.hasArchive && !updates.cameraEnabled {
                 switch updates.transfer {
                 case .idle, .failed:
                     Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
-                    Button(loc("Download Update")) {
-                        Task { await updates.download(using: UpdateInstaller.download) }
+                    Button(loc("Prepare Update")) {
+                        Task { await updates.prepare(using: UpdateInstaller.download) }
                     }
                     .buttonStyle(.borderedProminent)
                 case .downloading:
-                    ProgressView(loc("Downloading installer…")).controlSize(.small)
+                    ProgressView(loc("Preparing update…")).controlSize(.small)
                 case .verifying:
-                    ProgressView(loc("Verifying installer…")).controlSize(.small)
-                case .ready(let file):
-                    SymbolButton(loc("Show in Finder"), "folder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([file])
-                    }.buttonStyle(.link)
-                    Button(loc("Quit & Install…")) {
+                    ProgressView(loc("Checking app…")).controlSize(.small)
+                case .ready:
+                    Button(loc("Show in Finder")) {
                         Task {
-                            await updates.install(verify: UpdateInstaller.verify, canQuit: { canInstall }) { url in
-                                guard NSWorkspace.shared.open(url) else { return false }
-                                NSApp.terminate(nil)
-                                return true
+                            await updates.reveal(verify: UpdateInstaller.verify) { app in
+                                NSWorkspace.shared.activateFileViewerSelecting([app])
                             }
                         }
                     }
-                    .disabled(!canInstall)
                     .buttonStyle(.borderedProminent)
                 }
             } else if updates.cameraEnabled, let archive = release.download, release.sha256 != nil {

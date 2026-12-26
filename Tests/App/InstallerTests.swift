@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 @main struct InstallerTests {
@@ -7,38 +8,61 @@ import Foundation
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? manager.removeItem(at: folder) }
         let base = "https://github.com/MrDanielChen/iPadCast/releases"
-        let release = UpdateChecker.Release(version: "0.2.5", page: URL(string: "\(base)/tag/v0.2.5")!,
-            download: URL(string: "\(base)/download/v0.2.5/iPadCast-macOS-arm64.pkg")!,
-            sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
-        let download = folder.appendingPathComponent("temporary")
-        let existing = folder.appendingPathComponent("iPadCast-0.2.5-arm64.pkg")
-        let original = Data("untouched".utf8)
-        try original.write(to: existing)
-        try original.write(to: download)
-        do {
-            _ = try await UpdateInstaller.save(download, release, in: folder)
-            fatalError("Failed to reject a bad installer")
-        } catch UpdateChecker.DownloadProblem.checksum {}
-        try Data("abc".utf8).write(to: download)
-        let result = try await UpdateInstaller.save(download, release, in: folder)
-        precondition(result.lastPathComponent == "iPadCast-0.2.5-arm64 (2).pkg")
-        let preserved = try Data(contentsOf: existing)
-        precondition(preserved == original)
-        let metadata = try result.resourceValues(forKeys: [.quarantinePropertiesKey])
-        precondition(metadata.quarantineProperties != nil, "Keep macOS quarantine on the downloaded file")
-        try await UpdateInstaller.verify(result, release)
-        try manager.createSymbolicLink(at: download, withDestinationURL: result)
-        for item in [download, URL(fileURLWithPath: download.path), folder, folder.appendingPathComponent("missing.pkg")] {
-            do {
-                try await UpdateInstaller.verify(item, release)
-                fatalError("Only a local regular installer is valid")
-            } catch UpdateChecker.DownloadProblem.checksum {}
+        func release(_ version: String, _ digest: String, ext: String = "zip") -> UpdateChecker.Release {
+            .init(version: version, page: URL(string: "\(base)/tag/v\(version)")!,
+                  download: URL(string: "\(base)/download/v\(version)/iPadCast-macOS-arm64.\(ext)")!, sha256: digest)
         }
-        try original.write(to: result)
-        do {
-            try await UpdateInstaller.verify(result, release)
-            fatalError("Failed to detect replacement before launch")
-        } catch UpdateChecker.DownloadProblem.checksum {}
-        print("Installer SHA-256, macOS quarantine, existing files and replacement checks passed.")
+        let input = folder.appendingPathComponent("temporary")
+        let abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        func reject(_ bytes: String, _ ext: String, _ reason: UpdateChecker.DownloadProblem) async throws {
+            try Data(bytes.utf8).write(to: input, options: .atomic)
+            do {
+                _ = try await UpdateInstaller.prepare(input, release("0.2.9", abc, ext: ext), in: folder)
+                fatalError("Accepted invalid input")
+            } catch let failure as UpdateChecker.DownloadProblem { precondition(failure == reason) }
+        }
+        try await reject("abc", "pkg", .checksum)
+        try await reject("bad", "zip", .checksum)
+        try await reject("abc", "zip", .archive)
+        print("Rejected PKG, invalid SHA-256 and corrupt ZIP.")
+
+        // Run again against the real distributable after packaging. No launch
+        // or persistent application changes are needed for the handoff test.
+        guard CommandLine.arguments.count == 3 else { return }
+        let zip = URL(fileURLWithPath: CommandLine.arguments[1])
+        let version = CommandLine.arguments[2]
+        let sha = SHA256.hash(data: try Data(contentsOf: zip)).map { String(format: "%02x", $0) }.joined()
+        let update = release(version, sha)
+        let existing = folder.appendingPathComponent("iPadCast \(version)")
+        try Data("original".utf8).write(to: existing)
+        let start = Date()
+        try manager.copyItem(at: zip, to: input)
+        let item = try await UpdateInstaller.prepare(input, update, in: folder)
+        let prepared = Date()
+        try await UpdateInstaller.verify(item, update)
+        print("Prepare \(prepared.timeIntervalSince(start)) s, recheck \(Date().timeIntervalSince(prepared)) s")
+        precondition(item.app.deletingLastPathComponent().lastPathComponent == "iPadCast \(version) (2)")
+        let previous = try Data(contentsOf: existing)
+        precondition(previous == Data("original".utf8))
+        let metadata = try item.app.resourceValues(forKeys: [.quarantinePropertiesKey])
+        precondition(metadata.quarantineProperties != nil)
+        func requireRejection(_ other: UpdateChecker.Prepared, _ target: UpdateChecker.Release) async {
+            do {
+                try await UpdateInstaller.verify(other, target)
+                fatalError("Unexpected Finder handoff")
+            } catch {}
+        }
+        await requireRejection(item, release("0.0.1", sha))
+        await requireRejection(.init(app: item.app, executableSHA256: abc), update)
+        let saved = folder.appendingPathComponent("copy.app")
+        try manager.moveItem(at: item.app, to: saved)
+        await requireRejection(item, update)
+        try manager.createSymbolicLink(at: item.app, withDestinationURL: saved)
+        await requireRejection(item, update)
+        try manager.removeItem(at: item.app)
+        try manager.moveItem(at: saved, to: item.app)
+        try Data("changed".utf8).write(to: item.app.appendingPathComponent("Contents/Resources/Translations.tsv"))
+        await requireRejection(item, update)
+        print("Verified real ZIP, quarantine, collision handling, version, missing app, symlink and tamper rejection.")
     }
 }

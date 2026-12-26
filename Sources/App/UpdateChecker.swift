@@ -12,7 +12,12 @@ final class UpdateChecker: ObservableObject {
         let download: URL?
         var sha256: String? = nil
 
-        var hasInstaller: Bool { download?.lastPathComponent == "iPadCast-macOS-arm64.pkg" && sha256 != nil }
+        var hasArchive: Bool { download?.lastPathComponent == "iPadCast-macOS-arm64.zip" && sha256 != nil }
+    }
+
+    struct Prepared: Equatable {
+        let app: URL
+        let executableSHA256: String
     }
 
     enum Problem: Error { case offline, timeout, rateLimited, connection, unavailable, invalid }
@@ -21,9 +26,9 @@ final class UpdateChecker: ObservableObject {
         case idle, checking, upToDate, available(Release), failed(Problem)
     }
 
-    enum DownloadProblem: Error { case network, checksum, save, open }
+    enum DownloadProblem: Error { case network, checksum, save, archive }
     enum Transfer: Equatable {
-        case idle, downloading, ready(URL), verifying, failed(DownloadProblem)
+        case idle, downloading, ready(Prepared), verifying, failed(DownloadProblem)
     }
 
     private struct GitHubRelease: Decodable {
@@ -41,10 +46,10 @@ final class UpdateChecker: ObservableObject {
     private static let api = URL(string: "https://api.github.com/repos/MrDanielChen/iPadCast/releases/latest")!
     private static let base = URL(string: "https://github.com/MrDanielChen/iPadCast/releases/")!
     static let latestPage = base.appendingPathComponent("latest")
-    // Installing the regular PKG over a camera build removes its system extension.
-    // Use the same selection for GitHub's API and its checksum manifest.
-    private var packages: [String] {
-        cameraEnabled ? ["iPadCast-Camera-macOS-arm64.zip"] : ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
+    // Old releases also contain an unsigned PKG. Never offer it, even as a fallback.
+    // An embedded camera needs its own build to retain the system extension.
+    private var archiveName: String {
+        cameraEnabled ? "iPadCast-Camera-macOS-arm64.zip" : "iPadCast-macOS-arm64.zip"
     }
 
     let installedVersion: String
@@ -73,9 +78,8 @@ final class UpdateChecker: ObservableObject {
             guard response.url == Self.api else { throw Problem.invalid }
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             guard !release.draft, !release.prerelease else { throw Problem.invalid }
-            let asset = packages.lazy.compactMap { name in
-                release.assets?.first { $0.name == name && $0.state == "uploaded" }
-            }.first
+            let matches = release.assets?.filter { $0.name == archiveName && $0.state == "uploaded" }
+            let asset = matches?.count == 1 ? matches?.first : nil
             let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? Self.hash(String($0.dropFirst(7))) : nil }
             result = try compare(tag: release.tag_name, asset: asset?.name, digest: digest)
         } catch {
@@ -140,7 +144,7 @@ final class UpdateChecker: ObservableObject {
         guard let (data, response) = try? await fetch(Self.request(sums)),
               (response as? HTTPURLResponse)?.statusCode == 200, Self.isAssetResponse(response.url),
               data.count <= 16_384, let text = String(data: data, encoding: .utf8) else { return result }
-        let file = packages[0]
+        let file = archiveName
         let rows = text.split(whereSeparator: \.isNewline).map { $0.split(whereSeparator: \.isWhitespace) }
             .filter { $0.count == 2 && $0[1] == file }
         guard rows.count == 1, let digest = Self.hash(String(rows[0][0])) else { return result }
@@ -181,22 +185,24 @@ final class UpdateChecker: ObservableObject {
         return result
     }
 
-    func download(using fetch: (Release) async throws -> URL) async {
-        guard case .available(let release) = state, release.hasInstaller,
+    func prepare(using fetch: (Release) async throws -> Prepared) async {
+        guard case .available(let release) = state, !cameraEnabled, release.hasArchive,
               transfer != .downloading, transfer != .verifying else { return }
+        if case .ready = transfer { return }
         transfer = .downloading
         do { transfer = .ready(try await fetch(release)) }
         catch { transfer = .failed(error as? DownloadProblem ?? .network) }
     }
 
-    func install(verify: (URL, Release) async throws -> Void, canQuit: () -> Bool, open: (URL) -> Bool) async {
-        guard case .available(let release) = state, case .ready(let file) = transfer, canQuit() else { return }
+    // Finder only selects a verified bundle. Never launch downloaded code or
+    // terminate an active session, even if an update finishes during a recording.
+    func reveal(verify: (Prepared, Release) async throws -> Void, select: (URL) -> Void) async {
+        guard case .available(let release) = state, case .ready(let item) = transfer else { return }
         transfer = .verifying
         do {
-            // The user may have moved or replaced the file since the original download.
-            try await verify(file, release)
-            transfer = .ready(file)
-            if canQuit() && !open(file) { transfer = .failed(.open) }
-        } catch { transfer = .failed(.checksum) }
+            try await verify(item, release)
+            transfer = .ready(item)
+            select(item.app)
+        } catch { transfer = .failed(.archive) }
     }
 }

@@ -13,7 +13,7 @@ import FoundationNetworking
         let camera = "iPadCast-Camera-macOS-arm64.zip"
         let digest = String(repeating: "a1", count: 32)
         let target = UpdateChecker.Release(version: "0.2.5", page: URL(string: "\(releases)/tag/v0.2.5")!,
-            download: URL(string: "\(releases)/download/v0.2.5/\(pkg)")!, sha256: digest)
+            download: URL(string: "\(releases)/download/v0.2.5/\(zip)")!, sha256: digest)
 
         func response(_ tag: String, draft: Bool = false, prerelease: Bool = false,
                       assets: [String] = [], checksum: String = "") -> String {
@@ -52,7 +52,7 @@ import FoundationNetworking
 
         await check("0.2.1", response("v0.2.2", assets: ["video.mp4", zip, pkg]), .available(.init(
             version: "0.2.2", page: URL(string: "\(releases)/tag/v0.2.2")!,
-            download: URL(string: "\(releases)/download/v0.2.2/\(pkg)")!)))
+            download: URL(string: "\(releases)/download/v0.2.2/\(zip)")!)))
         await check("0.9.9", response("0.10.0", assets: [zip], checksum: "sha256:invalid"), .available(.init(
             version: "0.10.0", page: URL(string: "\(releases)/tag/0.10.0")!,
             download: URL(string: "\(releases)/download/0.10.0/\(zip)")!)))
@@ -68,19 +68,22 @@ import FoundationNetworking
         }
         await check("unknown", response("v1.0"), .failed(.invalid))
         await check("1.0", "{}", .failed(.invalid))
-        let json = response("v0.2.5", assets: [pkg], checksum: "sha256:" + digest.uppercased())
+        let json = response("v0.2.5", assets: [zip], checksum: "sha256:" + digest.uppercased())
         await check("0.2.4", json, .available(target))
 
         // Neither a successful API call nor a fallback may swap app editions.
         let cameraRelease = UpdateChecker.Release(version: "0.2.5", page: target.page,
             download: URL(string: "\(releases)/download/v0.2.5/\(camera)")!, sha256: digest)
         let pageOnly = UpdateChecker.Release(version: "0.2.5", page: target.page, download: nil)
+        await check("0.2.4", response("v0.2.5", assets: [pkg], checksum: "sha256:" + digest), .available(pageOnly))
+        await check("0.2.4", response("v0.2.5", assets: [zip, zip], checksum: "sha256:" + digest), .available(pageOnly))
+        precondition(target.hasArchive)
         let both = response("v0.2.5", assets: [camera, pkg, zip], checksum: "sha256:" + digest)
         await check("0.2.4", both, .available(target))
         await check("0.2.4", both, .available(cameraRelease), cameraEnabled: true)
         await check("0.2.4", json, .available(pageOnly), cameraEnabled: true)
         await check("0.2.4", response("v0.2.5", assets: [camera]), .available(pageOnly))
-        precondition(!cameraRelease.hasInstaller)
+        precondition(!cameraRelease.hasArchive)
         let signed = UpdateChecker(installedVersion: "0.2.4", cameraEnabled: true)
         for includeCamera in [true, false] {
             await signed.check { req in
@@ -91,7 +94,7 @@ import FoundationNetworking
                 return reply(req.url!, 200, manifest)
             }
             precondition(signed.state == .available(includeCamera ? cameraRelease : pageOnly))
-            await signed.download { _ in fatalError("Never install the regular PKG over a camera build") }
+            await signed.prepare { _ in fatalError("Never install the regular PKG over a camera build") }
         }
 
         let checker = UpdateChecker(installedVersion: "0.2.4")
@@ -130,14 +133,14 @@ import FoundationNetworking
             }
             precondition(checker.state == .failed(.invalid))
         }
-        for manifest in ["", "\(digest)  \(pkg)\n\(digest)  \(pkg)\n", "\(digest)  other.pkg", "bogus  \(pkg)"] {
+        for manifest in ["", "\(digest)  \(pkg)\n\(digest)  \(pkg)\n", "\(digest)  \(zip)\n\(digest)  \(zip)\n", "\(digest)  \(pkg)", "bogus  \(zip)"] {
             await checker.check { req in
                 if req.url == endpoint { return reply(endpoint, 429) }
                 if req.url == latest { return reply(target.page) }
                 return reply(req.url!, 200, manifest)
             }
             precondition(checker.state == .available(.init(version: "0.2.5", page: target.page, download: nil)))
-            await checker.download { _ in fatalError("No trusted checksum") }
+            await checker.prepare { _ in fatalError("No trusted checksum") }
         }
         for host in ["http://github.com", "https://github.com.example.org", "https://a@github.com", "https://github.com:123"] {
             precondition(!UpdateChecker.isAssetResponse(URL(string: host)))
@@ -159,30 +162,31 @@ import FoundationNetworking
         await checker.check { _ in reply(endpoint, 200, json) }
         precondition(checker.state == .available(target))
 
-        let local = URL(fileURLWithPath: "/tmp/test.pkg")
-        await checker.download { _ in throw URLError(.timedOut) }
+        let local = UpdateChecker.Prepared(app: URL(fileURLWithPath: "/tmp/iPadCast.app"), executableSHA256: digest)
+        await checker.prepare { _ in throw URLError(.timedOut) }
         precondition(checker.transfer == .failed(.network))
-        await checker.download { release in
+        await checker.prepare { release in
             precondition(release == target && checker.transfer == .downloading)
-            await checker.download { _ in fatalError("Duplicate transfer") }
+            await checker.prepare { _ in fatalError("Duplicate transfer") }
             await checker.check { _ in fatalError("Check while downloading") }
             return local
         }
         await checker.check { _ in reply(endpoint, 200, json) }
+        await checker.prepare { _ in fatalError("Already prepared") }
         precondition(checker.transfer == .ready(local))
-        var safe = false
-        await checker.install(verify: { _,_ in fatalError("Busy") }, canQuit: { safe }, open: { _ in false })
-        safe = true
-        await checker.install(verify: { _,_ in safe = false }, canQuit: { safe }, open: { _ in fatalError("Busy") })
-        precondition(checker.transfer == .ready(local))
-        var opened = false
-        await checker.install(verify: { path, release in
-            precondition(checker.transfer == .verifying && path == local && release == target)
-        }, canQuit: { true }, open: { opened = $0 == local; return opened })
-        precondition(opened)
-        await checker.install(verify: { _,_ in throw UpdateChecker.DownloadProblem.checksum },
-                              canQuit: { true }, open: { _ in fatalError("Unverified package") })
-        precondition(checker.transfer == .failed(.checksum))
-        print("Update API, stable redirect, checksum manifest, retry, trusted URLs and install safeguards passed.")
+        var selected = false
+        await checker.reveal(verify: { item, release in
+            precondition(checker.transfer == .verifying && item == local && release == target)
+            await checker.check { _ in fatalError("Check while verifying") }
+        }, select: { selected = $0 == local.app })
+        precondition(selected)
+        await checker.reveal(verify: { _,_ in throw UpdateChecker.DownloadProblem.checksum },
+                             select: { _ in fatalError("Unverified app") })
+        precondition(checker.transfer == .failed(.archive))
+        await checker.prepare { _ in local }
+        await checker.check { _ in reply(endpoint, 200, response("v0.2.6", assets: [pkg])) }
+        precondition(checker.transfer == .idle)
+        await checker.prepare { _ in fatalError("Unsigned PKG") }
+        print("Update API, redirect, manifest, ZIP selection, retry and Finder safeguards passed.")
     }
 }

@@ -24,32 +24,35 @@ marker times.
 
 ## Download for Mac
 
-**[Download the Mac installer (PKG)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [ZIP archive](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [Release notes and checksums](https://github.com/MrDanielChen/iPadCast/releases/latest)
+**[Download iPadCast for Mac (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [Release notes](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-Requires a Mac with Apple silicon running macOS 14 or later. Quit iPadCast
-before updating. Choose one download.
+iPadCast 0.2.9 (build 18) requires Apple silicon and macOS 14 or later.
+Double-click the ZIP in Finder and drag **iPadCast.app** to **Applications**.
+Mirroring and recording work without OBS or developer tools.
 
-- **PKG** — Open the installer and follow the prompts to install iPadCast in Applications. Updates replace the copy in Applications and keep your settings and paired devices.
-- **ZIP** — Double-click the archive in Finder and drag **iPadCast.app** to **Applications**.
-- **[DMG with VirtualCamera4Mac](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.8/iPadCast-VirtualCamera-macOS-arm64.dmg)** — For video calls, drag both **iPadCast** and **VirtualCamera4Mac** to **Applications**. [Activate the camera](CAMERA.md) on each Mac.
+For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.9/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
+VirtualCamera4Mac. Drag both apps to **Applications** and [activate the camera](CAMERA.md) on each Mac.
 
-iPadCast checks GitHub for the latest stable release at launch. Choose
-**iPadCast → Check for Updates…** to check again. If a newer version is
-available, click **Update…** in the idle window or open Settings. Use
-**Release Notes** to review the changes and checksums. Starting with 0.2.5,
-**Download Update** saves a verified installer in Downloads. Choose **Quit & Install…**
-to open macOS Installer when you finish recording. Versions 0.2.3 and 0.2.4 open
-the download in your browser. Quit iPadCast and open the PKG yourself on those versions.
+### Update iPadCast
 
-If GitHub’s API fails, 0.2.5 checks the public release page. When no verified
-installer is available, use **View Release on GitHub**. You can always get the
-[latest stable version](https://github.com/MrDanielChen/iPadCast/releases/latest) directly.
+If you use the [embedded iPadCast Camera](CAMERA.md#embedded-ipadcast-camera),
+update only with its dedicated camera ZIP.
 
-The packaged app can mirror and record without OBS or developer tools. The PKG is unsigned.
-iPadCast is signed ad hoc and has not been notarized, so macOS may block it.
-Check the SHA-256 checksum on the release page and
-read [Apple’s first-open guidance](https://support.apple.com/en-us/102445)
-before opening software from a source you trust.
+- **On 0.2.5–0.2.8**, choose **iPadCast → Check for Updates…** again to
+  clear any old PKG offer. Version 0.2.9 uses ZIP only for updates. Choose
+  **View Release on GitHub** and download `iPadCast-macOS-arm64.zip`.
+  Finish recording, quit iPadCast and double-click the ZIP in Finder.
+- **From 0.2.9 onward**, iPadCast checks for updates at launch. In Settings,
+  click **Prepare Update** to download and verify the ZIP, unpack it and
+  verify the app. Click **Show in Finder**. iPadCast stays open so you can
+  finish recording before you quit.
+
+Drag the new **iPadCast.app** to **Applications**, choose **Replace** and
+reopen it. Your settings and paired devices carry over.
+
+iPadCast is signed ad hoc and has not been notarized by Apple. macOS may
+still block it. Check the source and SHA-256 checksum and follow
+[Apple’s first-open guidance](https://support.apple.com/en-us/102445).
 
 ## Start mirroring
 
@@ -131,9 +134,9 @@ produce very few new frames.
 
 ## Use the mirror as a camera
 
-iPadCast 0.2.8 (build 17) supports the third-party camera app
+iPadCast supports the third-party camera app
 [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7).
-If you installed the PKG or ZIP, download the helper separately and put it in
+If you installed the ZIP, download the helper separately and put it in
 **Applications**. The optional DMG includes both apps. You can use the camera
 without OBS or a paid Apple Developer account.
 
@@ -153,7 +156,7 @@ See [camera setup and troubleshooting](CAMERA.md) for permissions and removal.
 ### Separate build with an embedded extension
 
 The [separately signed edition](CAMERA.md#embedded-ipadcast-camera) provides
-its own device, **iPadCast Camera**. The standard PKG, ZIP and DMG use
+its own device, **iPadCast Camera**. The standard ZIP and DMG use
 VirtualCamera4Mac instead.
 
 ## Recording in iPadCast

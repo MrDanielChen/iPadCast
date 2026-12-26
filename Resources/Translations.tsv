@@ -80,19 +80,17 @@ GitHub’s request limit was reached. Try again later.	已達 GitHub 的要求�
 Can’t reach GitHub. Check your network connection.	無法連接 GitHub。請檢查網絡連線。	无法连接 GitHub。请检查网络连接。
 GitHub couldn’t serve the latest release. Try again later.	GitHub 暫時未能提供最新版本。請稍後再試。	GitHub 暂时无法提供最新版本。请稍后重试。
 Couldn’t verify the release details. Check GitHub for updates.	未能核實版本資料。請到 GitHub 查看更新。	无法验证版本信息。请前往 GitHub 查看更新。
-Installer verified. macOS will ask you to confirm installation.	已核實安裝程式。macOS 會請你確認安裝。	安装包已验证。macOS 会请你确认安装。
-Finish recording or checking sound before installing.	安裝前請先結束錄影或聲音測試。	安装前请先结束录制或声音测试。
-Installer verification failed. Download a fresh copy.	未能核實安裝程式。請重新下載。	安装包验证失败。请重新下载。
-Couldn’t save the installer. Check Downloads access and free space.	未能儲存安裝程式。請檢查「下載項目」的取用權限和可用空間。	无法保存安装包。请检查“下载”文件夹的访问权限和可用空间。
+Quit iPadCast, then drag the new app to Applications and choose Replace.	退出 iPadCast，將新版拖到「應用程式」並選擇「取代」。	退出 iPadCast，将新版拖入“应用程序”并选择“替换”。
+ZIP verification failed. Download a fresh copy.	ZIP 驗證失敗。請重新下載。	ZIP 验证失败，请重新下载。
+Check Downloads access and free space, then try again.	請檢查「下載項目」的存取權限和可用空間，再試一次。	请检查“下载”文件夹的访问权限和可用空间后重试。
 Download failed. Try again or use the release page.	下載失敗。請再試一次或到版本頁面下載。	下载失败。请重试或前往发布页面下载。
-Couldn’t open the installer. Check the installation notes on GitHub.	未能開啟安裝程式。請到 GitHub 查看安裝說明。	无法打开安装包。请前往 GitHub 查看安装说明。
-Downloading installer…	正在下載安裝程式…	正在下载安装包…
-Verifying installer…	正在核實安裝程式…	正在验证安装包…
-Quit & Install…	退出並安裝…	退出并安装…
+Couldn’t verify the app. Prepare the update again or visit GitHub.	未能核實 app。請重新準備更新或前往 GitHub。	无法验证应用，请重新准备更新或前往 GitHub。
+Preparing update…	正在準備更新…	正在准备更新…
+Checking app…	正在檢查 app…	正在检查应用…
 Try Again	再試一次	重试
 Update…	更新…	更新…
 Release Notes	版本說明	发行说明
-Download Update	下載更新	下载更新
+Prepare Update	準備更新	准备更新
 View Release on GitHub	在 GitHub 查看新版本	在 GitHub 上查看新版本
 Mirror	鏡像輸出	投屏
 Turn receiver off	關閉接收器	关闭接收器
@@ -438,7 +436,7 @@ Starting camera…	正在啟動攝影機…	正在启动摄像头…
 Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects.	正在分享畫面。請在通話中選擇 iPadCast Camera。鏡像輸出中斷時，分享會自動停止。	正在共享画面。请在通话中选择 iPadCast Camera。投屏断开时将自动停止共享。
 Camera output stopped. Check the extension in System Settings and try again.	攝影機輸出已停止。請在「系統設定」檢查延伸功能，然後再試。	摄像头输出已停止。请在“系统设置”中检查扩展，然后重试。
 Download Camera ZIP	下載攝影機版 ZIP	下载摄像头版 ZIP
-Use the camera-enabled ZIP to keep the built-in iPadCast Camera extension. The regular installer removes this extension.	請使用攝影機版 ZIP 保留內置的 iPadCast Camera 延伸功能。一般安裝程式會移除此延伸功能。	请使用摄像头版 ZIP 保留内置的 iPadCast Camera 扩展。普通安装程序会移除此扩展。
+Use only the camera ZIP to keep the built-in iPadCast Camera extension.	請只使用攝影機版 ZIP，以保留內置的 iPadCast Camera 延伸功能。	请仅使用摄像头版 ZIP，以保留内置的 iPadCast Camera 扩展。
 Get VirtualCamera4Mac	取得 VirtualCamera4Mac	获取 VirtualCamera4Mac
 Open VirtualCamera4Mac	開啟 VirtualCamera4Mac	打开 VirtualCamera4Mac
 Check Again	再次檢查	重新检查

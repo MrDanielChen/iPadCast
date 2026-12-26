@@ -1,5 +1,20 @@
 # iPadCast handoff
 
+## Finder updates in 0.2.9 (build 18)
+
+The 0.2.8 download matched GitHub's SHA-256, but macOS rejected the
+unsigned installer. The synchronous installer open left the Settings window
+unresponsive until the system alert closed. Standard builds now accept
+only the verified ZIP. Never attach a PKG or include a PKG row in the
+public checksum file. Older 0.2.5–0.2.8 clients would offer it immediately.
+Recheck to drop a cached offer. The first migration uses the release page.
+
+The user initiates preparation. Keep extraction off the UI thread, retain
+quarantine, verify the app and select it in Finder. The user finishes any
+recording and replaces the app. There is no automatic quit or launch.
+Neither SHA-256 nor the ad hoc signature gives the app Apple notarization.
+An embedded camera still needs its dedicated archive.
+
 ## Simplified Mac interface in 0.2.8 (build 17)
 
 This release promotes the interface tested in local build 16 on top of v0.2.7.
@@ -200,39 +215,24 @@ Refresh the Hong Kong lesson screenshot when visible labels change.
 
 The **Verify macOS packages** workflow runs on pushes to `release/**`
 and by manual dispatch. It runs `Scripts/test.sh --headless` on Apple
-silicon and uploads a PKG, ZIP and SHA256SUMS from the same build. It
-has read-only repository access. Check the workflow commit against the
-release commit before publishing. The two video tests require a Mac with
-Metal and a graphical session, so run them on hardware.
+silicon with read-only repository access. Verify the workflow commit and
+artifact digest. The two video tests require a Mac with Metal and a
+graphical session, so run them on hardware.
 
-Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
-For the optional image, run `Scripts/package-virtual-camera.sh` on a Mac.
-Pass the absolute directory containing the verified workflow assets to
-reuse the CI build. The script checks the helper and its license against
-pinned hashes, verifies both apps and updates SHA256SUMS for all three
-downloads. Publish that manifest together with the DMG, PKG and ZIP.
-The three READMEs use the stable asset names generated under
-`.build/releases/<version>/`. Attach the PKG, ZIP and the
-generated SHA256SUMS file to every stable release. Keep the asset names
-unchanged and publish a numeric version tag such as v0.2.5. The updater
-checks the latest stable release via the GitHub API. If that fails, it
-checks the public latest redirect and the version-specific SHA256SUMS.
-Downloads require the GitHub asset digest or that manifest. macOS
-quarantine stays enabled. Before publishing, test an older version and
-the new release against the same response. After publishing, verify that
-the public API and release page both report the new stable version.
-The packaging script strips local debug paths, signs the staged app ad hoc
-and packages the same app twice. The PKG itself is unsigned. Neither
-download is notarized. Retain the first-open guidance. Validate the PKG
-with `installer -showChoicesXML -pkg "$pkg" -target /` and inspect its
-Distribution and PackageInfo with `pkgutil --expand-full`. Never enable
-relocation. A previously opened copy outside Applications could otherwise
-be updated instead. Increment the bundle build and release version together.
+Run `Scripts/test.sh` and `Scripts/package.sh`. The packaging test runs the
+updater on the real ZIP, including rejection of tampering and symlinks.
+Do not rebuild the voice library while compiling the interface review.
+For the optional DMG, pass the absolute directory containing the verified
+ZIP and SHA256SUMS to `Scripts/package-virtual-camera.sh`. The script
+checks the helper and license against pinned hashes and regenerates the
+manifest. Publish the ZIP, optional DMG and final SHA256SUMS with their
+original filenames under a stable numeric tag. Increment both version
+and build. Keep the first-open guidance in all three languages.
 
-Download both public assets without credentials and compare the SHA-256
-digests with the staged files. Check both extracted copies with
-`codesign --verify --deep --strict`. A valid ad hoc signature still fails
-Gatekeeper assessment.
+Test the new checker and older releases against both GitHub metadata
+and the public latest redirect plus checksum manifest. Download every
+public asset without credentials and compare with the staged files.
+Verify both app copies with `codesign --verify --deep --strict`.
 
 When comparing the staged bundle with the extracted ZIP, compare each
 symlink target without following it. Recursive diff can report a directory

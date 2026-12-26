@@ -21,21 +21,22 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 ## 下載及安裝
 
-**[下載 Mac 版安裝程式（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下載 ZIP 壓縮檔](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [版本說明及 SHA-256 校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)
+**[下載 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [版本說明](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。請選用以下其中一種安裝方式。如要更新，請先退出 iPadCast。
+iPadCast 0.2.9（版本編號 18）適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。在 Finder 按兩下 ZIP 檔案，將 **iPadCast.app** 拖至「應用程式」。鏡像輸出和錄影均毋須安裝 OBS 或開發工具。
 
-- **安裝程式（PKG）**　按兩下安裝套件，按畫面指示將 iPadCast 安裝到「應用程式」資料夾。更新時，原有的設定和配對資料會保留。
-- **壓縮檔（ZIP）**　在 Finder 中按兩下 ZIP 檔案，將解壓後的 **iPadCast.app** 拖至「應用程式」資料夾。
-- **[包含 VirtualCamera4Mac 的磁碟映像檔（DMG）](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.8/iPadCast-VirtualCamera-macOS-arm64.dmg)**　如要在視像通話中分享畫面，請將 **iPadCast** 和 **VirtualCamera4Mac** 拖至「應用程式」，然後在每部 Mac 上[啟用攝影機](CAMERA.md)。
+如要在視像通話中分享畫面，可下載 [DMG 磁碟映像檔](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.9/iPadCast-VirtualCamera-macOS-arm64.dmg)。將 **iPadCast** 和 **VirtualCamera4Mac** 拖至「應用程式」，然後在每部 Mac 上[啟用攝影機](CAMERA.md)。
 
-iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。按「版本說明」查看更新內容和校驗碼。由 0.2.5 起，按「下載更新」會核實安裝程式並儲存至「下載項目」。錄影完畢後，按「退出並安裝…」開啟 macOS 安裝程式。0.2.3 和 0.2.4 會透過瀏覽器下載，請先退出 iPadCast，再開啟安裝套件。
+### 更新 iPadCast
 
-如 GitHub API 未能回應，0.2.5 會改為檢查公開的版本頁面。若無法核實安裝程式，可按「在 GitHub 查看新版本」或直接前往[最新正式版本](https://github.com/MrDanielChen/iPadCast/releases/latest)。
+如使用[內置 iPadCast Camera 的版本](CAMERA.md#embedded-ipadcast-camera)，請只用相應的攝影機專用 ZIP 更新。
 
-使用安裝版鏡像輸出或錄影，毋須安裝 OBS 或開發工具。
+- **現時版本為 0.2.5 至 0.2.8**　請重新選擇「iPadCast」→「檢查更新…」，以免看到快取中的舊版 PKG。按一下「在 GitHub 查看新版本」，下載 `iPadCast-macOS-arm64.zip`。完成錄影並退出 iPadCast，然後在 Finder 按兩下 ZIP 檔案解壓縮。0.2.9 不提供 PKG 安裝套件。
+- **由 0.2.9 起**　iPadCast 啟動時會自動檢查更新。在「設定」按一下「準備更新」，app 會下載並核實 ZIP，自動解壓縮並核實新版 app。按一下「在 Finder 顯示」。iPadCast 不會自動退出，請在完成錄影後自行退出。
 
-**首次開啟**　安裝套件（PKG）未經簽署。iPadCast 採用臨時簽署（ad hoc），尚未獲 Apple 公證，macOS 可能會阻止安裝或開啟。請先確認檔案來源可靠，核對版本說明所列的 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。
+將新版 **iPadCast.app** 拖至「應用程式」，選擇「取代」，然後重新開啟。原有設定和配對資料會保留。
+
+iPadCast 採用臨時簽署（ad hoc），尚未獲 Apple 公證，macOS 仍可能阻止開啟。請先確認來源可靠，核對 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。
 
 ## 如何在 Mac 上顯示 iPad 畫面
 
@@ -98,7 +99,7 @@ iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你
 
 ## 將鏡像畫面用作虛擬攝影機
 
-iPadCast 0.2.8（版本編號 17）支援第三方 app [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)。如使用 PKG 或 ZIP 安裝 iPadCast，請另行下載 VirtualCamera4Mac，並將它移至「應用程式」。DMG 已包含兩個 app。使用虛擬攝影機毋須安裝 OBS 或付費加入 Apple 開發者計劃。
+iPadCast 支援第三方 app [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)。如使用 ZIP 安裝 iPadCast，請另行下載 VirtualCamera4Mac，並將它移至「應用程式」。DMG 已包含兩個 app。使用虛擬攝影機毋須安裝 OBS 或付費加入 Apple 開發者計劃。
 
 1. 開啟 VirtualCamera4Mac，按一下選單列的圖像，選擇「Install / Activate」。每部 Mac 均須在「系統設定」中允許攝影機延伸功能。
 2. 開啟 iPadCast。如已開啟，請選擇「鏡像輸出」→「虛擬攝影機…」，再按圓形箭嘴按鈕重新檢查。如仍然顯示設定步驟，請先完成錄影，再退出並重新開啟 iPadCast。
@@ -109,7 +110,7 @@ iPadCast 0.2.8（版本編號 17）支援第三方 app [VirtualCamera4Mac v0.0.7
 
 ### 獨立簽署的內置延伸功能版本
 
-[獨立簽署的版本](CAMERA.md#embedded-ipadcast-camera)內置 **iPadCast Camera**。標準版 PKG、ZIP 及 DMG 均使用 VirtualCamera4Mac。
+[獨立簽署的版本](CAMERA.md#embedded-ipadcast-camera)內置 **iPadCast Camera**。標準版 ZIP 及 DMG 均使用 VirtualCamera4Mac。
 
 ## 在 iPadCast 錄影
 

@@ -6,7 +6,7 @@ version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
 out=${1:-"$PWD/.build/releases/$version"}
 name=iPadCast-macOS-arm64
 image=iPadCast-VirtualCamera-macOS-arm64.dmg
-[[ -f "$out/$name.pkg" && -f "$out/$name.zip" ]]
+[[ -f "$out/$name.zip" && ! -e "$out/$name.pkg" ]]
 if [[ -f "$out/SHA256SUMS" ]]; then (cd "$out" && shasum -a 256 -c SHA256SUMS); fi
 
 mkdir -p .build
@@ -59,4 +59,4 @@ cmp Installer/VirtualCamera.txt "$mount/Read Me.txt"
 hdiutil detach -quiet "$mount"
 mounted=false
 mv "$stage/$image" "$out/"
-(cd "$out" && shasum -a 256 "$name.pkg" "$name.zip" "$image" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+(cd "$out" && shasum -a 256 "$name.zip" "$image" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)

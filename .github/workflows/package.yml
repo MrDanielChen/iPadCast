@@ -42,23 +42,18 @@ jobs:
           set -euo pipefail
           Scripts/test.sh --headless
           Scripts/package.sh
-      - name: Verify both packaged copies and write checksums
+      - name: Verify the ZIP and reject legacy installers
         run: |
           set -euo pipefail
           version=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
           cd ".build/releases/$version"
           name=iPadCast-macOS-arm64
-          installer -showChoicesXML -pkg "$name.pkg" -target / > /dev/null
-          pkgutil --expand-full "$name.pkg" "$RUNNER_TEMP/installer"
+          test ! -e "$name.pkg"
+          shasum -a 256 -c SHA256SUMS
           ditto -x -k "$name.zip" "$RUNNER_TEMP/archive"
-          pkgApp="$RUNNER_TEMP/installer/App.pkg/Payload/iPadCast.app"
-          zipApp="$RUNNER_TEMP/archive/iPadCast.app"
-          for app in "$pkgApp" "$zipApp"; do
-            codesign --verify --deep --strict "$app"
-            cmp "$GITHUB_WORKSPACE/Resources/Info.plist" "$app/Contents/Info.plist"
-          done
-          cmp "$pkgApp/Contents/MacOS/iPadCast" "$zipApp/Contents/MacOS/iPadCast"
-          shasum -a 256 "$name.pkg" "$name.zip" | tee SHA256SUMS
+          app="$RUNNER_TEMP/archive/iPadCast.app"
+          codesign --verify --deep --strict "$app"
+          cmp "$GITHUB_WORKSPACE/Resources/Info.plist" "$app/Contents/Info.plist"
           echo "OUTPUT=$PWD" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
