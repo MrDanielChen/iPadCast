@@ -20,6 +20,9 @@ struct RecordingMarkers: View {
                     .buttonStyle(.link)
                 }
             }
+            // The file action appears on the first successful write. Keep the
+            // three marker buttons stationary for consecutive clicks.
+            .frame(minHeight: 28)
             if obs.active {
                 HStack(spacing: 6) {
                     marker(loc("Example"), "1", .example)

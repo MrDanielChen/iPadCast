@@ -43,7 +43,8 @@ struct RecordingView: View {
             if obs.active {
                 transport
                     .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -62,7 +63,7 @@ struct RecordingView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
-                .padding(.top, 8)
+                .padding(.top, obs.active ? 0 : 8)
                 .padding(.bottom, 20)
             }
             .scrollBounceBehavior(.basedOnSize)

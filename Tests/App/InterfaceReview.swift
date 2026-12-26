@@ -210,7 +210,9 @@ struct InterfaceReview {
         engine.active = false
 
         timer.startTimer()
+        try await render("timer-empty", 328, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.example)
+        try await render("first-marker", 328, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.retake)
         try await render("timer", 328, 540, inspector().environmentObject(timer), dark: true)
         timer.stopTimer()
