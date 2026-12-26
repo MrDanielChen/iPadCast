@@ -56,8 +56,18 @@ struct ReviewRunner {
 
 final class ReviewDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        print("SwiftUI launched with \(NSApp.windows.count) windows")
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // Direct execution from a test runner may not send the launch event
+        // that normally opens the first window. Use the app's own Window menu.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            guard !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) else { return }
+            if let menu = NSApp.windowsMenu, let item = menu.item(withTitle: "iPadCast") {
+                menu.performActionForItem(at: menu.index(of: item))
+            } else {
+                _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
+            }
+        }
     }
 }
 
@@ -65,6 +75,8 @@ final class ReviewDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 struct ReviewApp: App {
     @NSApplicationDelegateAdaptor(ReviewDelegate.self) private var delegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.scenePhase) private var phase
     @StateObject private var shell = Engine()
     @State private var presentation = MirrorPresentation()
     @State private var started = false
@@ -89,6 +101,9 @@ struct ReviewApp: App {
                 }
         }
         .mirrorWindowStyle()
+        .onChange(of: phase, initial: true) { _, _ in
+            if !started { openWindow(id: "mirror") }
+        }
     }
 }
 
@@ -120,7 +135,7 @@ struct InterfaceReview {
 
     func window(_ shell: Engine, presentation: Binding<MirrorPresentation>) async throws {
         defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
-        try await wait { shell.mirror.surface?.window != nil }
+        try await wait("mirror window") { shell.mirror.surface?.window != nil }
         let window = shell.mirror.surface!.window!
         window.makeKeyAndOrderFront(nil)
         func capture(_ name: String) async throws {
@@ -243,12 +258,12 @@ struct InterfaceReview {
         RecordingView(draft: .constant(draft)) {}
     }
 
-    private func wait(until ready: () -> Bool) async throws {
+    private func wait(_ state: String = "simulated OBS", until ready: () -> Bool) async throws {
         for _ in 0..<100 {
             if ready() { return }
             try await Task.sleep(for: .milliseconds(50))
         }
-        fatalError("Timed out waiting for simulated OBS")
+        fatalError("Timed out waiting for \(state)")
     }
 
     // Render only our own view hierarchy. Never copy pixels from the screen.

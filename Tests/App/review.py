@@ -42,7 +42,6 @@ async def review():
             "CFBundleName": "Review",
             "CFBundleVersion": "1",
             "NSPrincipalClass": "NSApplication",
-            "LSUIElement": True,
         }))
         subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-target",
                         f"{platform.machine()}-apple-macos14.0", *sources,
