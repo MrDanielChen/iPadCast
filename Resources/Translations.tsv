@@ -302,7 +302,8 @@ Loading microphone settings	正在讀取咪高峰設定	正在读取麦克风设
 OBS Fader	OBS 音量	OBS 音量
 Sync	聲畫同步	音画同步
 Apply Changes	套用更改	应用更改
-Apply and Restart	套用並重新啟動	应用并重启
+Apply and Restart Receiver	套用並重新啟動接收器	应用并重启接收器
+Restarting the receiver disconnects your iPad.	重新啟動接收器時，iPad 會中斷連線。	重启接收器时，iPad 会断开连接。
 Audio	音訊	音频
 Audio offset unavailable	未能讀取聲音偏移量	无法读取音频偏移量
 Close	關閉	关闭
@@ -345,3 +346,5 @@ Unmute iPad Audio	取消 iPad 靜音	取消 iPad 静音
 Use Hybrid MP4 or MOV in OBS to save chapters.	如要儲存章節，請在 OBS 選用 Hybrid MP4 或 Hybrid MOV。	如要保存章节，请在 OBS 中选择 Hybrid MP4 或 Hybrid MOV。
 Version {} is available	版本 {} 已推出	版本 {} 可用
 iPadCast Settings	iPadCast 設定	iPadCast 设置
+OBS Password	OBS 密碼	OBS 密码
+The timer saves markers without recording video.	計時器只儲存標記，不會錄影。	计时器只保存标记，不会录制视频。

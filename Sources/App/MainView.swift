@@ -133,17 +133,22 @@ struct MainView: View {
     // Warnings replace the readout in place. Never cover a frame or resize the
     // picture when the microphone gets quiet or the disk runs low.
     private var statusBar: some View {
-        HStack(spacing: 8) {
-            if let warning {
-                statusWarning(warning)
-            } else if saveFailed {
-                statusWarning(loc("This iPad may need a pairing code again next time."))
-                Button { saveFailed = false } label: {
-                    Label(loc("Dismiss Warning"), systemImage: "xmark").labelStyle(.iconOnly)
-                        .frame(width: 28, height: 28).contentShape(Rectangle())
+        ZStack {
+            if warning != nil || saveFailed {
+                HStack(spacing: 8) {
+                    if let warning {
+                        statusWarning(warning)
+                    } else {
+                        statusWarning(loc("This iPad may need a pairing code again next time."))
+                        Button { saveFailed = false } label: {
+                            Label(loc("Dismiss Warning"), systemImage: "xmark").labelStyle(.iconOnly)
+                                .frame(width: 28, height: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(loc("Dismiss Warning"))
+                    }
                 }
-                .buttonStyle(.plain)
-                .help(loc("Dismiss Warning"))
+                .padding(.horizontal, 16)
             } else if hasPicture {
                 Button { presentation.toggleDetails() } label: { StreamStatus() }
                     .buttonStyle(.plain)
@@ -152,7 +157,6 @@ struct MainView: View {
             }
         }
         .font(.callout)
-        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: 36)
     }
 

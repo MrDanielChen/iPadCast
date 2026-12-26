@@ -59,7 +59,7 @@ struct IPadCastApp: App {
             }
             CommandMenu(loc("Mirror")) {
                 Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) { engine.toggle() }
-                    .disabled(!engine.videoAvailable)
+                    .disabled(!engine.videoAvailable || engine.testing)
                 Button(loc("Restart Receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing)
                 Divider()
                 Button(engine.testing ? loc("Exit Test Card") : loc("Show Test Card")) { engine.toggleTest() }

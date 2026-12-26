@@ -36,6 +36,7 @@ struct StreamStatus: View {
         .lineLimit(1)
         .monospacedDigit()
         .foregroundStyle(.secondary)
+        .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: 36)
         .contentShape(Rectangle())
     }

@@ -156,10 +156,14 @@ private struct SourceControls: View {
     private var syncControls: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
+                Text(loc("Offset (ms)")).font(.callout).accessibilityHidden(true)
                 TextField(loc("Offset (ms)"), text: $sync.offset)
                     .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .frame(width: 68)
                     .monospacedDigit()
                     .accessibilityLabel(loc("Offset (ms)"))
+                Spacer(minLength: 0)
                 Button(loc("Apply to OBS")) {
                     guard let value = sync.validOffset else { return }
                     obs.setSyncOffset(value, for: input)

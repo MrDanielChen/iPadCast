@@ -28,11 +28,7 @@ struct RecordingMarkers: View {
                 }
                 .disabled(obs.paused)
             }
-            if obs.markers.isEmpty {
-                Text(obs.recording ? loc("Use Hybrid MP4 or MOV in OBS to save chapters.") :
-                         loc("Markers are saved to a CSV file."))
-                    .supportingText()
-            } else {
+            if !obs.markers.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(obs.markers.suffix(8).reversed()) { item in
                         markerRow(item)

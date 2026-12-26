@@ -37,15 +37,25 @@ struct RecordingView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if obs.active {
+                transport
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    connection
-                    transport
-                    if obs.active || !obs.markers.isEmpty { RecordingMarkers() }
+                    if !obs.active {
+                        connection
+                        transport
+                    }
+                    if obs.active || !obs.markers.isEmpty {
+                        RecordingMarkers()
+                    }
                     if !obs.localTimer {
                         RecordingSound(microphone: obs.microphone, iPad: obs.iPadAudio,
                                        microphoneSync: $draft.microphone, iPadSync: $draft.iPad)
                     }
+                    if obs.active { connection }
                     checklist
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,9 +77,16 @@ struct RecordingView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text(loc("Recording"))
-                .font(.title2.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
+            if obs.active {
+                VStack(alignment: .leading, spacing: 2) {
+                    RecordingStatus().accessibilityAddTraits(.isHeader)
+                    clock
+                }
+            } else {
+                Text(loc("Recording"))
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: 0)
             if let gb = obs.freeGB {
                 let amount = String(format: "%.1f GB", gb)
@@ -117,8 +134,8 @@ struct RecordingView: View {
                     }
                     .frame(width: 68)
                     .disabled(obs.connecting)
-                    input(loc("Password"), field: .password) {
-                        SecureField(loc("Password"), text: $draft.password)
+                    input(loc("OBS Password"), field: .password) {
+                        SecureField(loc("OBS Password"), text: $draft.password)
                             .onSubmit(connect)
                     }
                     .disabled(obs.connecting)
@@ -173,28 +190,33 @@ struct RecordingView: View {
     }
 
     private var transport: some View {
-        VStack(spacing: 8) {
-            if obs.active || obs.elapsed > 0 {
-                HStack(spacing: 8) {
-                    Text(verbatim: time)
-                        .font(.largeTitle.weight(.medium).monospacedDigit())
-                        .lineLimit(1)
-                        .accessibilityLabel(loc("Elapsed time"))
-                        .accessibilityValue(time)
-                    Spacer(minLength: 0)
-                    RecordingStatus()
-                }
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            if !obs.active && obs.elapsed > 0 { clock }
             transportActions
                 .controlSize(.large)
                 .disabled(obs.busy)
-            if !obs.message.isEmpty {
-                Text(loc(obs.message)).supportingText()
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if engine.testing && obs.connected && !obs.active {
-                Text(loc("Exit the test card to start recording.")).supportingText()
+            if let feedback {
+                Text(feedback).supportingText()
+                    .frame(maxWidth: .infinity, minHeight: obs.active ? 32 : 0, alignment: .topLeading)
             }
         }
+    }
+
+    private var feedback: String? {
+        if !obs.message.isEmpty { return loc(obs.message) }
+        if obs.recording { return loc("Use Hybrid MP4 or MOV in OBS to save chapters.") }
+        if obs.localTimer { return loc("Markers are saved to a CSV file.") }
+        if engine.testing && obs.connected { return loc("Exit the test card to start recording.") }
+        if !obs.connected { return loc("The timer saves markers without recording video.") }
+        return nil
+    }
+
+    private var clock: some View {
+        Text(verbatim: time)
+            .font(.largeTitle.weight(.medium).monospacedDigit())
+            .lineLimit(1)
+            .accessibilityLabel(loc("Elapsed time"))
+            .accessibilityValue(time)
     }
 
     private var time: String {

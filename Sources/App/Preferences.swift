@@ -16,17 +16,19 @@ struct Preferences: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                Picker(loc("Language"), selection: $language) {
-                    Text(loc("System default")).tag("auto")
-                    Text(verbatim: "English").tag("en")
-                    Text(verbatim: loc.nativeName("zh-HK")).tag("zh-HK")
-                    Text(verbatim: loc.nativeName("zh-Hans")).tag("zh-Hans")
+                Section {
+                    softwareUpdate
+                    Picker(loc("Language"), selection: $language) {
+                        Text(loc("System default")).tag("auto")
+                        Text(verbatim: "English").tag("en")
+                        Text(verbatim: loc.nativeName("zh-HK")).tag("zh-HK")
+                        Text(verbatim: loc.nativeName("zh-Hans")).tag("zh-Hans")
+                    }
+                    .pickerStyle(.menu)
                 }
-                .pickerStyle(.menu)
 
                 receiver
                 video
-                softwareUpdate
             }
             .formStyle(.grouped)
             .scrollBounceBehavior(.basedOnSize)
@@ -100,22 +102,25 @@ struct Preferences: View {
         } header: {
             Text(loc("Video"))
         } footer: {
-            Text(loc("The iPad chooses the final resolution and frame rate.")).supportingText()
+            if willRestart && (engine.active || !engine.pin.isEmpty) {
+                Label(loc("Restarting the receiver disconnects your iPad."), systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.primary)
+            } else {
+                Text(loc("The iPad chooses the final resolution and frame rate.")).supportingText()
+            }
         }
     }
 
     private var softwareUpdate: some View {
-        Section {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: "iPadCast \(updates.installedVersion)").monospacedDigit()
-                    Text(verbatim: updateStatus).supportingText()
-                }
-                Spacer(minLength: 0)
-                updateActions
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: "iPadCast \(updates.installedVersion)").monospacedDigit()
+                Text(verbatim: updateStatus).supportingText()
             }
-            .frame(minHeight: 36)
+            Spacer(minLength: 0)
+            updateActions
         }
+        .frame(minHeight: 36)
     }
 
     private var updateStatus: String {
@@ -152,14 +157,18 @@ struct Preferences: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) {
-                engine.toggle()
+            if engine.testing {
+                Button(loc("Exit Test Card")) { engine.toggleTest() }.disabled(changed)
+            } else {
+                Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) {
+                    engine.toggle()
+                }
+                .disabled(!engine.videoAvailable || changed)
             }
-            .disabled(!engine.videoAvailable || changed)
             Spacer(minLength: 8)
             Button(changed ? loc("Cancel") : loc("Close")) { dismiss() }
                 .keyboardShortcut(.cancelAction)
-            Button(willRestart ? loc("Apply and Restart") : loc("Apply Changes")) {
+            Button(willRestart ? loc("Apply and Restart Receiver") : loc("Apply Changes")) {
                 loc.choice = language
                 engine.apply(options)
                 dismiss()
