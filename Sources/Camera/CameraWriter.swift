@@ -23,6 +23,11 @@ final class CameraWriter: @unchecked Sendable {
             }
             let clock = DispatchSource.makeTimerSource(queue: self.queue)
             self.timer = clock
+            // The call is usually in the foreground. Keep our frame timer
+            // running under App Nap without preventing the Mac from sleeping.
+            let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep,
+                                                                  reason: "Streaming iPadCast Camera video")
+            clock.setCancelHandler { ProcessInfo.processInfo.endActivity(activity) }
             // The device can appear a little after successful activation.
             self.deadline = .now() + .seconds(4)
             clock.schedule(deadline: .now(), repeating: .milliseconds(250))

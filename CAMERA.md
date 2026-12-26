@@ -89,7 +89,8 @@ For a live check, use the signed build on a Mac and quit OBS.
 2. Stop the test card. Confirm black output. Mirror a page, start the camera,
    rotate the iPad and leave a static slide up for a minute. Check that the
    image stays upright and complete, with black bars where needed. Resize
-   the window and hide the controls. The camera picture should be unchanged.
+   the window, hide the controls, then minimize iPadCast and keep drawing.
+   The camera should keep showing the entire updated picture.
 3. Open a second camera reader and close the first. Stop and restart sharing,
    disconnect the iPad, reconnect and quit iPadCast with the preview open.
    Each stop should clear the picture. A new mirror must stay private until

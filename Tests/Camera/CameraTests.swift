@@ -151,9 +151,16 @@ private final class Preview: CameraDestination {
     let camera = VirtualCamera(frames: frames, writer: CameraWriter(sink: preview),
                                extensionID: "test.iPadCast.Camera") { submitted.append($0) }
     frames.set(pattern(1920, 1080))
+    camera.check()
+    precondition(camera.state == .checking)
+    camera.request(submitted.removeFirst(), foundProperties: [])
+    precondition(camera.state == .disabled)
+    camera.enable()
+    camera.request(submitted.removeFirst(), didFailWithError: CocoaError(.userCancelled))
+    precondition(camera.state == .disabled && camera.failure != nil && !preview.running)
     camera.enable()
     camera.enable()
-    precondition(submitted.count == 1)
+    precondition(submitted.count == 1 && camera.failure == nil)
     camera.requestNeedsUserApproval(submitted[0])
     camera.start()
     precondition(camera.state == .approval)
@@ -174,6 +181,14 @@ private final class Preview: CameraDestination {
     frames.set(pattern(600, 800))
     preview.block(false)
     try await eventually { preview.colors.last == 0xff000000 }
+
+    // A permanently wedged destination should fail closed, release its
+    // stream, and allow a manual retry with the same static picture.
+    preview.block(true)
+    try await eventually { camera.state == .ready && camera.failure != nil && !preview.running }
+    preview.block(false)
+    camera.start()
+    try await eventually { camera.state == .live && camera.failure == nil }
     camera.sourceEnded()
     try await eventually { !preview.running }
     camera.start()
