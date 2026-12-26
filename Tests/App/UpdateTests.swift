@@ -9,6 +9,7 @@ import FoundationNetworking
         let releases = "https://github.com/MrDanielChen/iPadCast/releases"
         let pkg = "iPadCast-macOS-arm64.pkg"
         let zip = "iPadCast-macOS-arm64.zip"
+        let camera = "iPadCast-Camera-macOS-arm64.zip"
 
         func response(_ tag: String, draft: Bool = false, prerelease: Bool = false,
                       assets: [String] = []) -> String {
@@ -20,8 +21,8 @@ import FoundationNetworking
         }
 
         @MainActor func check(_ installed: String, _ json: String, _ expected: UpdateChecker.State,
-                              status: Int = 200) async {
-            let checker = UpdateChecker(installedVersion: installed)
+                              status: Int = 200, cameraEnabled: Bool = false) async {
+            let checker = UpdateChecker(installedVersion: installed, cameraEnabled: cameraEnabled)
             precondition(checker.state == .idle)
             await checker.check { request in
                 precondition(checker.state == .checking)
@@ -42,6 +43,13 @@ import FoundationNetworking
             download: URL(string: "\(releases)/download/0.10.0/\(zip)")!)))
         await check("1.2.9", response("V1.2.10", assets: ["other.pkg"]), .available(.init(
             version: "1.2.10", page: URL(string: "\(releases)/tag/V1.2.10")!, download: nil)))
+        await check("0.2.1", response("v0.2.2", assets: [pkg, zip, camera]), .available(.init(
+            version: "0.2.2", page: URL(string: "\(releases)/tag/v0.2.2")!,
+            download: URL(string: "\(releases)/download/v0.2.2/\(camera)")!)), cameraEnabled: true)
+        await check("0.2.1", response("v0.2.2", assets: [pkg, zip]), .available(.init(
+            version: "0.2.2", page: URL(string: "\(releases)/tag/v0.2.2")!, download: nil)), cameraEnabled: true)
+        await check("0.2.1", response("v0.2.2", assets: [camera]), .available(.init(
+            version: "0.2.2", page: URL(string: "\(releases)/tag/v0.2.2")!, download: nil)))
         await check("0.2.2", response("v0.2.2"), .upToDate)
         await check("1.0", response("v1.0.0"), .upToDate)
         await check("2.0.0", response("v1.99.9"), .upToDate)

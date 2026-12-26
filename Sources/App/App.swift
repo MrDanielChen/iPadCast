@@ -14,7 +14,7 @@ struct IPadCastApp: App {
     @StateObject private var engine = Engine()
     @StateObject private var obs = OBSController()
     @StateObject private var loc = Language()
-    @StateObject private var updates = UpdateChecker()
+    @StateObject private var updates = UpdateChecker(cameraEnabled: VirtualCamera.identifier != nil)
     @State private var showingCamera = false
     @State private var controls = false
     @State private var settings = false

@@ -28,10 +28,13 @@ final class UpdateChecker: ObservableObject {
     }
 
     let installedVersion: String
+    private let cameraEnabled: Bool
     @Published private(set) var state = State.idle
 
-    init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") {
+    init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+         cameraEnabled: Bool = false) {
         self.installedVersion = installedVersion
+        self.cameraEnabled = cameraEnabled
     }
 
     func check(fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) async {
@@ -63,7 +66,10 @@ final class UpdateChecker: ObservableObject {
         // Keep both links on this repository and on the exact version we checked.
         let base = URL(string: "https://github.com/MrDanielChen/iPadCast/releases/")!
         let page = base.appendingPathComponent("tag/\(tag)")
-        let packages = ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
+        // Installing an ad hoc update over a signed camera build would
+        // remove its extension and leave the user without camera controls.
+        let packages = cameraEnabled ? ["iPadCast-Camera-macOS-arm64.zip"] :
+            ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
         let asset = packages.first { name in
             release.assets?.contains { $0.name == name && $0.state == "uploaded" } == true
         }
