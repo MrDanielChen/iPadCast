@@ -37,7 +37,7 @@ struct VoiceCalibration {
                 for i in start..<(start + 2_400) {
                     let sample = Double(samples[i])
                     energy += sample * sample
-                    maxIn = max(maxIn, abs(Double(raw[i])))
+                    maxIn = max(maxIn, abs(raw[i]) >= 0.99996 ? 1 : abs(Double(raw[i])))
                     maxOut = max(maxOut, abs(sample))
                     if speech {
                         let high = body.step(sample)
@@ -86,6 +86,25 @@ struct VoiceCalibration {
         return result
     }
 
+    static func preview(_ samples: [Float], with settings: VoiceSettings) -> VoiceCalibration {
+        let output = process(samples, with: settings)
+        return Self(settings: settings, output: output, report: Statistics(output, raw: samples).check.report(),
+                    adjusted: false)
+    }
+
+    /// For A/B playback only. Reduce the louder version to the quieter
+    /// version's RMS over the voiced interval. Never boost either clip.
+    static func match(_ samples: [Float], to other: [Float]) -> [Float] {
+        func energy(_ signal: [Float]) -> Double {
+            signal.dropFirst(96_000).reduce(0.0) { $0 + Double($1) * Double($1) }
+        }
+        let current = energy(samples)
+        let reference = energy(other)
+        guard current > reference, reference > 0 else { return samples }
+        let ratio = Float(sqrt(reference / current))
+        return samples.map { $0 * ratio }
+    }
+
     static func run(_ samples: [Float], style: VoiceStyle, existing: VoiceSettings) -> VoiceCalibration {
         let original = Statistics(samples, raw: samples)
         let report = original.check.report()
@@ -127,7 +146,7 @@ struct VoiceCalibration {
         let headroom = -6.0 - db(first.peak)
         let maximum = room > -45 ? 9.0 : 15.0
         settings.gain = floor(2 * bound(min(target, headroom), -18, maximum)) / 2
-        let final = process(samples, with: settings)
-        return Self(settings: settings, output: final, report: Statistics(final, raw: samples).check.report(), adjusted: true)
+        let final = preview(samples, with: settings)
+        return Self(settings: settings, output: final.output, report: final.report, adjusted: true)
     }
 }

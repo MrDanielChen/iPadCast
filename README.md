@@ -115,7 +115,8 @@ Static pages can produce very few new frames.
 
 ## Recording in iPadCast
 
-1. Open **Recording tools** with **⇧⌘R**. Choose **iPad video** for a MOV or
+1. Select **Audio recording…** on the welcome screen for a mic test, or use
+   **⇧⌘R** for all tools. Choose **iPad video** for a MOV or
    **Audio only** for a WAV. Audio only works with just your Mac and a mic.
 2. Select the microphone and **Speech** or **Singing**. **Check & tune mic**
    requests permission, measures two quiet seconds, then takes five seconds
@@ -125,7 +126,9 @@ Static pages can produce very few new frames.
 3. Turn **iPad audio** on if needed. Play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
    Select **Mic off** to record iPad audio by itself.
-4. Check **Save to**, then **Start recording**. Use **⌥⌘P** to pause or resume.
+4. Check **Save to**. Enable **Save separate WAVs** if you also want the
+   original inputs before effects and volume changes. Choose **Start recording**.
+   Use **⌥⌘P** to pause or resume.
    **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
    first 30 seconds of audio. Use **Play** to hear the take and **Show in
    Finder** to locate it. The default folder is `~/Movies/iPadCast`.

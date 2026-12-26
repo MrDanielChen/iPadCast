@@ -56,6 +56,7 @@ final class TakeSession: @unchecked Sendable {
     private let notify: (Event) -> Void
     private let packetSlots = DispatchSemaphore(value: 128)
     private var timer: DispatchSourceTimer?
+    private var activity: NSObjectProtocol?
     private var writer: TakeWriter?
     private var micFile: WaveTrack?
     private var padFile: WaveTrack?
@@ -75,6 +76,7 @@ final class TakeSession: @unchecked Sendable {
     private var generation: UInt64?
     private var sequence: UInt64?
     private var videoFrame = 0
+    private let cadence: VideoCadence
     private var segmentBase = 0
     private var meterFrame = 0
     private var paused = false
@@ -87,6 +89,7 @@ final class TakeSession: @unchecked Sendable {
         self.plan = plan
         self.feed = feed
         notify = event
+        cadence = VideoCadence(fps: plan.fps)
         mixer = CaptureMixer(mic: plan.voice, iPadDB: plan.iPadDB)
         check = plan.check.map { SoundCheck(source: $0, start: 0) }
     }
@@ -112,7 +115,8 @@ final class TakeSession: @unchecked Sendable {
             try mic.start(deviceID: id, queue: queue)
             microphone = mic
         }
-        let first = plan.mode == .movie ? feed.frame : nil
+        let current = feed.frame
+        let first = plan.mode == .movie ? current : nil
         if plan.mode == .movie && first == nil { throw TakeError.noPicture }
         if let url = plan.url {
             writer = try TakeWriter(url: url, first: first?.image, fps: plan.fps)
@@ -132,7 +136,8 @@ final class TakeSession: @unchecked Sendable {
             }
         }
         sequence = first?.sequence
-        generation = first?.generation
+        generation = plan.iPadDB == nil ? first?.generation : current?.generation
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "iPadCast recording")
         origin = now
         lastMic = origin
         if plan.iPadDB != nil {
@@ -242,11 +247,9 @@ final class TakeSession: @unchecked Sendable {
         guard !completed, !paused else { return }
         let elapsed = max(0, Int((time - origin) * 48_000))
         if let duration = plan.duration, elapsed >= duration && cut == nil { endSegment(stop: true) }
-        if cut == nil, let generation, let picture = feed.frame, picture.generation == generation {
-            let frame = segmentBase + elapsed
-            let delta = frame - videoFrame
-            let interval = 48_000 / Int(plan.fps)
-            if delta >= interval && (picture.sequence != sequence || delta >= 24_000),
+        if plan.mode == .movie, cut == nil, let generation, let picture = feed.frame, picture.generation == generation {
+            if let frame = cadence.next(at: segmentBase + elapsed, after: videoFrame,
+                                        changed: picture.sequence != sequence),
                try writer?.image(picture.image, at: frame) == true {
                 sequence = picture.sequence
                 videoFrame = frame
@@ -299,6 +302,8 @@ final class TakeSession: @unchecked Sendable {
         completed = true
         timer?.cancel()
         timer = nil
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = nil
         if plan.iPadDB != nil { feed.listen(nil) }
         microphone?.stop()
         microphone = nil

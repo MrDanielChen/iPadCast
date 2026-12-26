@@ -180,7 +180,7 @@ final class VoiceStrip {
 }
 
 /// One shared gain for both channels keeps the stereo image stable. Look
-/// ahead over each block and release over 100 ms. Leave 2 dB for AAC peaks.
+/// ahead over each block and release over 100 ms. Leave 2 dB of headroom.
 struct MixLimiter {
     private var gain: Float = 1
     private let release = Float(exp(-1.0 / 4_800))

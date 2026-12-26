@@ -146,7 +146,11 @@ loop for Syphon’s Versions/Current even when the links are intact.
 Check the packaged app with `--idle --test-card` and confirm that it
 loads Syphon from its own Frameworks directory.
 
-## Recording sound changes in the source tree
+## In-app recorder
+
+The default recording inspector uses LocalRecorder and TakeSession. It receives full decoded video and stereo PCM before monitor mute. The mix, optional original WAVs and CSV use one recording timeline. The native tests exercise the writer, reader and effects with generated signals. Physical microphone routing, permissions, real iPad sync, sustained 4K capture and listening tests still need hardware. For a quick check use **Audio recording…** without connecting an iPad. See [Recording inside iPadCast](AUDIO.md).
+
+## Optional OBS recording controls
 
 The OBS controller uses the selected macOS Audio Input Capture source for
 device and filter writes. Keep the three managed filter names stable across

@@ -321,3 +321,7 @@ Recording interrupted. Check the saved portion and available disk space.	錄製�
 Save separate WAVs	另存各音源的 WAV	另存各音源的 WAV
 Also saves each selected input before effects and volume changes.	另存各個已選音源的原音，保留音效和音量調校前的聲音。	另存每个所选音源应用效果和音量调整前的原声。
 Original WAVs saved beside the mix.	原音 WAV 已儲存到混音所在的資料夾。	原声 WAV 已保存到混音所在的文件夹。
+Adjusted	調整後	调整后
+Match playback volume	比較時配對音量	对比时匹配音量
+Only affects the comparison. Your recording keeps the selected gain.	只影響比較時的播放音量。錄音會保留所選增益。	仅影响对比时的播放音量。录音会保留所选增益。
+Audio recording…	錄音⋯	录音…

@@ -19,6 +19,7 @@ final class LocalRecorder: ObservableObject {
     private var processed: [Float] = []
     private var previewPlayer: AVAudioPlayer?
     private var previewTask: Task<Void, Never>?
+    private var renderTask: Task<Void, Never>?
     private var verification: Task<Void, Never>?
     private var example = 0
 
@@ -36,6 +37,9 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var checkedSource: SoundSource?
     @Published private(set) var previous: VoiceSettings?
     @Published private(set) var listening: Listen?
+    @Published private(set) var rendering = false
+    @Published private(set) var tuned = false
+    @Published var matchVolume = true { didSet { stopListening() } }
     @Published private(set) var lastFile: URL?
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
@@ -68,7 +72,7 @@ final class LocalRecorder: ObservableObject {
     @Published var voice: VoiceSettings {
         didSet {
             if let data = try? JSONEncoder().encode(voice) { defaults.set(data, forKey: "localVoice") }
-            if voice != oldValue && state == .idle { clearCheck() }
+            if voice != oldValue && !active && checkedSource == .microphone { updateSample() }
         }
     }
 
@@ -338,6 +342,7 @@ final class LocalRecorder: ObservableObject {
                     voice = calibration.settings
                     raw = samples
                     processed = calibration.output
+                    tuned = true
                 }
                 report = calibration.report
             }
@@ -347,6 +352,10 @@ final class LocalRecorder: ObservableObject {
 
     func clearCheck() {
         stopListening()
+        renderTask?.cancel()
+        renderTask = nil
+        rendering = false
+        tuned = false
         raw = []
         processed = []
         report = nil
@@ -354,17 +363,43 @@ final class LocalRecorder: ObservableObject {
         checkedSource = nil
     }
 
+    /// Re-render the same phrase after a slider settles. A late result
+    /// cannot overwrite a new test, device selection, or subsequent change.
+    private func updateSample() {
+        stopListening()
+        renderTask?.cancel()
+        guard !raw.isEmpty else { clearCheck(); return }
+        let sample = raw
+        let settings = voice
+        tuned = false
+        rendering = true
+        renderTask = Task {
+            try? await Task.sleep(nanoseconds: 170_000_000)
+            guard !Task.isCancelled else { return }
+            let preview = await Task.detached(priority: .userInitiated) {
+                VoiceCalibration.preview(sample, with: settings)
+            }.value
+            guard !Task.isCancelled else { return }
+            processed = preview.output
+            report = preview.report
+            rendering = false
+        }
+    }
+
     func undo() {
-        if let previous { voice = previous }
+        let saved = previous
         clearCheck()
+        if let saved { voice = saved }
     }
 
     func listen(_ version: Listen) {
         let playing = listening
         stopListening()
-        guard playing != version, canListen, !active else { return }
+        guard playing != version, canListen, !active, !rendering else { return }
         do {
-            let data = Self.wave(version == .original ? raw : processed)
+            let audio = version == .original ? raw : processed
+            let other = version == .original ? processed : raw
+            let data = Self.wave(matchVolume ? VoiceCalibration.match(audio, to: other) : audio)
             let player = try AVAudioPlayer(data: data)
             guard player.play() else { throw TakeError.audioOutput }
             previewPlayer = player

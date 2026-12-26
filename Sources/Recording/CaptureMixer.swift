@@ -1,5 +1,18 @@
 import Foundation
 
+/// Schedule against an absolute 48 kHz timeline. Waiting a full interval
+/// from the most recent timer callback would accumulate rounding error.
+struct VideoCadence {
+    let interval: Int
+    init(fps: Int32) { interval = fps == 60 ? 800 : 1_600 }
+
+    func next(at now: Int, after last: Int, changed: Bool) -> Int? {
+        let slot = now / interval * interval
+        guard slot > last, changed || slot - last >= 24_000 else { return nil }
+        return slot
+    }
+}
+
 /// A bounded window in 48 kHz sample time. The video clock and both inputs
 /// share a segment origin. A new window is used after each pause.
 final class CaptureTrack {
@@ -7,7 +20,7 @@ final class CaptureTrack {
     private let channels: Int
     private var data: [Float]
     private var cursor = 0
-    private var end: Int?
+    private(set) var end: Int?
     private var nextRTP: UInt32?
     private var averageError = 0.0
     private var correction = 0.0
@@ -112,7 +125,8 @@ private struct BlockLevels {
         count += 1
         energy += x * x
         peak = max(peak, abs(x))
-        input = max(input, abs(Double(raw)))
+        // Positive full scale in signed 16-bit PCM is 32767 / 32768.
+        input = max(input, abs(raw) >= 0.99996 ? 1 : abs(Double(raw)))
     }
     mutating func take() -> SoundLevel? {
         guard count > 0 else { return nil }

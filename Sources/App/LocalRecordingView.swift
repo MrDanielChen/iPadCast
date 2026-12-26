@@ -157,19 +157,24 @@ struct LocalRecordingView: View {
                     Text(loc("Singing")).tag(VoiceStyle.singing)
                 }.pickerStyle(.segmented).labelsHidden()
                 Button { recorder.start(check: .microphone) } label: {
-                    Label(loc("Check & tune mic"), systemImage: "waveform.badge.mic")
+                    Label(loc("Check & tune mic"), systemImage: "waveform.circle")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(CapsuleActionStyle()).disabled(!recorder.micAvailable)
                 if recorder.checkedSource == .microphone, let report = recorder.report {
-                    checkReport(report)
+                    if recorder.rendering {
+                        ProgressView(loc("Checking audio…")).controlSize(.small)
+                    } else { checkReport(report) }
                     if recorder.canListen {
                         HStack {
                             listenButton(.original, loc("Original"))
-                            listenButton(.processed, loc("Tuned"))
+                            listenButton(.processed, recorder.tuned ? loc("Tuned") : loc("Adjusted"))
                             Spacer(minLength: 0)
                             Button(loc("Undo"), action: recorder.undo)
                         }.buttonStyle(.link)
+                        Toggle(loc("Match playback volume"), isOn: $recorder.matchVolume)
+                            .toggleStyle(.checkbox).controlSize(.small)
+                            .help(loc("Only affects the comparison. Your recording keeps the selected gain."))
                     }
                 } else {
                     caption(loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically."))
@@ -186,7 +191,7 @@ struct LocalRecordingView: View {
     private func listenButton(_ kind: LocalRecorder.Listen, _ title: String) -> some View {
         Button { recorder.listen(kind) } label: {
             Label(title, systemImage: recorder.listening == kind ? "stop.fill" : "play.fill")
-        }
+        }.disabled(recorder.rendering)
     }
 
     private var pad: some View {
@@ -218,7 +223,7 @@ struct LocalRecordingView: View {
 
     private func checkReport(_ report: SoundCheck.Report) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if recorder.canListen {
+            if recorder.tuned {
                 Label(loc("Auto settings applied"), systemImage: "slider.horizontal.3").fontWeight(.medium)
             }
             Text(report.advice.message(loc)).font(.callout).fixedSize(horizontal: false, vertical: true)

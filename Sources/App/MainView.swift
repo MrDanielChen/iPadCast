@@ -18,6 +18,7 @@ struct MainView: View {
     @State private var saveFailed = false
     @State private var details = false
     @State private var loadedPanel = false
+    @State private var externalTools = false
 
     private var warning: String? {
         if recorder.state == .recording {
@@ -66,7 +67,7 @@ struct MainView: View {
                 }
                 // Load on first use, then keep the checklist and draft fields between visits.
                 if showPanel || loadedPanel {
-                    RecordingView(isPresented: $controls)
+                    RecordingView(isPresented: $controls, external: $externalTools)
                         .frame(width: width - 16)
                         .frame(maxHeight: .infinity)
                         .recordingPanel()
@@ -161,8 +162,12 @@ struct MainView: View {
                     .accessibilityHidden(!hasPicture)
                     .opacity(hasPicture ? 1 : 0)
                 if !hasPicture {
-                    ReceiverWelcome(settings: $settings)
-                        .transition(.opacity)
+                    if recorder.checking == .microphone || (!recorder.movie && recorder.recording) {
+                        AudioStage().transition(.opacity)
+                    } else {
+                        ReceiverWelcome(settings: $settings, controls: $controls, externalTools: $externalTools)
+                            .transition(.opacity)
+                    }
                 }
                 if focus && recorder.recording {
                     VStack {
@@ -235,7 +240,7 @@ struct MainView: View {
             tool(loc("Stream details"), "info.circle", active: details) { details.toggle() }
                 .popover(isPresented: $details) { StreamDetails() }
             tool(loc("Settings…"), "gearshape") { settings = true }
-            tool(loc("Recording tools"), "sidebar.right", active: controls) { controls.toggle() }
+            tool(loc("Recording tools"), "record.circle", active: controls) { controls.toggle() }
         }
     }
 
@@ -272,9 +277,13 @@ private extension View {
 
 private struct ReceiverWelcome: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var recorder: LocalRecorder
+    @EnvironmentObject var obs: OBSController
     @EnvironmentObject var loc: Language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var settings: Bool
+    @Binding var controls: Bool
+    @Binding var externalTools: Bool
     @State private var appeared = false
 
     var body: some View {
@@ -317,6 +326,17 @@ private struct ReceiverWelcome: View {
                     Button(loc("Start receiver")) { engine.toggle() }
                         .buttonStyle(CapsuleActionStyle(prominent: true))
                 }
+            }
+            if !controls && engine.pin.isEmpty && !engine.active && !engine.testing &&
+                !recorder.active && !obs.connected && !obs.connecting && !obs.active {
+                Button {
+                    externalTools = false
+                    recorder.movie = false
+                    controls = true
+                } label: {
+                    Label(loc("Audio recording…"), systemImage: "mic")
+                }
+                .buttonStyle(CapsuleActionStyle()).padding(.top, 6)
             }
         }
         .multilineTextAlignment(.center)

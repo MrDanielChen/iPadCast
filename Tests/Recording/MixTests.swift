@@ -74,7 +74,45 @@ import Foundation
         }
         precondition(track.dropped)
         print("Stereo mix, meters, limiter, last block, RTP wrap, jitter, loss and ring reuse passed.")
+        for fps: Int32 in [30, 60] {
+            let clock = VideoCadence(fps: fps)
+            var previous = 0
+            var frames = 1
+            for tick in stride(from: 0, to: 480_000, by: fps == 30 ? 720 : 384) {
+                if let frame = clock.next(at: tick, after: previous, changed: true) {
+                    precondition(frame - previous == clock.interval)
+                    previous = frame
+                    frames += 1
+                }
+            }
+            precondition(frames == fps * 10)
+            precondition(clock.next(at: 23_999, after: 0, changed: false) == nil)
+            precondition(clock.next(at: 24_000, after: 0, changed: false) == 24_000)
+        }
+        print("Video cadence held 30 and 60 fps with an asynchronous timer.")
+        drift()
         try calibration()
+    }
+
+    private static func drift() {
+        let signal = [Float](repeating: 0.1, count: 480)
+        for ppm in [-200.0, -50, 50, 200] {
+            let stream = CaptureTrack(channels: 1)
+            var cursor = 0
+            var maximum = 0.0
+            for i in 0..<360_000 {
+                let media = Double(i) * 0.01 * (1 + ppm / 1_000_000)
+                stream.add(signal, at: media, rtp: UInt32(i * 441), sourceFrames: 441)
+                while Double(cursor + 480) / 48_000 < media - 0.2 {
+                    precondition(stream.block() == signal)
+                    stream.advance()
+                    cursor += 480
+                }
+                maximum = max(maximum, abs(Double(stream.end! - 480) / 48 - media * 1_000))
+            }
+            precondition(!stream.dropped && maximum < 12)
+            print("One hour, \(ppm) ppm, peak clock error \(maximum) ms, no missing blocks.")
+        }
     }
 
     private static func calibration() throws {
@@ -97,11 +135,20 @@ import Foundation
         precondition(speech.settings.gain > 0 && speech.settings.gain <= 15 && speech.report.peak! <= -5.99)
         precondition(speech.settings.mid > 2 && speech.settings.threshold < -24, "\(speech.settings)")
         precondition(speech.output.allSatisfy { $0.isFinite })
+        let matched = VoiceCalibration.match(speech.output, to: voice)
+        func power(_ x: [Float]) -> Double {
+            x.dropFirst(96_000).reduce(0.0) { $0 + Double($1) * Double($1) }
+        }
+        precondition(abs(power(matched) / power(voice) - 1) < 0.001)
+        precondition(VoiceCalibration.match(voice, to: speech.output) == voice)
+        var dry = speech.settings
+        dry.bypass()
+        precondition(VoiceCalibration.preview(voice, with: dry).output == voice)
         var noisy = voice
         for i in noisy.indices { noisy[i] += 0.009 * sin(Float(i) * .pi / 200) }
         let noise = run(noisy)
         precondition(noise.adjusted && noise.settings.isolation > speech.settings.isolation)
-        voice[156_000] = 1
+        voice[156_000] = Float(Int16.max) / 32_768
         let clipped = run(voice)
         precondition(!clipped.adjusted && clipped.report.advice == .reduceInput)
         let saved = try JSONEncoder().encode(speech.settings)

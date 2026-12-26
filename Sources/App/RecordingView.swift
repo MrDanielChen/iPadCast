@@ -7,6 +7,7 @@ struct RecordingView: View {
     @EnvironmentObject var loc: Language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var isPresented: Bool
+    @Binding var external: Bool
     @State private var expanded = true
     @FocusState private var focused: Field?
     private enum Field { case port, password }
@@ -14,7 +15,6 @@ struct RecordingView: View {
     @State private var password = ""
     @State private var checks = Set<Int>()
     @State private var confirmStop = false
-    @State private var external = false
     private var items: [OBSMarker] { external ? obs.markers : recorder.markers }
 
     private var time: String {

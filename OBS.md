@@ -1,6 +1,6 @@
 # Recording with OBS
 
-OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
+For direct recording, see [Recording inside iPadCast](AUDIO.md). This page covers the optional **Use OBS tools** mode, where OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
 
 ## Set up the scene once
 
@@ -8,7 +8,7 @@ OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad
 2. For your voice, use an existing Mac microphone source or add **Audio Input Capture**. Give OBS microphone permission. Avoid capturing the same device through both this source and the global Mic/Aux setting.
 3. For iPad sound, add **macOS Audio Capture** in OBS 30 or newer. Choose application audio and select **iPadCast**. Grant OBS the requested macOS capture permission. Keep iPadCast unmuted and wear headphones. Check that a second desktop or screen source isn't capturing the same audio.
 4. Set the OBS audio sample rate to **48 kHz**. For easy playback and editing, include both sources on track 1, the mic alone on track 2 and iPad alone on track 3 in **Advanced Audio Properties**. In **Settings → Output → Recording** select all three tracks. Use Advanced output mode if needed. Choose the recording drive, format and encoder. Hybrid MP4 and Hybrid MOV support chapters on compatible versions of OBS.
-5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
+5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **Use OBS tools**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
 
 ## Set up the mic before recording
 
@@ -31,7 +31,7 @@ Changes persist in OBS and affect every scene that shares the source. iPadCast m
 - Choose the iPad capture source under **iPad audio**. Click **Test iPad** and play a typical clip for five seconds. The target of **−18 to −12 dBFS** leaves room for narration. If playback is arriving in iPadCast but OBS stays silent, reselect the app in the OBS capture source.
 - **Set OBS fader** is an optional adjustment. iPadCast checks the original level before writing, then reads back the result. Retest after applying. **Restore OBS fader** undoes the last adjustment for that selection. A gain increase is limited to 6 dB per step and a final fader value of +6 dB. The app avoids boosting very weak signals or loud backgrounds.
 - **Recording tracks** lists the source's mixer tracks that are also selected for recording in the current OBS profile. **Mixer tracks** means iPadCast could only check the source assignments. Verify Output settings manually for custom outputs. Monitor Only, no assigned tracks and a known mismatch with the recording profile all trigger warnings.
-- Select **Checks off** for any unused source. This stops its checks and leaves OBS settings, filters and mute state alone. The live checks use numerical OBS levels. iPadCast never opens the Mac mic or saves a recording of your voice.
+- Select **Checks off** for any unused source. This stops its checks and leaves OBS settings, filters and mute state alone. The live checks use numerical OBS levels. In OBS mode the microphone and recording are handled by OBS.
 
 If Wi-Fi playback is uneven, enable **Buffer iPad audio for recording** before the test take. It adds about 180 ms compared with normal playback. Check sync again after toggling it. See [iPad audio buffering](AUDIO.md).
 
