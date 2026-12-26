@@ -95,5 +95,9 @@ For a live check, use the signed build on a Mac and quit OBS.
    disconnect the iPad, reconnect and quit iPadCast with the preview open.
    Each stop should clear the picture. A new mirror must stay private until
    you start sharing again.
-4. Remove the extension and reopen the camera picker. Check the ordinary
+4. In the camera-enabled app, run **Check & tune mic** and allow microphone
+   access for local recording. Record a short MOV while sharing the test
+   card. Check that stopping the camera leaves the recording running and
+   that the saved MOV includes the microphone. The extension sends only video.
+5. Remove the extension and reopen the camera picker. Check the ordinary
    mirror, audio and Syphon paths separately.

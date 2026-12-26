@@ -66,6 +66,16 @@ codesign -f -s "$identity" --options runtime --entitlements "$stage/Camera.entit
 codesign -f -s "$identity" --options runtime --entitlements "$stage/App.entitlements" "$app"
 codesign --verify --deep --strict "$app"
 codesign --verify --strict "$extension"
+# The hardened host records microphone audio. The video-only extension must
+# never request that access. Check the signed products, including in --check.
+codesign --display --entitlements - "$app" > "$stage/signed-host.plist"
+codesign --display --entitlements - "$extension" > "$stage/signed-camera.plist"
+[[ $("$buddy" -c 'Print :com.apple.security.device.audio-input' "$stage/signed-host.plist") == true ]]
+[[ -n $(plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist") ]]
+if "$buddy" -c 'Print :com.apple.security.device.audio-input' "$stage/signed-camera.plist" >/dev/null 2>&1; then
+    echo 'The video-only camera extension must not have microphone access.' >&2
+    exit 1
+fi
 [[ $(plutil -extract CMIOExtension.CMIOExtensionMachServiceName raw "$base/Info.plist") == "$team.$id" ]]
 if [[ "$identity" != - ]]; then
     for bundle in "$extension" "$app"; do
