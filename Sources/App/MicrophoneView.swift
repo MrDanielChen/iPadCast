@@ -51,12 +51,14 @@ struct MicrophoneView: View {
                     Text(hasMic ? loc("Select an OBS source above to choose a device and adjust your voice.") :
                          loc("In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice."))
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if let failure {
                 ContentUnavailableView {
                     Label(loc("Microphone Settings Unavailable"), systemImage: "mic.slash")
                 } description: {
                     Text(message(failure))
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView(loc("Loading microphone settings"))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -111,7 +113,7 @@ struct MicrophoneView: View {
     }
 
     private func processing(_ profile: MicProfile) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(loc("Voice Processing")).sectionHeading()
                 Spacer()
@@ -176,9 +178,13 @@ struct MicrophoneView: View {
     private func slider(_ title: String, _ value: Binding<Double>, _ range: ClosedRange<Double>,
                         ratio: Bool = false) -> some View {
         let text = String(format: ratio ? "%.1f:1" : "%+.1f dB", value.wrappedValue)
+        // Retain half-unit increments without drawing up to 121 tick marks.
+        let stepped = Binding(get: { value.wrappedValue }, set: { position in
+            value.wrappedValue = (position * 2).rounded() / 2
+        })
         return HStack {
             Text(title).frame(width: 88, alignment: .leading).accessibilityHidden(true)
-            Slider(value: value, in: range, step: 0.5)
+            Slider(value: stepped, in: range)
                 .accessibilityLabel(title).accessibilityValue(text)
             Text(text).monospacedDigit().frame(width: 70, alignment: .trailing).accessibilityHidden(true)
         }

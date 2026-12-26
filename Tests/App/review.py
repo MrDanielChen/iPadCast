@@ -1,8 +1,9 @@
 """Render SwiftUI views on macOS using the OBS test server and a synthetic receiver.
 
 Run python3 Tests/App/review.py on macOS 14+ with Xcode and aiohttp installed.
-Only the test window's content view is rendered. No screen capture, pairing
-store, active receiver, application preferences or real OBS session is used.
+Only the test windows' own views are rendered, including the unified toolbar.
+No screen capture, pairing store, active receiver, application preferences
+or real OBS session is used.
 """
 
 import asyncio

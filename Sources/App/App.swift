@@ -36,9 +36,7 @@ struct IPadCastApp: App {
                     if updates.state == .idle { await updates.check() }
                 }
         }
-        .defaultSize(width: 1060, height: 698)
-        .windowToolbarStyle(.unified)
-        .windowResizability(.contentMinSize)
+        .mirrorWindowStyle()
         .commands {
             CommandGroup(after: .appInfo) {
                 CheckForUpdates(title: loc("Check for Updates…"), updates: updates)

@@ -57,8 +57,9 @@ stop confirmation stay inline. Only microphone setup needs a custom sheet.
 
 Run `python3 Tests/App/review.py` on a Mac with Xcode and aiohttp to render
 the actual views with a synthetic receiver and the loopback OBS fixture.
-The images go in `.build/interface-review/`. They cover content layout and
-localized labels. The test window omits system chrome and live video.
+The images go in `.build/interface-review/`. They cover the unified toolbar,
+pairing in a narrow window, content layout and localized labels. The test
+captures the fixture's own views and doesn't display live video.
 Keep the generated images out of the app, release packages and source tree.
 
 On a Mac, also check the following interactions.

@@ -2,6 +2,14 @@ import SwiftUI
 
 extension Notification.Name { static let pairingSaveFailed = Notification.Name("PairingSaveFailed") }
 
+extension Scene {
+    func mirrorWindowStyle() -> some Scene {
+        defaultSize(width: 1060, height: 698)
+            .windowToolbarStyle(.unified)
+            .windowResizability(.contentMinSize)
+    }
+}
+
 struct MainView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var obs: OBSController

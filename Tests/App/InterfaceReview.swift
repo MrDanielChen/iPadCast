@@ -14,7 +14,7 @@ final class Engine: ObservableObject {
     let link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
     var status = "Ready to mirror"
     var ready = true
-    var pin = ""
+    @Published var pin = ""
     var metrics = Metrics()
     var active = false
     var testing = false
@@ -30,7 +30,45 @@ final class Engine: ObservableObject {
     func apply(_ next: Options) { options = next }
 }
 
+/// Use a real SwiftUI window for the unified toolbar and keyboard focus.
+/// The additional views below use separate hosts for repeatable size checks.
 @main @MainActor
+struct ReviewApp: App {
+    @StateObject private var shell = Engine()
+    @State private var presentation = MirrorPresentation()
+    @State private var started = false
+    private let review: InterfaceReview
+
+    init() {
+        let args = CommandLine.arguments
+        review = try! InterfaceReview(directory: URL(fileURLWithPath: args[1]),
+                                      output: URL(fileURLWithPath: args[3]),
+                                      translations: URL(fileURLWithPath: args[4]))
+    }
+
+    var body: some Scene {
+        Window("iPadCast", id: "mirror") {
+            MainView(presentation: $presentation)
+                .environmentObject(shell).environmentObject(review.timer)
+                .environmentObject(review.language).environmentObject(review.updates)
+                .environment(\.locale, review.language.locale)
+                .task {
+                    guard !started else { return }
+                    started = true
+                    do {
+                        try await review.window(shell, presentation: $presentation)
+                        try await review.run(port: Int(CommandLine.arguments[2])!)
+                        NSApp.terminate(nil)
+                    } catch {
+                        fatalError("Interface review failed: \(error)")
+                    }
+                }
+        }
+        .mirrorWindowStyle()
+    }
+}
+
+@MainActor
 struct InterfaceReview {
     let engine = Engine()
     let obs: OBSController
@@ -53,25 +91,31 @@ struct InterfaceReview {
                             translationURL: translations, preferredLanguages: ["en"])
     }
 
-    static func main() {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
-        Task { @MainActor in
-            do {
-                let args = CommandLine.arguments
-                let review = try Self(directory: URL(fileURLWithPath: args[1]),
-                                      output: URL(fileURLWithPath: args[3]),
-                                      translations: URL(fileURLWithPath: args[4]))
-                try await review.run(port: Int(args[2])!)
-                NSApp.terminate(nil)
-            } catch {
-                fatalError("Interface review failed: \(error)")
+    func window(_ shell: Engine, presentation: Binding<MirrorPresentation>) async throws {
+        try await wait { shell.mirror.surface?.window != nil }
+        let window = shell.mirror.surface!.window!
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        func capture(_ name: String) async throws {
+            try await Task.sleep(for: .milliseconds(500))
+            guard let frame = window.contentView?.superview, frame.window === window else {
+                fatalError("Expected the review window's own frame")
             }
+            try save(frame, name: name)
         }
-        app.run()
+        try await capture("window")
+        presentation.wrappedValue.toggleInspector()
+        try await capture("tools")
+        window.setContentSize(NSSize(width: 480, height: 390))
+        try await capture("tools-compact")
+        precondition(presentation.wrappedValue.showsInspector)
+        shell.pin = "0427"
+        try await capture("pairing-compact")
+        precondition(!presentation.wrappedValue.showsInspector, "The inspector obscured the pairing code")
+        shell.pin = ""
     }
 
-    private func run(port: Int) async throws {
+    func run(port: Int) async throws {
         defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
         var open = MirrorPresentation()
         open.toggleInspector()
@@ -108,6 +152,7 @@ struct InterfaceReview {
         engine.ready = true
         engine.status = "Ready to mirror"
         // Synthetic stream data for width and truncation checks only.
+        engine.active = true
         engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
                                  fps: 29.8, mbps: 12.4, frames: 100)
         try await render("readout", 480, 36, StreamStatus().font(.callout))
@@ -116,6 +161,7 @@ struct InterfaceReview {
         try await render("stream", 300, nil, StreamDetails(), dark: true)
         try await render("drops", 480, 36, StreamStatus().font(.callout), dark: true)
         engine.metrics = Metrics()
+        engine.active = false
 
         timer.startTimer()
         timer.mark(.example)
@@ -145,6 +191,7 @@ struct InterfaceReview {
         var preset = initial.settings
         preset.speechPreset(available: initial.available)
         _ = try await obs.applyMicrophone(preset, to: initial)
+        try await wait { obs.microphone.reading.db != nil }
         try await render("speech-preset", 480, 560, MicrophoneView(input: obs.microphone), dark: true)
         obs.startRecording()
         try await wait { obs.recording }
@@ -192,9 +239,14 @@ struct InterfaceReview {
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close() }
         try await Task.sleep(for: .milliseconds(350))
-        host.layoutSubtreeIfNeeded()
         let bounds = host.bounds
         precondition(abs(bounds.width - width) < 1 && abs(bounds.height - size.height) < 1)
+        try save(host, name: name)
+    }
+
+    private func save(_ host: NSView, name: String) throws {
+        host.layoutSubtreeIfNeeded()
+        let bounds = host.bounds
         let bitmap = host.bitmapImageRepForCachingDisplay(in: bounds)!
         host.cacheDisplay(in: bounds, to: bitmap)
         let data = bitmap.representation(using: .png, properties: [:])!
