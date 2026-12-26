@@ -202,13 +202,13 @@ struct SoundReadout: View {
             }
             if let step = input.step {
                 HStack {
-                    Text(prompt(step.phase)).fontWeight(.medium)
+                    Text(step.phase.prompt(loc)).fontWeight(.medium)
                     Text("\(step.secondsLeft) s").monospacedDigit()
                     Spacer(minLength: 0)
                     Button(loc("Cancel")) { input.cancelCheck() }.buttonStyle(.link)
                 }
             } else if let report = input.report {
-                Text(advice(report.advice)).fixedSize(horizontal: false, vertical: true)
+                Text(report.advice.message(loc, external: true)).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if let peak = report.peak {
                         Text(loc("Peak") + " " + level(peak))
@@ -244,17 +244,23 @@ struct SoundReadout: View {
         .font(.callout)
     }
 
-    private func prompt(_ phase: SoundCheck.Phase) -> String {
-        switch phase {
+}
+
+extension SoundCheck.Phase {
+    func prompt(_ loc: Language) -> String {
+        switch self {
         case .room: return loc("Stay quiet")
         case .speech: return loc("Speak normally")
         case .playback: return loc("Play iPad audio")
         }
     }
 
-    private func advice(_ advice: SoundCheck.Advice) -> String {
-        switch advice {
-        case .noMeter: return loc("No meter data. Check the OBS source.")
+}
+
+extension SoundCheck.Advice {
+    func message(_ loc: Language, external: Bool = false) -> String {
+        switch self {
+        case .noMeter: return external ? loc("No meter data. Check the OBS source.") : loc("No sound detected. Check the input.")
         case .noSignal: return loc("No sound detected. Check the input.")
         case .tooBrief: return loc("Too little sound. Test again.")
         case .reduceInput: return loc("Input at full scale. Lower the mic gain.")

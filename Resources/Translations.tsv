@@ -269,3 +269,51 @@ Very little sound	只有短暫聲音	仅有短暂声音
 Low peak	峰值偏低	峰值偏低
 Near clipping	音量接近上限	接近削波
 Signal present	偵測到聲音	检测到声音
+Allow microphone access for iPadCast in System Settings.	請在「系統設定」允許 iPadCast 使用咪高峰。	请在“系统设置”中允许 iPadCast 使用麦克风。
+Audio only	只錄音	仅录音
+Auto settings applied	已套用自動設定	已应用自动设置
+Check & tune mic	測試及調校咪高峰	检测并调校麦克风
+Choose at least one sound source.	請選擇最少一個音源。	请至少选择一个音源。
+Connect an iPad or select Audio only.	請連接 iPad，或選擇「只錄音」。	请连接 iPad，或选择“仅录音”。
+Connect an iPad or turn off iPad audio.	請連接 iPad，或關閉「iPad 聲音」。	请连接 iPad，或关闭“iPad 音频”。
+Couldn’t open the microphone. Check the device and try again.	無法啟用咪高峰。請檢查裝置後再試。	无法启用麦克风。请检查设备后重试。
+Couldn’t play the sound check.	無法播放試音片段。	无法播放试音片段。
+Couldn’t read audio from this device.	無法讀取此裝置的聲音。	无法读取此设备的音频。
+Couldn’t save the recording. Check space and folder access.	未能儲存錄製檔案。請檢查磁碟空間和資料夾權限。	无法保存录制文件。请检查磁盘空间和文件夹权限。
+Couldn’t verify audio. Play the file to check.	未能驗證聲音。請播放檔案檢查。	无法验证音频。请播放文件检查。
+Isolation	人聲分離	人声分离
+Low cut	低頻截止	低频切除
+Low disk space. Recording stopped.	磁碟空間不足，已停止錄製。	磁盘空间不足，已停止录制。
+Markers save as a CSV beside your recording.	標記會以 CSV 檔儲存在同一資料夾。	标记会以 CSV 文件保存到录制文件所在的文件夹。
+Mic gain	咪高峰增益	麦克风增益
+Mic off	關閉咪高峰	关闭麦克风
+Microphone disconnected. Capture stopped.	咪高峰已斷線，已停止錄製。	麦克风已断开，已停止录制。
+Mix checked for the first 30 seconds.	已檢查混音的首 30 秒。	已检查混音的前 30 秒。
+Mute speakers	將揚聲器靜音	将扬声器静音
+No readable audio tracks. Choose a file with sound.	找不到可讀取的音軌，請選擇有聲音的檔案。	没有可读取的音轨，请选择带有声音的文件。
+Not enough free space. Choose another folder.	可用空間不足，請選擇另一個資料夾。	可用空间不足，请选择其他文件夹。
+Open microphone settings	開啟咪高峰設定	打开麦克风设置
+Original	原音	原声
+Play	播放	播放
+Preparing…	準備中⋯	正在准备…
+Record in iPadCast	在 iPadCast 內錄製	在 iPadCast 中录制
+Recording saved	已儲存錄製檔案	已保存录制文件
+Refresh devices	重新整理裝置	刷新设备
+Reset preset	還原預設	恢复预设
+Save to	儲存至	保存到
+Saving…	儲存中⋯	正在保存…
+Set volume	設定音量	设置音量
+Show in Finder	在 Finder 顯示	在访达中显示
+Sing normally	如常唱歌	正常演唱
+Singing	唱歌	演唱
+Speaker mute only affects listening. iPad audio still records.	揚聲器靜音只影響播放，仍會錄下 iPad 的聲音。	扬声器静音只影响播放，仍会录制 iPad 音频。
+Speech	說話	讲话
+Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.	先安靜 2 秒，再說話或唱歌 5 秒。程式會自動調校人聲分離、均衡器和壓縮器。	先安静 2 秒，再说话或唱歌 5 秒。程序会自动调整人声分离、均衡器和压缩器。
+Stop and save	停止並儲存	停止并保存
+Tuned	調校後	调校后
+Undo	還原	撤销
+Unmute speakers	取消揚聲器靜音	取消扬声器静音
+Use OBS tools	使用 OBS 工具	使用 OBS 工具
+Volume	音量	音量
+iPad disconnected. Recording stopped.	iPad 已斷線，已停止錄製。	iPad 已断开，已停止录制。
+iPad video	iPad 畫面	iPad 画面

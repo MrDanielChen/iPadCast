@@ -74,5 +74,39 @@ import Foundation
         }
         precondition(track.dropped)
         print("Stereo mix, meters, limiter, last block, RTP wrap, jitter, loss and ring reuse passed.")
+        try calibration()
+    }
+
+    private static func calibration() throws {
+        let silence = [Float](repeating: 0, count: 336_000)
+        func run(_ samples: [Float], _ style: VoiceStyle = .speech) -> VoiceCalibration {
+            VoiceCalibration.run(samples, style: style, existing: style.preset)
+        }
+        let quiet = run(silence)
+        precondition(!quiet.adjusted && quiet.report.advice == .noSignal)
+        var voice = silence
+        for i in 96_000..<voice.count {
+            let t = Double(i) / 48_000
+            let amplitude = 0.047 + 0.019 * sin(2 * Double.pi * 3 * t)
+            voice[i] = Float(amplitude * (sin(2 * Double.pi * 216 * t) + 0.065 * sin(2 * Double.pi * 2_400 * t)))
+        }
+        let speech = run(voice)
+        let singing = run(voice, .singing)
+        precondition(speech.adjusted && singing.adjusted && speech.output.count == voice.count)
+        precondition(speech.settings.isolation > singing.settings.isolation && !singing.settings.lowCut)
+        precondition(speech.settings.gain > 0 && speech.settings.gain <= 15 && speech.report.peak! <= -5.99)
+        precondition(speech.settings.mid > 2 && speech.settings.threshold < -24, "\(speech.settings)")
+        precondition(speech.output.allSatisfy { $0.isFinite })
+        var noisy = voice
+        for i in noisy.indices { noisy[i] += 0.009 * sin(Float(i) * .pi / 200) }
+        let noise = run(noisy)
+        precondition(noise.adjusted && noise.settings.isolation > speech.settings.isolation)
+        voice[156_000] = 1
+        let clipped = run(voice)
+        precondition(!clipped.adjusted && clipped.report.advice == .reduceInput)
+        let saved = try JSONEncoder().encode(speech.settings)
+        let settings = try JSONDecoder().decode(VoiceSettings.self, from: saved)
+        precondition(settings == speech.settings)
+        print("Auto EQ, gain, ratio, noise sensitivity, singing, silence, clipped input and persistence passed.")
     }
 }

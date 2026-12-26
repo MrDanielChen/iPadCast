@@ -57,7 +57,7 @@ private struct RecordingVerification: View {
                             HStack {
                                 Text(loc("Track") + " \(index + 1)").fontWeight(.medium)
                                 Spacer()
-                                Text(label(track.result))
+                                Text(track.result.label(loc))
                                     .foregroundStyle(track.result == .signal ? Color.primary : Color.orange)
                             }
                             if let peak = track.peak, let rms = track.rms {
@@ -84,15 +84,18 @@ private struct RecordingVerification: View {
             do {
                 tracks = try await RecordingProbe.analyze(url)
             } catch RecordingProbe.Failure.noTracks {
-                self.error = "No readable audio tracks. Check OBS Output settings or remux MKV to MP4."
+                self.error = "No readable audio tracks. Choose a file with sound."
             } catch {
                 self.error = "Could not read audio. Try an MP4, MOV or WAV file."
             }
         }
     }
 
-    private func label(_ result: RecordingLevels.Result) -> String {
-        switch result {
+}
+
+extension RecordingLevels.Result {
+    func label(_ loc: Language) -> String {
+        switch self {
         case .empty: return loc("No samples")
         case .silent: return loc("Silent or nearly silent")
         case .brief: return loc("Very little sound")

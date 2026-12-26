@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Preferences: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var recorder: LocalRecorder
     @EnvironmentObject var loc: Language
     @EnvironmentObject var updates: UpdateChecker
     @Environment(\.openURL) private var openURL
@@ -35,9 +36,9 @@ struct Preferences: View {
                 VStack(alignment: .leading, spacing: 17) {
                     language
                     Divider()
-                    receiver
+                    receiver.disabled(recorder.usesMirror)
                     Divider()
-                    video
+                    video.disabled(recorder.usesMirror)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 26)
@@ -200,6 +201,7 @@ struct Preferences: View {
                 engine.toggle()
                 dismiss()
             }
+            .disabled(recorder.usesMirror)
             Spacer()
             Button(loc("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
             Button(loc("Apply")) {
@@ -209,7 +211,7 @@ struct Preferences: View {
             }
             .buttonStyle(CapsuleActionStyle(prominent: true))
             .keyboardShortcut(.defaultAction)
-            .disabled(invalidName)
+            .disabled(invalidName || (recorder.usesMirror && options != engine.options))
         }
         .buttonStyle(CapsuleActionStyle())
         .padding(.horizontal, 26)

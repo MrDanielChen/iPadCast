@@ -4,6 +4,7 @@ extension Notification.Name { static let pairingSaveFailed = Notification.Name("
 
 struct MainView: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var recorder: LocalRecorder
     @EnvironmentObject var obs: OBSController
     @EnvironmentObject var loc: Language
     @EnvironmentObject var updates: UpdateChecker
@@ -19,6 +20,15 @@ struct MainView: View {
     @State private var loadedPanel = false
 
     private var warning: String? {
+        if recorder.state == .recording {
+            if (recorder.freeGB ?? 100) < 5 { return loc("Less than 5 GB left on the recording drive") }
+            if recorder.hasMic {
+                if recorder.mic.inputHot { return loc("Input at full scale. Lower the mic gain.") }
+                if recorder.mic.hot { return loc("Microphone") + " · " + loc("Near clipping") }
+                if recorder.mic.quiet { return loc("Microphone") + " · " + loc("No sound for 8 seconds.") }
+            }
+            if recorder.movie && engine.metrics.stale { return loc("No new frames for 6 seconds") }
+        }
         if obs.recording && !obs.paused {
             if !engine.active && !engine.testing { return loc("Recording without a mirror signal") }
             if let mic = obs.microphone.warning(loc, engine: engine, recording: true) { return mic }
@@ -115,7 +125,20 @@ struct MainView: View {
             NSApp.mainWindow?.level = pin ? .floating : .normal
         }
         .onChange(of: warning) { _, value in
-            if obs.recording && value != nil { NSApp.requestUserAttention(.informationalRequest) }
+            if (recorder.recording || obs.recording) && value != nil { NSApp.requestUserAttention(.informationalRequest) }
+        }
+        .onChange(of: recorder.notice) { _, value in
+            if !value.isEmpty && !showPanel {
+                focus = false
+                controls = true
+            }
+        }
+        .onChange(of: showPanel) { _, visible in
+            if visible { recorder.refresh() }
+            else {
+                if recorder.checking != nil { recorder.stop() }
+                recorder.clearCheck()
+            }
         }
     }
 
@@ -141,6 +164,15 @@ struct MainView: View {
                     ReceiverWelcome(settings: $settings)
                         .transition(.opacity)
                 }
+                if focus && recorder.recording {
+                    VStack {
+                        HStack {
+                            recordingBadge.padding(8).background(.regularMaterial, in: Capsule()).padding(12)
+                            Spacer()
+                        }
+                        Spacer()
+                    }.allowsHitTesting(false)
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -162,7 +194,7 @@ struct MainView: View {
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
-           engine.pin.isEmpty, !obs.active {
+           engine.pin.isEmpty, !obs.active, !recorder.active {
             ToolbarItem(placement: .primaryAction) {
                 Button(loc("Update…")) { settings = true }
             }
@@ -170,9 +202,12 @@ struct MainView: View {
         if engine.testing {
             ToolbarItem(placement: .primaryAction) {
                 Button(loc("Exit test card")) { engine.toggleTest() }
+                    .disabled(recorder.usesMirror)
             }
         }
-        if obs.recording || obs.localTimer {
+        if recorder.recording {
+            ToolbarItem(placement: .status) { recordingBadge }
+        } else if obs.recording || obs.localTimer {
             ToolbarItem(placement: .status) {
                 Label(obs.paused ? loc("Paused") : obs.recording ? "REC" : loc("Timer"),
                       systemImage: obs.paused ? "pause.fill" : obs.recording ? "record.circle.fill" : "timer")
@@ -202,6 +237,13 @@ struct MainView: View {
             tool(loc("Settings…"), "gearshape") { settings = true }
             tool(loc("Recording tools"), "sidebar.right", active: controls) { controls.toggle() }
         }
+    }
+
+    private var recordingBadge: some View {
+        Label((recorder.paused ? loc("Paused") : "REC") + "  " + recorder.time,
+              systemImage: recorder.paused ? "pause.fill" : "record.circle.fill")
+            .labelStyle(.titleAndIcon).font(.callout.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(recorder.paused ? Color.secondary : Color.red)
     }
 
     private func tool(_ title: String, _ symbol: String, active: Bool = false,
@@ -310,6 +352,7 @@ private struct StreamStatus: View {
 }
 
 private struct StreamDetails: View {
+    @EnvironmentObject var recorder: LocalRecorder
     private func row(_ label: String, value: String) -> some View {
         HStack {
             Text(label).foregroundStyle(.secondary)
@@ -346,15 +389,11 @@ private struct StreamDetails: View {
                     Label(loc("Show test card"), systemImage: "rectangle.split.3x1")
                 }
                 .buttonStyle(CapsuleActionStyle())
-                .disabled(obs.recording)
+                .disabled(obs.recording || recorder.usesMirror)
             }
             Divider()
             Label(m.client ? loc("Syphon connected") : loc("Syphon ready"),
                   systemImage: m.client ? "checkmark.circle.fill" : "display")
-            if !m.client {
-                Text(loc("In OBS, add a Syphon Client and choose iPadCast."))
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
         }.monospacedDigit().padding(18).frame(width: 280)
     }
 }

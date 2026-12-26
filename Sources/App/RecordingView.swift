@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RecordingView: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var recorder: LocalRecorder
     @EnvironmentObject var obs: OBSController
     @EnvironmentObject var loc: Language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,6 +14,8 @@ struct RecordingView: View {
     @State private var password = ""
     @State private var checks = Set<Int>()
     @State private var confirmStop = false
+    @State private var external = false
+    private var items: [OBSMarker] { external ? obs.markers : recorder.markers }
 
     private var time: String {
         let s = Int(max(0, obs.elapsed))
@@ -26,7 +29,7 @@ struct RecordingView: View {
                     Text(loc("Recording")).font(.title2.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    if let gb = obs.freeGB {
+                    if let gb = external ? obs.freeGB : recorder.freeGB {
                         Label(String(format: "%.1f GB", gb), systemImage: "internaldrive")
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(gb < 5 ? Color.orange : Color.secondary)
@@ -42,16 +45,38 @@ struct RecordingView: View {
                     .accessibilityLabel(loc("Close recording tools"))
                     .help(loc("Close recording tools"))
                 }
-                connection
-                transport
-                if !obs.localTimer {
+                if external {
+                    Button(loc("Record in iPadCast")) {
+                        if obs.connected || obs.connecting { obs.disconnect() }
+                        external = false
+                    }
+                    .buttonStyle(.link)
+                    .disabled(obs.active || obs.busy)
+                    connection
+                    transport
+                    if !obs.localTimer {
+                        Divider()
+                        RecordingSound(microphone: obs.microphone, iPad: obs.iPadAudio)
+                    }
                     Divider()
-                    RecordingSound(microphone: obs.microphone, iPad: obs.iPadAudio)
+                    markers
+                    Divider()
+                    checklist
+                } else {
+                    LocalRecordingView()
+                    if recorder.recording || !items.isEmpty {
+                        Divider()
+                        markers
+                    }
+                    if !recorder.active {
+                        Divider()
+                        Button(loc("Use OBS tools")) {
+                            recorder.clearCheck()
+                            external = true
+                        }
+                        .buttonStyle(.link).font(.caption)
+                    }
                 }
-                Divider()
-                markers
-                Divider()
-                checklist
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 18)
@@ -209,22 +234,23 @@ struct RecordingView: View {
             .buttonStyle(CastButtonStyle(radius: 22))
             .padding(2)
             .background(.primary.opacity(0.065), in: Capsule())
-            .disabled(!obs.active || obs.paused)
+            .disabled(external ? !obs.active || obs.paused : recorder.state != .recording)
 
-            ForEach(obs.markers.suffix(8).reversed()) { item in
+            ForEach(items.suffix(8).reversed()) { item in
                 LabeledContent(loc(item.title)) {
                     Text(item.timecode).monospacedDigit().textSelection(.enabled)
                 }
             }
-            if let file = obs.markerFile {
+            if let file = external ? obs.markerFile : recorder.markerFile {
                 Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label: {
                     Label(loc("Show CSV"), systemImage: "folder")
                 }
                 .buttonStyle(.link)
             }
 
-            if obs.markers.isEmpty {
-                Text(loc("Markers are saved to CSV. Use Hybrid MP4 for OBS chapters."))
+            if items.isEmpty {
+                Text(external ? loc("Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.") :
+                                loc("Markers save as a CSV beside your recording."))
                     .font(.caption).foregroundStyle(.primary.opacity(0.68))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -234,7 +260,9 @@ struct RecordingView: View {
     }
 
     private func marker(_ name: String, _ key: String, _ kind: OBSMarkKind) -> some View {
-        Button { obs.mark(kind) } label: {
+        Button {
+            if external { obs.mark(kind) } else { recorder.mark(kind) }
+        } label: {
             VStack(spacing: 3) {
                 Text(name).fontWeight(.medium)
                 Text("⌥⌘" + key).font(.caption).foregroundStyle(.secondary)

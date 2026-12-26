@@ -1,0 +1,411 @@
+import AppKit
+import AVFoundation
+import Combine
+
+@MainActor
+final class LocalRecorder: ObservableObject {
+    enum State { case idle, starting, recording, pausing, paused, checking, tuning, saving }
+    enum Listen { case original, processed }
+
+    private let feed: RecordingFeed
+    private let defaults: UserDefaults
+    private var session: TakeSession?
+    private var token = UUID()
+    private var quit: (() -> Void)?
+    private var cancelCheck = false
+    private var micMeter = SoundMeter(now: 0)
+    private var padMeter = SoundMeter(now: 0)
+    private var raw: [Float] = []
+    private var processed: [Float] = []
+    private var previewPlayer: AVAudioPlayer?
+    private var previewTask: Task<Void, Never>?
+    private var verification: Task<Void, Never>?
+    private var example = 0
+
+    @Published private(set) var state = State.idle
+    @Published private(set) var checking: SoundSource?
+    @Published private(set) var elapsed: Double = 0
+    @Published private(set) var devices: [MicDevice] = []
+    @Published private(set) var folder: URL
+    @Published private(set) var freeGB: Double?
+    @Published private(set) var mic = SoundMeter.Reading()
+    @Published private(set) var iPad = SoundMeter.Reading()
+    @Published private(set) var dropped = false
+    @Published private(set) var step: SoundCheck.Step?
+    @Published private(set) var report: SoundCheck.Report?
+    @Published private(set) var checkedSource: SoundSource?
+    @Published private(set) var previous: VoiceSettings?
+    @Published private(set) var listening: Listen?
+    @Published private(set) var lastFile: URL?
+    @Published private(set) var verified: RecordingLevels?
+    @Published private(set) var verifying = false
+    @Published private(set) var markers: [OBSMarker] = []
+    @Published private(set) var markerFile: URL?
+    @Published private(set) var notice = ""
+    @Published private(set) var permissionDenied = false
+
+    @Published var movie = true
+    @Published var movieSound = true
+    @Published var waveSound = false
+    @Published var iPadDB = -6.0 {
+        didSet {
+            defaults.set(iPadDB, forKey: "localPadDB")
+            if checkedSource == .iPad { report = nil }
+        }
+    }
+    @Published var deviceID: String {
+        didSet {
+            defaults.set(deviceID, forKey: "localMic")
+            clearCheck()
+            permissionDenied = false
+            notice = ""
+        }
+    }
+    @Published private(set) var style: VoiceStyle
+    @Published var voice: VoiceSettings {
+        didSet {
+            if let data = try? JSONEncoder().encode(voice) { defaults.set(data, forKey: "localVoice") }
+            if voice != oldValue && state == .idle { clearCheck() }
+        }
+    }
+
+    init(feed: RecordingFeed, defaults: UserDefaults = .standard) {
+        self.feed = feed
+        self.defaults = defaults
+        deviceID = defaults.string(forKey: "localMic") ?? MicDevice.system
+        let current = VoiceStyle(rawValue: defaults.string(forKey: "localStyle") ?? "") ?? .speech
+        style = current
+        voice = defaults.data(forKey: "localVoice").flatMap {
+            try? JSONDecoder().decode(VoiceSettings.self, from: $0)
+        } ?? current.preset
+        if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = min(6, max(-36, level)) }
+        folder = defaults.url(forKey: "localRecordingDirectory") ??
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/iPadCast", isDirectory: true)
+    }
+
+    var active: Bool { state != .idle }
+    var recording: Bool { state == .recording || state == .pausing || state == .paused }
+    var paused: Bool { state == .paused || state == .pausing }
+    var usesMirror: Bool { active && (checking == .iPad || (checking == nil && (movie || includePad))) }
+    var hasMic: Bool { deviceID != MicDevice.off }
+    var includePad: Bool {
+        get { movie ? movieSound : waveSound }
+        set { if movie { movieSound = newValue } else { waveSound = newValue } }
+    }
+    var micAvailable: Bool {
+        !hasMic || deviceID == MicDevice.system || devices.contains { $0.id == deviceID }
+    }
+    var canListen: Bool { !raw.isEmpty && !processed.isEmpty }
+    var time: String {
+        let s = Int(max(0, elapsed))
+        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    }
+
+    func refresh() {
+        devices = MicDevice.devices()
+        var parent = folder
+        while !FileManager.default.fileExists(atPath: parent.path) && parent.path.count > 1 {
+            parent.deleteLastPathComponent()
+        }
+        freeGB = TakePlan.freeSpace(parent).map { Double($0) / 1e9 }
+    }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = folder
+        if panel.runModal() == .OK, let url = panel.url {
+            folder = url
+            defaults.set(url, forKey: "localRecordingDirectory")
+            refresh()
+        }
+    }
+
+    func select(_ preset: VoiceStyle) {
+        style = preset
+        defaults.set(style.rawValue, forKey: "localStyle")
+        clearCheck()
+        voice = style.preset
+    }
+
+    func start(check: SoundSource? = nil, fps: Int32 = 30) {
+        guard !active else { return }
+        let needMic = check == .microphone || (check == nil && hasMic)
+        let needPad = check == .iPad || (check == nil && includePad)
+        guard needMic || needPad else { notice = "Choose at least one sound source."; return }
+        guard !(check == nil && movie && feed.frame == nil) else {
+            notice = "Connect an iPad or select Audio only."
+            return
+        }
+        clearCheck()
+        token = UUID()
+        let id = token
+        cancelCheck = false
+        permissionDenied = false
+        notice = ""
+        elapsed = 0
+        checking = check
+        state = .starting
+        let mode: TakePlan.Mode = check == .microphone ? .checkMic : check == .iPad ? .checkPad : movie ? .movie : .wave
+        let target = check == nil ? newFile() : nil
+        var settings = voice
+        if check == .microphone { settings.bypass() } // measure the room before applying effects
+        let plan = TakePlan(mode: mode, url: target, fps: fps, voice: needMic ? settings : nil,
+                            deviceID: needMic ? deviceID : nil, iPadDB: needPad ? iPadDB : nil)
+        Task {
+            if needMic {
+                let access = AVCaptureDevice.authorizationStatus(for: .audio)
+                let granted: Bool
+                if access == .notDetermined { granted = await AVCaptureDevice.requestAccess(for: .audio) }
+                else { granted = access == .authorized }
+                guard token == id else { return }
+                if !granted { complete(.failure(TakeError.permission)); return }
+            }
+            guard token == id else { return }
+            let capture = TakeSession(plan: plan, feed: feed) { [weak self] event in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, id == self.token else { return }
+                    self.handle(event)
+                }
+            }
+            session = capture
+            capture.start()
+        }
+    }
+
+    private func newFile() -> URL {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH-mm-ss"
+        return folder.appendingPathComponent("iPadCast \(formatter.string(from: Date())) \(UUID().uuidString.prefix(6))")
+            .appendingPathExtension(movie ? "mov" : "wav")
+    }
+
+    private func handle(_ event: TakeSession.Event) {
+        switch event {
+        case .started:
+            if state == .saving { return }
+            if let checking {
+                state = .checking
+                step = SoundCheck(source: checking, start: 0).step(at: 0)
+            } else {
+                state = .recording
+                example = 0
+                markers = []
+                markerFile = nil
+            }
+            resetMeters()
+        case .paused(let paused):
+            if state != .saving { state = paused ? .paused : .recording }
+            if !paused { resetMeters() }
+        case .progress(let progress):
+            elapsed = progress.seconds
+            if let capacity = progress.capacity { freeGB = Double(capacity) / 1e9 }
+            if let level = progress.reading.mic { micMeter.receive(level, at: elapsed) }
+            if let level = progress.reading.iPad { padMeter.receive(level, at: elapsed) }
+            if let checking {
+                let next = SoundCheck(source: checking, start: 0).step(at: elapsed)
+                if next != step { step = next }
+            }
+            if progress.reading.dropped { dropped = true }
+            mic = micMeter.read(at: elapsed)
+            iPad = padMeter.read(at: elapsed)
+        case .finishing: state = checking == nil ? .saving : .tuning
+        case .complete(let outcome): complete(outcome)
+        }
+    }
+
+    private func resetMeters() {
+        micMeter = SoundMeter(now: elapsed)
+        padMeter = SoundMeter(now: elapsed)
+        mic = .init()
+        iPad = .init()
+        dropped = false
+    }
+
+    func togglePause() {
+        guard state == .recording || state == .paused else { return }
+        let pause = state == .recording
+        state = .pausing
+        session?.setPaused(pause)
+    }
+
+    func stop() {
+        if checking != nil { cancelCheck = true }
+        guard let session else {
+            token = UUID()
+            becomeIdle()
+            return
+        }
+        state = .saving
+        session.stop()
+    }
+
+    /// AppKit waits for the movie header and final audio samples on Quit.
+    func finishForQuit(_ reply: @escaping () -> Void) -> Bool {
+        guard session != nil else { token = UUID(); stopListening(); return false }
+        quit = reply
+        stop()
+        return true
+    }
+
+    private func complete(_ outcome: Result<TakeResult, Error>) {
+        session = nil
+        step = nil
+        switch outcome {
+        case .failure(let error):
+            if let issue = error as? TakeError {
+                switch issue {
+                case .noPicture: notice = "Connect an iPad or select Audio only."
+                case .permission:
+                    permissionDenied = true
+                    notice = "Allow microphone access for iPadCast in System Settings."
+                case .microphone: notice = "Couldn’t open the microphone. Check the device and try again."
+                case .inputFormat: notice = "Couldn’t read audio from this device."
+                case .storage: notice = "Not enough free space. Choose another folder."
+                default: notice = "Couldn’t save the recording. Check space and folder access."
+                }
+            } else { notice = error.localizedDescription }
+        case .success(let take):
+            if let reason = take.interruption {
+                switch reason {
+                case .mirror: notice = "iPad disconnected. Recording stopped."
+                case .microphone: notice = "Microphone disconnected. Capture stopped."
+                case .storage: notice = "Low disk space. Recording stopped."
+                case .audio: notice = "Couldn’t read audio from this device."
+                }
+            }
+            if let url = take.url {
+                verify(url)
+            } else if !cancelCheck && take.interruption == nil {
+                checkedSource = checking
+                if checking == .microphone {
+                    tune(take.rawMic)
+                    return
+                }
+                report = take.report
+            }
+        }
+        becomeIdle()
+    }
+
+    private func becomeIdle() {
+        state = .idle
+        checking = nil
+        step = nil
+        resetMeters()
+        let reply = quit
+        quit = nil
+        reply?()
+    }
+
+    private func verify(_ url: URL) {
+        verification?.cancel()
+        lastFile = url
+        verified = nil
+        verifying = true
+        verification = Task {
+            let stats = try? await RecordingProbe.analyze(url)
+            guard !Task.isCancelled, lastFile == url else { return }
+            verified = stats?.first
+            verifying = false
+        }
+    }
+
+    private func tune(_ samples: [Float]) {
+        state = .tuning
+        let current = token
+        let original = voice
+        let mode = style
+        Task {
+            let calibration = await Task.detached(priority: .userInitiated) {
+                VoiceCalibration.run(samples, style: mode, existing: original)
+            }.value
+            guard current == token else { return }
+            if !cancelCheck {
+                if calibration.adjusted {
+                    previous = original
+                    voice = calibration.settings
+                    raw = samples
+                    processed = calibration.output
+                }
+                report = calibration.report
+            }
+            becomeIdle()
+        }
+    }
+
+    func clearCheck() {
+        stopListening()
+        raw = []
+        processed = []
+        report = nil
+        previous = nil
+        checkedSource = nil
+    }
+
+    func undo() {
+        if let previous { voice = previous }
+        clearCheck()
+    }
+
+    func listen(_ version: Listen) {
+        let playing = listening
+        stopListening()
+        guard playing != version, canListen, !active else { return }
+        do {
+            let data = Self.wave(version == .original ? raw : processed)
+            let player = try AVAudioPlayer(data: data)
+            guard player.play() else { throw TakeError.audioOutput }
+            previewPlayer = player
+            listening = version
+            previewTask = Task {
+                try? await Task.sleep(nanoseconds: UInt64(player.duration * 1e9) + 100_000_000)
+                if !Task.isCancelled { stopListening() }
+            }
+        } catch { notice = "Couldn’t play the sound check." }
+    }
+
+    func stopListening() {
+        previewTask?.cancel()
+        previewTask = nil
+        previewPlayer?.stop()
+        previewPlayer = nil
+        listening = nil
+    }
+
+    /// In-memory preview only. Saved takes use 24-bit PCM in TakeWriter.
+    private static func wave(_ samples: [Float]) -> Data {
+        var data = Data()
+        func number<T: FixedWidthInteger>(_ value: T) {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        let size = UInt32(samples.count * 2)
+        data.append(contentsOf: "RIFF".utf8)
+        number(size + 36)
+        data.append(contentsOf: "WAVEfmt ".utf8)
+        number(UInt32(16)); number(UInt16(1)); number(UInt16(1))
+        number(UInt32(48_000)); number(UInt32(96_000)); number(UInt16(2)); number(UInt16(16))
+        data.append(contentsOf: "data".utf8)
+        number(size)
+        let pcm = samples.map { Int16(max(-1, min(1, $0)) * 32_767).littleEndian }
+        pcm.withUnsafeBytes { data.append(contentsOf: $0) }
+        return data
+    }
+
+    func mark(_ kind: OBSMarkKind) {
+        guard state == .recording else { return }
+        let title: String
+        switch kind {
+        case .example: example += 1; title = "Example \(example)"
+        case .retake: title = "Retake"
+        case .mistake: title = "Slip"
+        }
+        markers.append(OBSMarker(title: title, seconds: elapsed, source: "iPadCast"))
+        do { markerFile = try OBSMarker.save(markers, in: folder, file: markerFile) }
+        catch { notice = "CSV write failed. Check space and Movies access." }
+    }
+}

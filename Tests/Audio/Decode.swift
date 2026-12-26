@@ -23,6 +23,14 @@ struct OfflineAudio {
             let file = opened!
             defer { AudioFileClose(file) }
             let decoder = CastAudioDecoder(ct: ct)!
+            let feed = RecordingFeed()
+            let monitor = CastAudio(feed: feed)
+            let delivered = DispatchSemaphore(value: 0)
+            monitor.muted = true
+            feed.listen { pcm, timestamp, _ in
+                precondition(pcm.frameLength > 0 && timestamp != nil)
+                delivered.signal()
+            }
             var compressed = [UInt8](repeating: 0, count: 8_192)
             var packet: Int64 = 0
             var buffers = [AVAudioPCMBuffer]()
@@ -36,6 +44,7 @@ struct OfflineAudio {
                 if packets == 0 { break }
                 precondition(err == noErr)
                 let chunk = Data(compressed.prefix(Int(bytes)))
+                if packet < 4 { monitor.push(compressed, length: Int(bytes), ct: ct, timestamp: UInt32(packet)) }
                 guard let pcm = decoder.decode(chunk) else { fatalError("Decode failed \(ct) packet \(packet)") }
                 if buffers.count < 4 { buffers.append(pcm) }
                 for ch in 0..<2 {
@@ -44,6 +53,10 @@ struct OfflineAudio {
                 packet += 1
             }
             let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
+            precondition(delivered.wait(timeout: .now() + 2) == .success)
+            feed.listen(nil)
+            monitor.reset()
+            print("Muted speakers preserved the native recording feed for \(decoder.label).")
             print("\(decoder.label): \(packet) packets, \(samples[0].count) frames, \(String(format: "%.1f", ms)) ms")
             precondition(abs(samples[0].count - 88_200) < 4_096)
             let format = buffers[0].format

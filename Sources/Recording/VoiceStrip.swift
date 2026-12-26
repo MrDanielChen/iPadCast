@@ -5,6 +5,7 @@ import Foundation
 struct VoiceSettings: Equatable, Codable {
     var denoise = true
     var isolation = 0.35
+    var expansionFloor = -42.0
     var lowCut = true
     var equalize = true
     var low = -1.5
@@ -16,7 +17,8 @@ struct VoiceSettings: Equatable, Codable {
     var gain = 9.0
 
     static var singing: Self {
-        Self(isolation: 0.12, lowCut: false, low: -1, mid: 1, high: 1, threshold: -20, ratio: 2, gain: 7)
+        Self(isolation: 0.12, expansionFloor: -50, lowCut: false, low: -1, mid: 1, high: 1,
+             threshold: -20, ratio: 2, gain: 7)
     }
 
     mutating func bypass() {
@@ -32,7 +34,7 @@ struct VoiceSettings: Equatable, Codable {
 
 /// Audio EQ Cookbook shelving filters with slope 1 and a broad presence band.
 /// The delay registers use double precision to keep the low shelf stable.
-private struct Biquad {
+struct Biquad {
     enum Band { case lowCut, bass, presence, treble }
     let b0, b1, b2, a1, a2: Double
     private var z1 = 0.0
@@ -94,6 +96,8 @@ final class VoiceStrip {
     private var cut = Biquad(.lowCut, 75, 0)
     private var presenceHold = 0
     private var noiseGain: Float = 1
+    private var speechHold = 0
+    private var expansion: Float = 1
     private var low, mid, high: Biquad
     private let settings: VoiceSettings
     private var envelope: Float = 0
@@ -119,6 +123,7 @@ final class VoiceStrip {
     func render(_ mic: [Float], next: [Float]) -> [Float] {
         precondition(mic.count == Self.frames && next.count == Self.frames)
         var output = mic
+        var nextExpansion: Float = 1
         if let state {
             func suppress(_ samples: [Float]) -> Float {
                 let pcm = samples.map { min(1, max(-1, $0)) * 32768 }
@@ -135,11 +140,25 @@ final class VoiceStrip {
                 output[i] *= noiseGain + (end - noiseGain) * Float(i + 1) / Float(output.count)
             }
             noiseGain = end
+            // A short click can look like speech to the network. Reference
+            // both frames to the measured voice level. Open before a word,
+            // hold for 120 ms and fade gently instead of cutting to silence.
+            func energy(_ block: [Float]) -> Double {
+                Double(block.reduce(Float(0)) { $0 + $1 * $1 }) / Double(block.count)
+            }
+            let level = 10 * log10(max(1e-10, max(energy(mic), energy(next))))
+            if level >= settings.expansionFloor + 3 { speechHold = 12 }
+            else if speechHold > 0 { speechHold -= 1 }
+            let amount = min(1, max(0, (settings.expansionFloor + 3 - level) / 7))
+            let depth = min(32, max(0, settings.isolation * 88))
+            let quiet: Float = speechHold > 0 ? 1 : Float(pow(10, -depth * amount / 20))
+            nextExpansion = quiet >= expansion ? quiet : expansion + 0.25 * (quiet - expansion)
         }
         for i in output.indices {
             var sample = mic[i]
             if state != nil {
                 sample += Float(min(1, max(0, settings.isolation))) * (output[i] / 32768 - sample)
+                sample *= expansion + (nextExpansion - expansion) * Float(i + 1) / Float(output.count)
             }
             if settings.lowCut { sample = Float(cut.step(Double(sample))) }
             if settings.equalize {
@@ -155,6 +174,7 @@ final class VoiceStrip {
             }
             output[i] = sample * volume
         }
+        expansion = nextExpansion
         return output
     }
 }
