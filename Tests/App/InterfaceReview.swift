@@ -1,0 +1,347 @@
+import AppKit
+import SwiftUI
+
+// This executable replaces Engine.swift and Pairing.swift at compile time.
+// It can't start a receiver or read a Mac's actual name or pairing information.
+func macName() -> String { "Studio Mac" }
+
+@MainActor
+final class Engine: ObservableObject {
+    let mirror = MirrorLayer(feed: RecordingFeed())
+    let audio = CastAudio()
+    let camera = VirtualCamera(frames: nil)
+    var canSharePicture: Bool { false }
+    var name = macName()
+    var options = Options(customName: macName())
+    let link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
+    var status = "Ready to mirror"
+    var ready = true
+    @Published var pin = ""
+    var metrics = Metrics()
+    var active = false
+    var testing = false
+    var enabled = true
+    var fallback = false
+    var videoAvailable = true
+    var canShowTestCard: Bool { !active && pin.isEmpty }
+    var muted = false
+    var recordingBuffer = false
+
+    func toggle() { enabled.toggle() }
+    func toggleTest() { testing.toggle() }
+    func apply(_ next: Options) { options = next }
+}
+
+@main @MainActor
+struct ReviewRunner {
+    static func main() {
+        setbuf(stdout, nil)
+        if CommandLine.arguments.contains("--window") {
+            print("Starting the SwiftUI window review")
+            ReviewApp.main()
+            return
+        }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            do {
+                let review = try InterfaceReview()
+                try await review.run(port: Int(CommandLine.arguments[2])!)
+                NSApp.terminate(nil)
+            } catch {
+                fatalError("Interface review failed: \(error)")
+            }
+        }
+        app.run()
+    }
+}
+
+final class ReviewDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        // Direct execution from a test runner may not send the launch event
+        // that normally opens the first window. Use the app's own Window menu.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            guard !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) else { return }
+            if let menu = NSApp.windowsMenu, let item = menu.item(withTitle: "iPadCast") {
+                menu.performActionForItem(at: menu.index(of: item))
+            } else {
+                _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
+            }
+        }
+    }
+}
+
+/// Keep the system window separate from the fixed-size content checks.
+@MainActor
+struct ReviewApp: App {
+    @NSApplicationDelegateAdaptor(ReviewDelegate.self) private var delegate
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.scenePhase) private var phase
+    @StateObject private var shell = Engine()
+    @State private var presentation = MirrorPresentation()
+    @State private var started = false
+    private let review = try! InterfaceReview()
+
+    var body: some Scene {
+        Window("iPadCast", id: "mirror") {
+            MainView(presentation: $presentation)
+                .environmentObject(shell).environmentObject(review.timer).environmentObject(review.recorder)
+                .environmentObject(review.language).environmentObject(review.updates)
+                .environment(\.locale, review.language.locale)
+                .task {
+                    guard !started else { return }
+                    started = true
+                    print("The test mirror is visible")
+                    do {
+                        try await review.window(shell, presentation: $presentation)
+                        NSApp.terminate(nil)
+                    } catch {
+                        fatalError("Interface review failed: \(error)")
+                    }
+                }
+        }
+        .mirrorWindowStyle()
+        .onChange(of: phase, initial: true) { _, _ in
+            if !started { openWindow(id: "mirror") }
+        }
+    }
+}
+
+@MainActor
+struct InterfaceReview {
+    let engine = Engine()
+    let recorder: LocalRecorder
+    let obs: OBSController
+    let timer: OBSController
+    let updates: UpdateChecker
+    let language: Language
+    let output: URL
+    private let preferenceSuite = "iPadCast.Review.\(UUID())"
+    private var code: String { language.locale.identifier }
+
+    init() throws {
+        let args = CommandLine.arguments
+        let directory = URL(fileURLWithPath: args[1])
+        output = URL(fileURLWithPath: args[3])
+        let translations = URL(fileURLWithPath: args[4])
+        recorder = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
+        obs = OBSController(markerDirectory: directory)
+        timer = OBSController(markerDirectory: directory)
+        let info = try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: translations.deletingLastPathComponent().appendingPathComponent("Info.plist")),
+            format: nil) as! [String: Any]
+        updates = UpdateChecker(installedVersion: info["CFBundleShortVersionString"] as! String)
+        language = Language(defaults: UserDefaults(suiteName: preferenceSuite)!,
+                            translationURL: translations, preferredLanguages: ["en"])
+    }
+
+    func window(_ shell: Engine, presentation: Binding<MirrorPresentation>) async throws {
+        defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
+        try await wait("mirror window") { shell.mirror.surface?.window != nil }
+        let window = shell.mirror.surface!.window!
+        window.makeKeyAndOrderFront(nil)
+        func capture(_ name: String) async throws {
+            try await Task.sleep(for: .milliseconds(500))
+            guard let frame = window.contentView?.superview, frame.window === window else {
+                fatalError("Expected the review window's own frame")
+            }
+            try save(frame, name: name)
+        }
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            try await capture("window")
+        }
+        language.choice = "en"
+        presentation.wrappedValue.toggleInspector()
+        try await capture("tools")
+        window.setContentSize(NSSize(width: 480, height: 390))
+        try await capture("tools-compact")
+        precondition(presentation.wrappedValue.showsInspector)
+        shell.pin = "0427"
+        try await capture("pairing-compact")
+        precondition(!presentation.wrappedValue.showsInspector, "The inspector obscured the pairing code")
+        shell.pin = ""
+    }
+
+    func run(port: Int) async throws {
+        defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
+        var open = MirrorPresentation()
+        open.toggleInspector()
+        try await render("idle", 1060, 640, MainView(presentation: .constant(MirrorPresentation())))
+        try await render("idle-compact", 480, 390, MainView(presentation: .constant(MirrorPresentation())), dark: true)
+        engine.name = "Classroom 3 — Projector for the afternoon session"
+        try await render("long-name", 480, 354, ReceiverWelcome())
+        engine.name = macName()
+        engine.status = "Starting receiver"
+        engine.ready = false
+        try await render("loading", 480, 354, ReceiverWelcome())
+        engine.status = "Ready to mirror"
+        engine.ready = true
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            try await render("welcome", 1060, 640, MainView(presentation: .constant(open)))
+            try await render("settings", Preferences.windowSize.width, Preferences.windowSize.height,
+                             Preferences(options: engine.options))
+            try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
+            recorder.movie = false
+            try await render("audio", 328, 640, RecordingView(draft: .constant(RecordingDraft()),
+                                                             external: .constant(false)) {})
+            recorder.movie = true
+            try await render("connection", 328, 540, inspector(), dark: true)
+        }
+        language.choice = "en"
+        try await updateViews()
+        var invalid = RecordingDraft()
+        invalid.port = "70000"
+        try await render("invalid-port", 328, 366, inspector(invalid))
+        try await render("details", 300, nil, StreamDetails())
+        engine.pin = "0427"
+        try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
+        engine.pin = ""
+        engine.ready = false
+        engine.enabled = false
+        engine.status = "Receiver off"
+        try await render("off", 480, 354, ReceiverWelcome())
+        engine.enabled = true
+        engine.ready = true
+        engine.status = "Ready to mirror"
+        // Synthetic stream data for width and truncation checks only.
+        engine.active = true
+        engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
+                                 fps: 29.8, mbps: 12.4, frames: 100)
+        try await render("readout", 480, 36, StreamStatus().font(.callout))
+        engine.metrics.drops = 3
+        engine.metrics.client = true
+        try await render("stream", 300, nil, StreamDetails(), dark: true)
+        try await render("drops", 480, 36, StreamStatus().font(.callout), dark: true)
+        engine.metrics = Metrics()
+        engine.active = false
+
+        timer.startTimer()
+        try await render("timer-empty", 328, 540, inspector().environmentObject(timer), dark: true)
+        timer.mark(.example)
+        try await render("first-marker", 328, 540, inspector().environmentObject(timer), dark: true)
+        timer.mark(.retake)
+        try await render("timer", 328, 540, inspector().environmentObject(timer), dark: true)
+        timer.stopTimer()
+
+        obs.connect(port: port, password: "test")
+        try await wait { obs.connected && obs.inputs.count == 2 }
+        try await render("choose-mic", 480, 560, MicrophoneView(input: obs.microphone))
+        obs.select("Course mic", for: obs.microphone)
+        obs.select("iPad capture", for: obs.iPadAudio)
+        try await wait { obs.microphone.syncOffset == -20 && obs.iPadAudio.syncOffset == 0
+            && obs.microphone.reading.db != nil && obs.iPadAudio.reading.db != nil }
+        var draft = RecordingDraft()
+        draft.microphone.updateOffset(input: obs.microphone.session, milliseconds: -20)
+        draft.microphone.expanded = true
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            let dark = locale == "zh-HK"
+            try await render("sound", 328, 785, inspector(draft), dark: dark)
+            try await render("microphone", 480, 560,
+                             MicrophoneView(input: obs.microphone), dark: dark)
+        }
+        language.choice = "en"
+        let initial = try await obs.readMicrophone()
+        var preset = initial.settings
+        preset.speechPreset(available: initial.available)
+        _ = try await obs.applyMicrophone(preset, to: initial)
+        try await wait { obs.microphone.reading.db != nil }
+        try await render("speech-preset", 480, 560, MicrophoneView(input: obs.microphone), dark: true)
+        obs.startRecording()
+        try await wait { obs.recording }
+        obs.mark(.example)
+        try await wait { obs.message == "OBS accepted the chapter" }
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            try await render("recording", 328, 640, inspector(), dark: locale != "zh-Hans")
+        }
+        obs.togglePause()
+        try await wait { obs.paused }
+        language.choice = "en"
+        try await render("paused", 328, 366, inspector())
+        obs.disconnect()
+    }
+
+    // Use an isolated checker with a simulated release. Exercise both actions
+    // without a network request, saving a package or opening Installer.
+    private func updateViews() async throws {
+        let sample = UpdateChecker(installedVersion: "0.2.4")
+        let digest = String(repeating: "ab", count: 32)
+        let package = "iPadCast-macOS-arm64.pkg"
+        await sample.check { req in
+            let json = """
+            {"tag_name":"v0.2.5","draft":false,"prerelease":false,
+             "assets":[{"name":"\(package)","state":"uploaded","digest":"sha256:\(digest)"}]}
+            """
+            return (Data(json.utf8), HTTPURLResponse(url: req.url!, statusCode: 200,
+                                                   httpVersion: nil, headerFields: nil)!)
+        }
+        guard case .available(let release) = sample.state, release.hasInstaller else {
+            fatalError("Missing installer controls in the Settings fixture")
+        }
+        for state in ["download", "install"] {
+            if state == "install" {
+                await sample.download { _ in URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent(package) }
+                guard case .ready = sample.transfer else { fatalError("Expected installer actions") }
+            }
+            for locale in ["en", "zh-HK", "zh-Hans"] {
+                language.choice = locale
+                try await render(state, Preferences.windowSize.width, Preferences.windowSize.height,
+                                 Preferences(options: engine.options).environmentObject(sample), dark: locale == "zh-HK")
+            }
+        }
+        language.choice = "en"
+    }
+
+    private func inspector(_ draft: RecordingDraft = RecordingDraft()) -> some View {
+        RecordingView(draft: .constant(draft), external: .constant(true)) {}
+    }
+
+    private func wait(_ state: String = "simulated OBS", until ready: () -> Bool) async throws {
+        for _ in 0..<100 {
+            if ready() { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        fatalError("Timed out waiting for \(state)")
+    }
+
+    // Render only our own view hierarchy. Never copy pixels from the screen.
+    private func render<Content: View>(_ name: String, _ width: CGFloat, _ height: CGFloat?,
+                                       _ content: Content, dark: Bool = false) async throws {
+        let root = content
+            .frame(width: width, height: height)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environmentObject(engine).environmentObject(obs).environmentObject(language).environmentObject(updates)
+            .environmentObject(recorder)
+            .environment(\.locale, language.locale)
+            .environment(\.colorScheme, dark ? .dark : .light)
+        let host = NSHostingView(rootView: root)
+        let size = NSSize(width: width, height: height ?? host.fittingSize.height)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless],
+                              backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil); window.close() }
+        try await Task.sleep(for: .milliseconds(350))
+        let bounds = host.bounds
+        precondition(abs(bounds.width - width) < 1 && abs(bounds.height - size.height) < 1)
+        try save(host, name: name)
+    }
+
+    private func save(_ host: NSView, name: String) throws {
+        host.layoutSubtreeIfNeeded()
+        let bounds = host.bounds
+        let bitmap = host.bitmapImageRepForCachingDisplay(in: bounds)!
+        host.cacheDisplay(in: bounds, to: bitmap)
+        let data = bitmap.representation(using: .png, properties: [:])!
+        let file = "\(name)-\(code).png"
+        try data.write(to: output.appendingPathComponent(file))
+        print("\(file) \(bitmap.pixelsWide) × \(bitmap.pixelsHigh)")
+    }
+}

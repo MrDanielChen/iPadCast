@@ -4,10 +4,10 @@
 
 ![iPadCast mirroring a blue wave from an iPad to a MacBook](Docs/Images/iPadCast.png)
 
-Mirror an iPad on a Mac for presentations, teaching or everyday use. The Mac
-displays the AirPlay stream and plays supported iPad audio. For recording,
-iPadCast also publishes the full decoded picture to Syphon and offers an
-optional OBS controller.
+Mirror an iPad on a Mac for presentations, teaching or everyday use.
+iPadCast records the iPad picture, its sound and a Mac microphone
+directly. You can also record a voice-only WAV with no iPad connected.
+OBS remains optional.
 
 <details>
 <summary><strong>Watch iPadCast in 48 seconds</strong></summary>
@@ -16,7 +16,9 @@ https://github.com/user-attachments/assets/0a7dd4b3-6734-484b-a886-2367d970920e
 
 [Download the 4K demo](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-en.mp4) (MP4, 149 MB)
 
-Sample lesson and marker times. OBS saves the recording.
+The demo and [lesson screenshot](Docs/Images/Lesson-en.png) show the
+optional OBS workflow in an earlier version, with sample stream data and
+marker times.
 
 </details>
 
@@ -33,10 +35,16 @@ before updating. You only need one of the two downloads.
 iPadCast checks GitHub for the latest stable release at launch. Choose
 **iPadCast → Check for Updates…** to check again. If a newer version is
 available, click **Update…** in the idle window or open Settings. Use
-**Release Notes** to review the changes and checksums, then **Download Update**
-to download the installer in your browser. Quit iPadCast before installing.
+**Release Notes** to review the changes and checksums. Starting with 0.2.5,
+**Download Update** saves a verified installer in Downloads. Choose **Quit & Install…**
+to open macOS Installer when you finish recording. Versions 0.2.3 and 0.2.4 open
+the download in your browser. Quit iPadCast and open the PKG yourself on those versions.
 
-OBS and developer tools are optional for mirroring. The installer is unsigned.
+If GitHub’s API fails, 0.2.5 checks the public release page. When no verified
+installer is available, use **View Release on GitHub**. You can always get the
+[latest stable version](https://github.com/MrDanielChen/iPadCast/releases/latest) directly.
+
+The packaged app can mirror and record without OBS or developer tools. The installer is unsigned.
 The app in both downloads is signed ad hoc. Neither download is notarized,
 so macOS may block it. Check the SHA-256 checksum on the release page and
 read [Apple’s first-open guidance](https://support.apple.com/en-us/102445)
@@ -70,29 +78,32 @@ Mac from Screen Mirroring. A live wireless presentation continues if you
 plug the cable back in. Choose **Wi-Fi only** before connecting if you
 expect to move around with the iPad. **USB only** disables wireless fallback.
 
-## A lesson in iPadCast
+## Mark a lesson
 
-![A graph of a tangent line beside the timer and three markers in iPadCast](Docs/Images/Lesson-en.png)
+Press **⇧⌘R** to open the recording tools and start a recording in iPadCast.
+Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
+iPadCast saves the markers as a CSV beside your recording.
 
-Start the marker timer. Press **⌥⌘1** when you begin an example and
-**⌥⌘2** when you need a retake. The timer saves timestamps to CSV even
-when OBS is disconnected. To save a video, start recording in OBS.
-
-*This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
-statistics and example timestamps. The panel’s appearance varies by macOS version.*
+For timestamps alone, choose **OBS & Timer → Start Marker Timer** while
+disconnected from OBS. With OBS connected, the timer starts when OBS
+begins recording. In either mode of the OBS tools, click a marker to copy
+its timecode or **Show CSV** to locate the file in Finder.
 
 ## Controls
 
-In the 0.2 interface, click the receiver name to open Settings. Use the
-info button for stream details or the idle test card. Mute, pin and
-full-screen buttons appear when a picture arrives. The rightmost toolbar
-button opens recording tools. The inspector slides beside the picture in
-wide windows and overlays it in narrow ones. Closing and reopening the
-panel preserves the preflight checklist for the current session.
+Click the receiver name while waiting for an iPad, or press **⌘,** at any
+time to open Settings. Use the info button for **Stream Details** and the
+idle test card. Mute, pin and full-screen controls appear with the picture.
+
+The rightmost toolbar button opens the recording tools beside the picture
+in wide windows or over it in narrow ones. The clock and recording controls
+stay visible while you scroll. Hiding the tools preserves pending
+connection and audio sync edits for the current session.
 
 | Action | Shortcut |
 | --- | --- |
 | Settings | ⌘, |
+| Stream details | ⌘I |
 | Full screen | ⌃⌘F |
 | Hide controls | ⇧⌘H |
 | Always on top | ⇧⌘P |
@@ -103,13 +114,16 @@ panel preserves the preflight checklist for the current session.
 
 The interface follows the system's preferred languages. Settings also offers
 English, Traditional Chinese (Hong Kong) and Simplified Chinese. Changing
-the language alone keeps the current session running.
+the language alone keeps the current session running. Applying changes to
+the receiver name, connection or video settings restarts an enabled receiver
+and disconnects any mirrored iPad.
 
 By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
 enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
-chooses the actual stream. The status bar reports the received dimensions,
-codec, frame rate, video bitrate, decoder drops and Syphon client status.
-Static pages can produce very few new frames.
+chooses the actual stream. The status bar adjusts to the window width and
+flags dropped frames. Click the readout for all measurements, including
+resolution, codec, frame rate, bitrate and Syphon status. Static pages can
+produce very few new frames.
 
 ## Use the mirror as a camera
 
@@ -124,26 +138,36 @@ select **iPadCast Camera** and a separate microphone. The camera fits the
 whole picture into 1080p at 30 fps. Use **Mirror → Stop Virtual Camera**
 to stop sharing. If the mirror disconnects, start sharing again manually.
 
-## Recording
+## Recording in iPadCast
 
-In OBS add a Syphon client source and select **iPadCast**. The video feed
-excludes the Mac window, controls and warnings. OBS writes the recording.
-The tested video configuration uses OBS 33.0.3 with OpenGL.
+1. Select **Audio recording…** on the welcome screen for a mic test, or use
+   **⇧⌘R** for all tools. Choose **iPad video** for a MOV or
+   **Audio only** for a WAV. Audio only works with just your Mac and a mic.
+2. Select the microphone and **Speech** or **Singing**. **Check & tune mic**
+   requests permission, measures two quiet seconds, then takes five seconds
+   of your normal speaking or singing. Compare **Original** with **Tuned**.
+   Use **Undo** to restore the previous settings. You can adjust isolation,
+   low cut, three-band EQ, the compressor and gain under **Voice processing**.
+3. Turn **iPad audio** on if needed. Play a clip during **Test iPad**. Muting
+   the speakers prevents feedback while iPadCast still records that source.
+   Select **Mic off** to record iPad audio by itself.
+4. Check **Save to**. Enable **Save separate WAVs** if you also want the
+   original inputs before effects and volume changes. Choose **Start Recording**.
+   Use **⌥⌘P** to pause or resume.
+   **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
+   first 30 seconds of audio. Use **Play** to hear the take and **Show in
+   Finder** to locate it. The default folder is `~/Movies/iPadCast`.
 
-**Sound in the current source build**
+The MOV contains the decoded iPad image in H.264, without the Mac desktop
+or controls. Both formats use a 48 kHz, 24-bit PCM stereo mix. For a first
+test, speak while playing a short iPad clip and check timing by ear.
+[Audio routing and checks](AUDIO.md) explains what the meters measure.
 
-1. In OBS use **Audio Input Capture** for your mic and **macOS Audio Capture**
-   for iPadCast. Wear headphones and keep iPadCast unmuted.
-2. Press **⇧⌘R** and connect to OBS WebSocket on this Mac. Open **Sound →
-   Mic setup…**, choose the OBS source and physical device, then try **Speech
-   preset** for noise reduction, three-band EQ and compression.
-3. Click **Apply and check**. Stay quiet for two seconds, then speak for five.
-   Test the iPad separately. Record a short sample, then click **Verify
-   recording…** to check the first 30 seconds of each saved audio track.
+## Optional OBS recording
 
-The controller also offers separate sync offsets, recording and disk alerts,
-a checklist and chapter markers with a CSV backup. The standalone marker timer
-works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
+Press **⇧⌘R** and choose **OBS & Timer** to control OBS on this Mac.
+In this mode, OBS saves the video. The [OBS setup guide](OBS.md) covers
+Syphon, microphone setup, audio sync, recording alerts and chapter markers.
 
 ## Drawing on iPad
 
@@ -159,9 +183,9 @@ Double-click the mirror to hide the controls while you draw. Double-click again 
 
 Use macOS 14 or later, a Metal-capable Mac, the macOS Command Line Tools
 with Swift 6 and a local OBS installation containing Syphon.framework.
-The build downloads pinned receiver sources, verifies their checksums
+The build downloads pinned receiver and RNNoise sources, verifies their checksums
 and compiles them under `.build/`. The first build needs internet access.
-The resulting app embeds Syphon and can mirror without OBS running.
+The resulting app embeds Syphon and can mirror and record without OBS installed.
 
 For native Liquid Glass and the new window corners, use the macOS 26 SDK
 with Swift 6.2 or later. Check the active SDK with `xcrun --show-sdk-version`.
@@ -183,7 +207,8 @@ on the build Mac. For an alternative framework directory, set
 Run `Scripts/test.sh` in a logged-in graphical session with Python 3.10+,
 aiohttp, FFmpeg with libx264 and libx265, ffprobe and OBS 33.0.3 in
 Applications. Tests cover routing, pairing persistence, languages, local
-receiver sockets, audio decoding, simulated OBS control, VideoToolbox,
+receiver sockets, audio decoding, voice calibration, native MOV and WAV
+recording, simulated OBS control, VideoToolbox,
 Syphon, the actual OBS Syphon plugin and app signatures.
 
 For a sender-side test, run

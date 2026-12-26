@@ -13,6 +13,8 @@ import Foundation
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             precondition(fields.count == 3 && fields.allSatisfy { !$0.isEmpty }, "Invalid row: \(line)")
             precondition(rows[fields[0]] == nil, "Duplicate key: \(fields[0])")
+            let placeholders = fields.map { $0.components(separatedBy: "{}").count - 1 }
+            precondition(Set(placeholders).count == 1, "Inconsistent placeholders: \(line)")
             rows[fields[0]] = fields
         }
 

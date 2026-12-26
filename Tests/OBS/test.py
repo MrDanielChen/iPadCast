@@ -160,10 +160,15 @@ class Mock:
                 result = dict(inputAudioSyncOffset=self.offset[args["inputName"]])
             elif cmd == "SetInputAudioSyncOffset":
                 name = args["inputName"]
-                assert args["inputAudioSyncOffset"] == (83 if name == MIC else -180)
-                self.offset[name] = args["inputAudioSyncOffset"]
-                if name == MIC:
-                    self.quiet_until = time.monotonic() + 2
+                target = args["inputAudioSyncOffset"]
+                if name == MIC and target == 84:
+                    # A successful response alone doesn't prove the offset changed.
+                    self.offset[name] = -21
+                else:
+                    assert target == (83 if name == MIC else -180)
+                    self.offset[name] = target
+                    if name == MIC:
+                        self.quiet_until = time.monotonic() + 2
             elif cmd == "StartRecord":
                 self.starts += 1
                 self.started = time.monotonic()

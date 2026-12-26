@@ -9,7 +9,9 @@ final class MirrorLayer: @unchecked Sendable {
     // During a Spaces transition NSApp.mainWindow can change or be nil.
     @MainActor weak var surface: NSView?
     private var format: CMVideoFormatDescription?
-    init() {
+    private let feed: RecordingFeed
+    init(feed: RecordingFeed) {
+        self.feed = feed
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = NSColor.black.cgColor
     }
@@ -17,6 +19,7 @@ final class MirrorLayer: @unchecked Sendable {
     // Called on the serial video queue.
     func show(_ image: CVPixelBuffer) {
         cameraFrames?.set(image)
+        feed.show(image)
         let renderer = layer.sampleBufferRenderer
         if renderer.requiresFlushToResumeDecoding || renderer.status == .failed { renderer.flush() }
         guard renderer.isReadyForMoreMediaData else { return }
@@ -39,6 +42,7 @@ final class MirrorLayer: @unchecked Sendable {
     // Called after LCVideoReset has drained the video queue.
     func clear() {
         cameraFrames?.set(nil)
+        feed.clear()
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
     }
 }

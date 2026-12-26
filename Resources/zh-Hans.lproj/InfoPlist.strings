@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "允许 iPad 发现这台 Mac，并通过 USB 或 Wi-Fi 投送屏幕画面和音频。";
+"NSMicrophoneUsageDescription" = "iPadCast 会使用你选择的麦克风，在这台 Mac 上检查声音并录制音频。";

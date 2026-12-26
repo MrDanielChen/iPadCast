@@ -1,8 +1,44 @@
-# Mirrored iPad audio
+# Recording and audio
+
+## Recording inside iPadCast
+
+Use **Audio recording…** on the welcome screen for a microphone test, or **⇧⌘R** for all recording tools. The packaged app records directly on your Mac. It does not need OBS, a virtual audio device or permission to record the Mac screen.
+
+1. Choose **iPad video** for an H.264 MOV or **Audio only** for a WAV. Select your physical microphone or the current system default. **Mic off** skips microphone access. When using a mic, macOS will ask for permission on the first check or recording.
+2. Choose **Speech** for a lesson or **Singing** for sustained notes. Use **Check & tune mic** at your normal working distance. Stay quiet for two seconds. Speak or sing at your normal level for five seconds, including a louder phrase.
+3. Compare **Original** and **Tuned**. Matching the playback volume reduces the louder preview to the quieter clip's RMS over the five-second voice interval. Turn this off to compare actual output levels. Adjust **Voice processing** to preview the same phrase again. **Undo** restores the settings from before the check. A usable check applies the settings to subsequent takes.
+4. For tablet audio, enable **iPad audio**. Play a representative clip during **Test iPad**. Speaker mute affects local monitoring. You can record an iPad soundtrack while the Mac speakers are muted. Turn the source off in the inspector to exclude it from the mix. The mic is never sent to the speakers during capture.
+5. Choose a destination under **Save to**. **Normalize mix to −16 LUFS** is on by default. It sets the loudness of the entire stereo recording after capture and limits true peaks to −1 dBTP. Turn it off to keep manual mix levels. For editing, **Save separate WAVs** also writes each selected source beside the mix. Mic is mono and iPad is stereo. These originals include sound before effects and volume changes, so they may include background conversations. The option is off on launch.
+6. Record a short test, pause and resume if needed, then **Stop and save**. Check the meters, replay it and use **Show in Finder**. Compare a few visible taps with their sound in your editor. When using the separate WAVs in an edit, align their starts with the movie and mute the corresponding mix to avoid doubling.
+
+A mic check keeps a short sample in memory for comparison. Closing the panel, changing devices, starting a new check or recording, and quitting release it. Preferences include device selection, processing and destination. Audio processing runs locally. The recorder never uploads audio.
+
+## How the sound check works
+
+The check measures 50 ms windows and compares typical room RMS with the louder portions of the voice. A silent, clipped, interrupted or too-short sample, or a voice too close to the room level, calls for a repeat. Move closer to the mic, change the input gain or lower room noise. A filter cannot restore clipped samples.
+
+- Noise reduction uses the quiet part of the mic check to measure background energy by frequency. It reduces steady hiss even while you speak, then blends in [RNNoise](THIRD-PARTY-voice.md). Isolation controls both stages. The singing preset applies less processing to sustained notes and vibrato. With no saved profile, the filter learns from quiet intervals in the take. For immediate filtering from the first word, run **Check & tune mic** with two quiet seconds before speaking. Repeat after changing microphones or moving rooms. The saved profile contains estimated noise power by frequency, with no playable audio.
+- The optional low cut is at 75 Hz. Measured bass and upper-band energy guide small adjustments to the 150 Hz low shelf, 2.2 kHz presence band and 5 kHz high shelf.
+- The speech preset uses a gentle bass shelf, a small presence lift and soft-knee compression. The compressor threshold follows the voice level. Its ratio depends on the difference between peak and typical voice level. The app runs the actual effects, estimates makeup gain with headroom for peaks, then renders and measures the adjusted sample again. Aim for peaks around −12 to −6 dBFS. Sound check reports sample peaks.
+- Only the mic passes through these effects. iPad sound retains its stereo channels and has its own level. The capture limiter leaves about 2 dB of sample headroom before final loudness adjustment. The optional WAV originals bypass both stages.
+
+## Final loudness
+
+When normalization is on, iPadCast measures the complete mixed program with K weighting, overlapping 400 ms blocks and absolute and relative gates. One gain applies to both channels. A linked limiter controls true peaks with 8× interpolation and a small safety margin. The mic preview uses the same target with the voice on both channels. **Match playback volume** lowers the louder preview for listening. Input meters and the mic check report levels before the final mix adjustment.
+
+On save, the app adjusts the PCM in a temporary copy beside the WAV or MOV, verifies the result and replaces the take. Video packets and timestamps stay unchanged. Allow space for a second copy and wait for saving to finish. If the copy or verification fails, the app keeps the original mix and shows a warning. The **Full mix** reading covers the whole file, separate from the first 30 seconds of signal checks. Clips under 400 ms and silence have no integrated reading. The app avoids boosting material at or below −50 LUFS and prioritizes peak safety if both targets cannot be met.
+
+The recorder writes 48 kHz, 24-bit PCM. Each stereo stream uses about 1.04 GB per hour, each mono stream about 0.52 GB per hour, plus H.264 video if included. A test card can be used as a video source when a physical iPad is unavailable. The recording excludes Mac controls and status overlays.
+
+The recorder samples the current decoded picture and aligns both audio inputs to a monotonic sample timeline. It commits audio about 200 ms behind the live edge to absorb short bursts without moving the saved audio timestamps. RTP gaps preserve missing time. A new segment on resume excludes paused time. The MOV keeps its initial canvas if the iPad rotates. A source disconnect ends the take. Stop normally so the writer can finish its header.
+
+After saving, iPadCast checks up to the first 30 seconds of the mix for silent, clipped, low or unusually brief signals. It separately flags an enabled input that never registered sound during capture. **Verify Recording…** also checks a file you choose. A successful signal check does not establish intelligibility, sync or absence of room echo. Listen to confirm those.
+
+## Optional OBS routing
 
 iPadCast plays supported iPad audio on the Mac’s current output device. The local mute control clears pending audio and leaves system volume unchanged. No microphone access is needed for this playback path.
 
-Syphon sends video. In OBS 30 or newer, add **macOS Audio Capture** and select the iPadCast application. Use headphones to keep speaker sound out of the mic. Keep iPadCast unmuted so the app capture receives audio. For a microphone, add **Audio Input Capture** in OBS, connect with **⇧⌘R**, then open **Sound → Mic setup…**. See [OBS setup and sound checks](OBS.md) for device selection, noise reduction, EQ, compression and file verification.
+Syphon sends video. In OBS 30 or newer, add **macOS Audio Capture** and select the iPadCast application. Use headphones to keep speaker sound out of the mic. Keep iPadCast unmuted so the app capture receives audio. For a microphone, add **Audio Input Capture** in OBS, choose **⇧⌘R → OBS & Timer** and connect, then open **Sound → Mic Setup…**. See [OBS setup and sound checks](OBS.md) for device selection, noise reduction, EQ, compression and file verification.
 
 ## Audio path
 
@@ -16,20 +52,22 @@ The receiver hands each compressed audio access unit to a serial worker. Apple's
 
 The AAC decoder uses a complete MPEG-4 elementary stream descriptor. Passing raw AudioSpecificConfig bytes directly to AudioConverter can return `!dat`. Apple Lossless uses the 24-byte configuration with a 352-frame block size.
 
-## Playback timing
+## Speaker and OBS playback timing
 
 | Setting | Pending packets | Startup target | Queue limit |
 | --- | --- | --- | --- |
 | Normal playback | 8 | 960 frames (22 ms) | 4608 frames (104 ms) |
 | Buffer iPad audio for recording | 52 | 8820 frames (200 ms) | 17640 frames (400 ms) |
 
-Normal playback is the default. Toggle **Buffer iPad audio for recording** in the recording tools before a take to absorb short network stalls. Changing the setting clears queued sound. It stays in effect for the session, including an OBS reconnect. Starting and stopping recording does not change the delay. Use **Sync…** on the iPad source to correct any measured offset. A short sound can start at the startup deadline even if the buffer never fills.
+Normal playback is the default. Toggle **Buffer iPad audio for recording** in the OBS tools before a take to absorb short network stalls. Changing the setting clears queued sound. It stays in effect for the session, including an OBS reconnect. Starting and stopping recording does not change the delay. Use **Sync** on the iPad source to correct any measured offset. A short sound can start at the startup deadline even if the buffer never fills.
 
 The receiver passes RTP timestamps through to playback. After a missing packet, it waits for retransmission while less than 150 ms of later media has accumulated, with a fallback limit of 24 sequence slots. This measures buffered media, so it cannot make sound arrive during a network outage. Without a resend channel it proceeds to the next available packet.
 
 With recording buffering enabled, short timestamp gaps up to 200 ms are filled with silence and a brief ramp at each edge when the queue still has room and audio in it. A rate adjustment of at most ±0.1% compensates for slow clock drift based on average queue depth. Bursts beyond the limits can still drop packets. Actual latency depends on the sender, network and output device. Playback does not lock to video timecodes. The app releases the output device after a quiet interval with no incoming packets.
 
 ## Offline checks
+
+On macOS, `Scripts/test.sh --headless` checks the native effects and calibration, writes WAV and MOV files with synthetic PCM, decodes their picture and audio, and verifies the mono mic and stereo iPad frequencies. It exercises pause, rotation, disconnect, marker saving and quit while paused. These checks require no microphone or recording permission.
 
 Run `python3 Tests/Audio/test.py` with macOS Command Line Tools. The test generates two seconds of stereo sine waves at 440 and 660 Hz in a temporary directory. Apple's `afconvert` encodes three CAF files. The Swift test checks decoding, mute, reset, both playback modes and WAV levels in offline mode. If FFmpeg is installed, it also checks a video without audio and three MOV tracks including one with sound only after 30 seconds. It never sends sound to the speakers.
 

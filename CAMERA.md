@@ -2,8 +2,8 @@
 
 **iPadCast Camera** sends the iPad picture to apps with a camera picker.
 You can use it with OBS closed or uninstalled. It requires the separate
-Apple-signed build described below. The regular ad hoc PKG and ZIP contain
-the mirror and Syphon output only.
+Apple-signed build described below. The regular ad hoc PKG and ZIP support
+mirroring, recording and Syphon output. They omit the camera extension.
 
 ## Start a call
 

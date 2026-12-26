@@ -1,5 +1,5 @@
-Mirror your iPad on your Mac
+Mirror and record on your Mac
 
-This installer puts iPadCast in Applications. It requires a Mac with Apple silicon running macOS 14 or later. You can mirror over USB or Wi-Fi without installing OBS.
+This installer puts iPadCast in Applications. It requires a Mac with Apple silicon running macOS 14 or later. You can mirror over USB or Wi-Fi and record video or audio directly in iPadCast. No OBS installation is needed.
 
 If you are upgrading, quit iPadCast before continuing. The installer updates the copy in Applications and leaves your settings, paired devices and saved markers in place.

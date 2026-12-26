@@ -10,16 +10,27 @@ final class UpdateChecker: ObservableObject {
         let version: String
         let page: URL
         let download: URL?
+        var sha256: String? = nil
+
+        var hasInstaller: Bool { download?.lastPathComponent == "iPadCast-macOS-arm64.pkg" && sha256 != nil }
     }
 
+    enum Problem: Error { case offline, timeout, rateLimited, connection, unavailable, invalid }
+
     enum State: Equatable {
-        case idle, checking, upToDate, available(Release), failed
+        case idle, checking, upToDate, available(Release), failed(Problem)
+    }
+
+    enum DownloadProblem: Error { case network, checksum, save, open }
+    enum Transfer: Equatable {
+        case idle, downloading, ready(URL), verifying, failed(DownloadProblem)
     }
 
     private struct GitHubRelease: Decodable {
         struct Asset: Decodable {
             let name: String
             let state: String
+            let digest: String?
         }
         let tag_name: String
         let draft: Bool
@@ -27,9 +38,19 @@ final class UpdateChecker: ObservableObject {
         let assets: [Asset]?
     }
 
+    private static let api = URL(string: "https://api.github.com/repos/MrDanielChen/iPadCast/releases/latest")!
+    private static let base = URL(string: "https://github.com/MrDanielChen/iPadCast/releases/")!
+    static let latestPage = base.appendingPathComponent("latest")
+    // Installing the regular PKG over a camera build removes its system extension.
+    // Use the same selection for GitHub's API and its checksum manifest.
+    private var packages: [String] {
+        cameraEnabled ? ["iPadCast-Camera-macOS-arm64.zip"] : ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
+    }
+
     let installedVersion: String
-    private let cameraEnabled: Bool
+    let cameraEnabled: Bool
     @Published private(set) var state = State.idle
+    @Published private(set) var transfer = Transfer.idle
 
     init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
          cameraEnabled: Bool = false) {
@@ -37,44 +58,115 @@ final class UpdateChecker: ObservableObject {
         self.cameraEnabled = cameraEnabled
     }
 
-    func check(fetch: (URLRequest) async throws -> (Data, URLResponse) = { try await URLSession.shared.data(for: $0) }) async {
-        guard state != .checking else { return }
+    typealias Fetch = (URLRequest) async throws -> (Data, URLResponse)
+
+    func check(fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async {
+        guard state != .checking, transfer != .downloading, transfer != .verifying else { return }
+        let previous = state
         state = .checking
-        let url = URL(string: "https://api.github.com/repos/MrDanielChen/iPadCast/releases/latest")!
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 12)
+        var result: State
+        do {
+            var request = Self.request(Self.api)
+            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            let (data, response) = try await fetch(request)
+            try Self.validate(response)
+            guard response.url == Self.api else { throw Problem.invalid }
+            let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
+            guard !release.draft, !release.prerelease else { throw Problem.invalid }
+            let asset = packages.lazy.compactMap { name in
+                release.assets?.first { $0.name == name && $0.state == "uploaded" }
+            }.first
+            let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? Self.hash(String($0.dropFirst(7))) : nil }
+            result = try compare(tag: release.tag_name, asset: asset?.name, digest: digest)
+        } catch {
+            guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { state = previous; return }
+            let apiError = Self.problem(error)
+            do {
+                // The public stable-release redirect is independent of the anonymous API quota.
+                result = try await publicRelease(fetch: fetch)
+            } catch {
+                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { state = previous; return }
+                result = .failed(apiError == .rateLimited ? apiError : Self.problem(error))
+            }
+        }
+        guard !Task.isCancelled else { state = previous; return }
+        if result != previous { transfer = .idle }
+        state = result
+    }
+
+    private static func request(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         request.httpShouldHandleCookies = false
         request.setValue("iPadCast", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        do {
-            let (data, response) = try await fetch(request)
-            guard (response as? HTTPURLResponse)?.statusCode == 200 else { state = .failed; return }
-            let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
-            state = result(for: release)
-        } catch {
-            state = .failed
+        return request
+    }
+
+    private static func validate(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw Problem.invalid }
+        if http.statusCode == 429 || (http.statusCode == 403 && http.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0") {
+            throw Problem.rateLimited
+        }
+        guard http.statusCode == 200 else { throw Problem.unavailable }
+    }
+
+    private static func problem(_ error: Error) -> Problem {
+        if let problem = error as? Problem { return problem }
+        if error is DecodingError { return .invalid }
+        switch (error as? URLError)?.code {
+        case .notConnectedToInternet: return .offline
+        case .timedOut: return .timeout
+        default: return .connection
         }
     }
 
-    private func result(for release: GitHubRelease) -> State {
-        let tag = release.tag_name
-        let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
-        guard !release.draft, !release.prerelease,
-              let current = Self.components(installedVersion),
-              let latest = Self.components(version) else { return .failed }
-        guard current.lexicographicallyPrecedes(latest) else { return .upToDate }
-
-        // Keep both links on this repository and on the exact version we checked.
-        let base = URL(string: "https://github.com/MrDanielChen/iPadCast/releases/")!
-        let page = base.appendingPathComponent("tag/\(tag)")
-        // Installing an ad hoc update over a signed camera build would
-        // remove its extension and leave the user without camera controls.
-        let packages = cameraEnabled ? ["iPadCast-Camera-macOS-arm64.zip"] :
-            ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
-        let asset = packages.first { name in
-            release.assets?.contains { $0.name == name && $0.state == "uploaded" } == true
+    private func publicRelease(fetch: Fetch) async throws -> State {
+        var request = Self.request(Self.latestPage)
+        request.httpMethod = "HEAD"
+        var (_, response) = try await fetch(request)
+        if let status = (response as? HTTPURLResponse)?.statusCode, [405, 501].contains(status) {
+            request.httpMethod = "GET"
+            (_, response) = try await fetch(request)
         }
-        let download = asset.map { base.appendingPathComponent("download/\(tag)/\($0)") }
-        return .available(Release(version: version, page: page, download: download))
+        try Self.validate(response)
+        let prefix = Self.base.absoluteString + "tag/"
+        guard let final = response.url?.absoluteString, final.hasPrefix(prefix) else { throw Problem.invalid }
+        let tag = String(final.dropFirst(prefix.count))
+        // Validate the entire redirected tag before constructing any further URLs.
+        let result = try compare(tag: tag, asset: nil, digest: nil)
+        guard case .available = result else { return result }
+
+        // Older releases may have no manifest. The release page is still useful.
+        let sums = Self.base.appendingPathComponent("download/\(tag)/SHA256SUMS")
+        guard let (data, response) = try? await fetch(Self.request(sums)),
+              (response as? HTTPURLResponse)?.statusCode == 200, Self.isAssetResponse(response.url),
+              data.count <= 16_384, let text = String(data: data, encoding: .utf8) else { return result }
+        let file = packages[0]
+        let rows = text.split(whereSeparator: \.isNewline).map { $0.split(whereSeparator: \.isWhitespace) }
+            .filter { $0.count == 2 && $0[1] == file }
+        guard rows.count == 1, let digest = Self.hash(String(rows[0][0])) else { return result }
+        return try compare(tag: tag, asset: file, digest: digest)
+    }
+
+    nonisolated static func isAssetResponse(_ url: URL?) -> Bool {
+        guard let url, url.scheme == "https", url.port == nil, url.user == nil, url.password == nil,
+              let host = url.host else { return false }
+        return ["github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"].contains(host)
+    }
+
+    private static func hash(_ text: String) -> String? {
+        guard text.utf8.count == 64, text.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+        return text.lowercased()
+    }
+
+    private func compare(tag: String, asset: String?, digest: String?) throws -> State {
+        let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
+        guard let current = Self.components(installedVersion),
+              let latest = Self.components(version) else { throw Problem.invalid }
+        guard current.lexicographicallyPrecedes(latest) else { return .upToDate }
+        // Ignore server-provided links. Only use this repository, the checked tag and a known filename.
+        let page = Self.base.appendingPathComponent("tag/\(tag)")
+        let download = asset.map { Self.base.appendingPathComponent("download/\(tag)/\($0)") }
+        return .available(Release(version: version, page: page, download: download, sha256: digest))
     }
 
     // Bundle versions may omit trailing zeroes. Compare 0.10 numerically with 0.9.
@@ -87,5 +179,24 @@ final class UpdateChecker: ObservableObject {
             result[index] = value
         }
         return result
+    }
+
+    func download(using fetch: (Release) async throws -> URL) async {
+        guard case .available(let release) = state, release.hasInstaller,
+              transfer != .downloading, transfer != .verifying else { return }
+        transfer = .downloading
+        do { transfer = .ready(try await fetch(release)) }
+        catch { transfer = .failed(error as? DownloadProblem ?? .network) }
+    }
+
+    func install(verify: (URL, Release) async throws -> Void, canQuit: () -> Bool, open: (URL) -> Bool) async {
+        guard case .available(let release) = state, case .ready(let file) = transfer, canQuit() else { return }
+        transfer = .verifying
+        do {
+            // The user may have moved or replaced the file since the original download.
+            try await verify(file, release)
+            transfer = .ready(file)
+            if canQuit() && !open(file) { transfer = .failed(.open) }
+        } catch { transfer = .failed(.checksum) }
     }
 }
