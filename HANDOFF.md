@@ -39,7 +39,7 @@ publication only. Run it again on the target machine before a long take.
   inspector with 12 pt insets and a concentric clip and material. Check
   both appearances, the keyboard focus ring and VoiceOver checkbox roles.
   Test opening the panel twice and toggling presentation mode. Neither
-  should clear the checklist. Avoid applying glass to the mirror.
+  should clear pending sync edits. Avoid applying glass to the mirror.
 - Short local comparison with optimized builds and the same synthetic
   1440p30 test card, inspector closed, receiver discovery disabled.
   Median process CPU and RSS across 15 samples went from 8.6% of one core

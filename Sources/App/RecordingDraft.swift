@@ -5,8 +5,6 @@ import Foundation
 struct RecordingDraft {
     var port = String(OBSSettings.defaultPort)
     var password = ""
-    var checks = Set<Int>()
-    var checklistExpanded = true
     var microphone = SyncDraft()
     var iPad = SyncDraft()
 

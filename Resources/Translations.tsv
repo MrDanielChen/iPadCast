@@ -149,13 +149,6 @@ Apply to OBS	套用至 OBS	应用到 OBS
 Markers	標記	标记
 Show CSV	在 Finder 中顯示 CSV 檔案	显示 CSV 文件
 Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.	標記會存入 CSV 檔案。如要在影片中加入章節，請在 OBS 選用 Hybrid MP4 格式。	标记会保存为 CSV 文件。如需在 OBS 中添加章节，请选择 Hybrid MP4。
-Focus on · notifications hidden	開啟「專注模式」，隱藏通知	已开启专注模式并隐藏通知
-Split View and Stage Manager off	關閉「分割顯示」和「幕前調度」	已关闭分屏和台前调度
-Goodnotes presenter page · 16:9	將 Goodnotes 簡報頁面設為 16:9	Goodnotes 演示者页面为 16:9
-OBS source fits canvas · no filters	將 OBS 來源調至畫布大小，移除濾鏡	OBS 来源已适配画布，未加滤镜
-OBS video fits canvas · no video filters	將 OBS 影像調至畫布大小，不加影像濾鏡	OBS 画面已适配画布，未加视频滤镜
-Check mic, format and free space	檢查咪高峰、錄影格式和磁碟空間	已检查麦克风、录制格式和可用空间
-Preflight	錄影前檢查	录制前检查
 Could not save this Mac’s pairing identity.	未能儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
 Could not remember this iPad. You may need a code next time.	未能儲存這部 iPad 的配對資料。下次連線時，你可能需要再次輸入配對碼。	未能记住这台 iPad，下次可能需要重新输入代码。
 OK	好	好
@@ -174,8 +167,6 @@ Codec	編解碼器	编解码器
 If USB disconnects, this Mac switches to Wi-Fi. You may need to select it again on your iPad.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請在 iPad 上重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。你可能需要在 iPad 上重新选择这台 Mac。
 Connection Settings…	連線設定…	连接设置…
 Close recording tools	關閉錄影工具	关闭录制工具
-Expanded	已展開	已展开
-Collapsed	已收合	已折叠
 On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。
 Sound	聲音	声音
 Mic setup…	設定咪高峰…	麦克风设置…
@@ -313,7 +304,6 @@ Dismiss Warning	關閉提示	关闭提醒
 Elapsed time	已過時間	已用时间
 Enter Full Screen	進入全螢幕	进入全屏
 Exit the test card to start recording.	請先關閉測試圖，然後開始錄影。	请先退出测试图，再开始录制。
-Fit the OBS video without filters	將 OBS 影像調至畫布大小，不加影像濾鏡	将 OBS 画面适配画布并移除视频滤镜
 Free space on the recording drive	錄影磁碟的可用空間	录制磁盘的可用空间
 Hide Recording Tools	隱藏錄影工具	隐藏录制工具
 In OBS, enable the WebSocket server in Tools.	在 OBS 的「工具」選單啟用 WebSocket 伺服器。	在 OBS 的“工具”菜单中启用 WebSocket 服务器。
@@ -333,14 +323,11 @@ Ready on Wi-Fi	正等候 Wi-Fi 連線	已准备好通过 Wi-Fi 投屏
 Receiver Settings…	接收器設定…	接收器设置…
 Recent Markers	最近的標記	最近的标记
 Screen Mirroring	螢幕鏡像輸出	屏幕镜像
-Set Goodnotes to present in 16:9	將 Goodnotes 簡報頁面設為 16:9	将 Goodnotes 演示页面设为 16:9
 Show Recording Tools	顯示錄影工具	显示录制工具
 Show stream details	顯示串流資料	显示视频流详情
-Silence notifications with Focus	開啟「專注模式」以靜音通知	开启专注模式以静音通知
 Software Update	軟件更新	软件更新
 This iPad may need a pairing code again next time.	下次連接這部 iPad 時，可能要再次輸入配對碼。	下次连接这台 iPad 时，可能需要再次输入配对码。
 Timecode Copied	已複製時間碼	已复制时间码
-Turn off Split View and Stage Manager	關閉「分割顯示」和「幕前調度」	关闭分屏和台前调度
 USB disconnected. Select this Mac again in Screen Mirroring.	USB 已中斷。請在「螢幕鏡像輸出」中重新選擇這部 Mac。	USB 已断开。请在“屏幕镜像”中重新选择这台 Mac。
 Unmute iPad Audio	取消 iPad 靜音	取消 iPad 静音
 Use Hybrid MP4 or MOV in OBS to save chapters.	如要儲存章節，請在 OBS 選用 Hybrid MP4 或 Hybrid MOV。	如要保存章节，请在 OBS 中选择 Hybrid MP4 或 Hybrid MOV。

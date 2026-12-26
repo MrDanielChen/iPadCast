@@ -90,8 +90,8 @@ idle test card. Mute, pin and full-screen controls appear with the picture.
 
 The rightmost toolbar button opens the recording tools beside the picture
 in wide windows or over it in narrow ones. The clock and recording controls
-stay visible while you scroll. Hiding the tools preserves the preflight
-checklist and pending edits for the current session.
+stay visible while you scroll. Hiding the tools preserves pending
+connection and audio sync edits for the current session.
 
 | Action | Shortcut |
 | --- | --- |
@@ -136,7 +136,7 @@ The tested video configuration uses OBS 33.0.3 with OpenGL.
    Recording…** to check the first 30 seconds of each saved audio track.
 
 The controller also offers separate sync offsets, recording and disk alerts,
-a checklist and chapter markers with a CSV backup. The standalone marker timer
+and chapter markers with a CSV backup. The standalone marker timer
 works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
 
 ## Drawing on iPad

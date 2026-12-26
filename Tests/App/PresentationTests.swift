@@ -89,7 +89,6 @@ import Foundation
         draft.microphone.expanded = true
         draft.iPad.updateOffset(input: UUID(), milliseconds: -180)
         draft.microphone.offset = "83"
-        draft.checks = [0, 3]
         draft.microphone.updateOffset(input: a, milliseconds: -20)
         precondition(draft.microphone.validOffset == 83 && draft.microphone.expanded)
         draft.microphone.updateOffset(input: a, milliseconds: -21)
@@ -103,6 +102,6 @@ import Foundation
         draft.microphone.updateOffset(input: b, milliseconds: nil)
         precondition(draft.microphone.validOffset == nil && draft.microphone.offset.isEmpty)
         draft.microphone.updateOffset(input: b, milliseconds: 0)
-        precondition(draft.microphone.validOffset == 0 && draft.checks == [0, 3])
+        precondition(draft.microphone.validOffset == 0 && draft.iPad.validOffset == -180)
     }
 }

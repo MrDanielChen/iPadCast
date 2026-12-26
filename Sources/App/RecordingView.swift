@@ -56,7 +56,6 @@ struct RecordingView: View {
                                        microphoneSync: $draft.microphone, iPadSync: $draft.iPad)
                     }
                     if obs.active { connection }
-                    checklist
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
@@ -266,36 +265,6 @@ struct RecordingView: View {
                     .frame(maxWidth: .infinity)
             }
             .disabled(obs.connecting)
-        }
-    }
-
-    private var checklist: some View {
-        let items = [loc("Silence notifications with Focus"), loc("Turn off Split View and Stage Manager"),
-                     loc("Set Goodnotes to present in 16:9"), loc("Fit the OBS video without filters"),
-                     loc("Check mic, format and free space")]
-        return DisclosureGroup(isExpanded: $draft.checklistExpanded) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(items.indices, id: \.self) { i in
-                    Toggle(isOn: Binding(get: { draft.checks.contains(i) }, set: { on in
-                        if on { draft.checks.insert(i) } else { draft.checks.remove(i) }
-                    })) {
-                        Text(items[i])
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .toggleStyle(.checkbox)
-                }
-            }
-        } label: {
-            HStack {
-                Text(loc("Preflight")).sectionHeading()
-                Spacer()
-                Text(verbatim: "\(draft.checks.count)/\(items.count)")
-                    .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            .frame(minHeight: 28)
-            .contentShape(Rectangle())
         }
     }
 }
