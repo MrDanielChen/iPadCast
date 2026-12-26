@@ -190,10 +190,12 @@ background RMS before processing and −73.74 dBFS with the RNNoise speech
 preset. Its processed speech peak was −6.67 dBFS. These measurements apply
 to that fixture. Real rooms, voices and devices will differ.
 
-The macOS build, sheets, AVFoundation file reader, physical device
-switching and end-to-end audio capture still need a native run. Use
-`Scripts/test.sh` with OBS and FFmpeg installed. For the live test, use
-a temporary OBS scene collection and an isolated mic source. Compare
+The headless Apple silicon build exercised the AVFoundation reader on a
+generated WAV file and the Swift OBS client against a loopback server.
+The interface review rendered the mic setup views in all three languages.
+Live sheet interaction, device switching and end-to-end capture still
+need a Mac with OBS. Run `Scripts/test.sh` with OBS and FFmpeg installed.
+Use a temporary OBS scene collection and an isolated mic source. Compare
 **Speech Preset** and **Bypass Effects**, switch devices, and check both
 the mixer and saved channels. Temporarily deselect all recording tracks
 fed by one source to verify that the warning appears. Check the narrow

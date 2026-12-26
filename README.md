@@ -72,10 +72,13 @@ expect to move around with the iPad. **USB only** disables wireless fallback.
 
 ## Mark a lesson
 
-Choose **Start Marker Timer**. Press **⌥⌘1** when you begin an example and
-**⌥⌘2** when you need a retake. Click a marker to copy its timecode or
-**Show CSV** to find all markers in Finder. The timer works offline.
-To save a video, start recording in OBS.
+Press **⇧⌘R** to open the recording tools. Without an OBS connection,
+choose **Start Marker Timer**. With OBS connected, the clock starts
+automatically when recording begins.
+
+Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
+Click a marker to copy its timecode or **Show CSV** to find the file in
+Finder. The standalone timer saves markers. Only OBS saves video.
 
 ## Controls
 
