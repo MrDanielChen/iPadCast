@@ -72,6 +72,10 @@ static void stream(void *ctx, const uint8_t *data, int length, int flag) {
     assert(!"unexpected stream in control test");
 }
 
+static void audio(void *ctx, const uint8_t *data, int length, int ct, uint32_t rtp_time) {
+    assert(!"unexpected audio in control test");
+}
+
 static uint64_t number(plist_t dict, const char *key) {
     uint64_t value = 0;
     plist_get_uint_val(plist_dict_get_item(dict, key), &value);
@@ -184,7 +188,7 @@ int main(void) {
     for (int t = 0; t < 12; t++) {
         int wifi = !(t % 2), hevc = !!(t % 4 >= 2);
         int width = widths[t % 3], height = width * 9 / 16, fps = hevc ? 60 : 30;
-        lc_receiver_set_audio(stream);
+        lc_receiver_set_audio(audio);
         assert(!lc_receiver_start("iPadCast Test", width, height, fps, hevc, stream, event, &active, index, wifi));
         assert(active == 2 && ready == t + 1 && names == ready);
         // A cached Bonjour entry should keep working across a route change.

@@ -127,7 +127,12 @@ void lc_receiver_set_audio(LCAudioCallback cb) {
 
 static void audioFrame(void *ctx, raop_ntp_t *clock, audio_decode_struct *audio) {
     if (!atomic_load(&receiver.stopping) && receiver.audio && audio && audio->data && audio->data_len > 0)
-        receiver.audio(receiver.context, audio->data, audio->data_len, audio->ct);
+        receiver.audio(receiver.context, audio->data, audio->data_len, audio->ct, audio->rtp_time);
+}
+
+static void audioFlush(void *ctx) {
+    if (!atomic_load(&receiver.stopping) && receiver.audio)
+        receiver.audio(receiver.context, NULL, 0, 0, 0);
 }
 
 static double initialVolume(void *ctx) { return 0; }
@@ -231,7 +236,7 @@ int lc_receiver_start(const char *name, int width, int height, int fps, int hevc
 
     raop_callbacks_t callbacks = {
         .conn_init = opened, .conn_destroy = closed,
-        .video_process = videoFrame, .audio_process = audioFrame,
+        .video_process = videoFrame, .audio_process = audioFrame, .audio_flush = audioFlush,
         .audio_set_client_volume = initialVolume, .video_set_codec_and_size = codec,
         .video_pause = pauseVideo, .video_resume = resumeVideo, .conn_feedback = ignore,
         .conn_reset = reset, .video_reset = resetVideo, .mirror_video_running = streaming,

@@ -13,10 +13,19 @@ swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.sw
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
 Tests/Receiver/run.sh
+swiftc -swift-version 5 Sources/Audio/PlaybackBuffer.swift Tests/Audio/BufferTests.swift -o .build/test-buffer
+.build/test-buffer
+swiftc -swift-version 5 Sources/Audio/RecordingLevels.swift Tests/Audio/RecordingLevelsTests.swift -o .build/test-levels
+.build/test-levels
+swiftc -swift-version 5 Sources/OBS/{SoundCheck,RecordingTracks}.swift Tests/OBS/SoundCheckTests.swift -o .build/test-sound
+.build/test-sound
+swiftc -swift-version 5 Sources/OBS/OBSMicrophone.swift Tests/OBS/MicrophoneTests.swift -o .build/test-microphone
+.build/test-microphone
 python3 Tests/Audio/test.py
 python3 Tests/OBS/test.py
 # Hosted macOS runners have no Metal device. Keep the GPU checks on by default.
 if [[ "${1:-}" != "--headless" ]]; then
+    Tests/Audio/filters.sh
     BENCHMARK=1 Tests/Video/run.sh
     Tests/Video/obs.sh
 fi

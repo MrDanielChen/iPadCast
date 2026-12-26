@@ -173,3 +173,34 @@
 +            pairing_destroy(raop->pairing);
 +            httpd_destroy(raop->httpd);
 +        }
+--- a/lib/raop_buffer.c
++++ b/lib/raop_buffer.c
+@@ -245,11 +245,19 @@
+     raop_buffer_entry_t *entry = &raop_buffer->entries[raop_buffer->first_seqnum % RAOP_BUFFER_LENGTH];
+-    if (no_resend) {
+-        /* If we do no resends, always return the first entry */
+-    } else if (!entry->filled) {
+-        /* Check how much we have space left in the buffer */
+-        if (entry_count < RAOP_BUFFER_LENGTH) {
+-            /* Return nothing and hope resend gets on time */
+-            return NULL;
+-        }
+-        /* Risk of buffer overrun, return empty buffer */
++    if (!entry->filled) {
++        /* Wait for a resend while less than 150 ms of later audio is
++         * buffered. All supported streams have a 44.1 kHz RTP clock.
++         * The 24-slot ceiling also bounds senders with stuck timestamps. */
++        unsigned short next = raop_buffer->first_seqnum;
++        for (int i = 1; i < entry_count && !entry->filled; i++) {
++            next++;
++            entry = &raop_buffer->entries[next % RAOP_BUFFER_LENGTH];
++        }
++        if (!entry->filled) return NULL;
++        if (!no_resend && entry_count < 24) {
++            raop_buffer_entry_t *last = &raop_buffer->entries[raop_buffer->last_seqnum % RAOP_BUFFER_LENGTH];
++            uint32_t buffered = last->rtp_timestamp - entry->rtp_timestamp;
++            if (buffered < 6615) return NULL;
++        }
++        /* Release the contiguous run in this same dequeue loop. */
++        raop_buffer->first_seqnum = next;
+     }

@@ -24,15 +24,16 @@ final class OBSLink {
 
     private var session: URLSession?
     private var socket: URLSessionWebSocketTask?
-    private var waiting: [String: (sent: Double, completion: Completion)] = [:]
+    private var waiting: [String: (sent: Double, completion: Completion, cancel: (() -> Void)?)] = [:]
+    private var sending: Task<Void, Never>?
     private var started = 0.0
     private var identified = false
     private var wantsMeter = false
     private var password = ""
 
     private var subscriptions: Int {
-        // Inputs, Outputs and optionally InputVolumeMeters (20 Hz).
-        (1 << 3) | (1 << 6) | (wantsMeter ? (1 << 16) : 0)
+        // Inputs, Outputs and optionally Filters and InputVolumeMeters (20 Hz).
+        (1 << 3) | (1 << 6) | (wantsMeter ? (1 << 5) | (1 << 16) : 0)
     }
 
     func open(port: Int, password: String, meter: Bool) {
@@ -77,6 +78,8 @@ final class OBSLink {
         socket.cancel(with: .goingAway, reason: nil)
         session?.invalidateAndCancel()
         session = nil
+        sending = nil
+        for pending in waiting.values { pending.cancel?() }
         waiting.removeAll()
         if let reason { onClose(reason, retry) }
     }
@@ -102,18 +105,31 @@ final class OBSLink {
         if identified { send(3, ["eventSubscriptions": subscriptions]) }
     }
 
-    func request(_ type: String, _ fields: OBSData = [:], completion: @escaping Completion) {
-        guard identified, socket != nil else { return }
+    func request(_ type: String, _ fields: OBSData = [:], cancel: (() -> Void)? = nil, completion: @escaping Completion) {
+        guard identified, socket != nil else { cancel?(); return }
         let id = UUID().uuidString
-        waiting[id] = (ProcessInfo.processInfo.systemUptime, completion)
+        waiting[id] = (ProcessInfo.processInfo.systemUptime, completion, cancel)
         send(6, ["requestType": type, "requestId": id, "requestData": fields])
+    }
+
+    func response(_ type: String, _ fields: OBSData) async -> OBSData? {
+        await withCheckedContinuation { reply in
+            request(type, fields, cancel: { reply.resume(returning: nil) }) { ok, data in
+                reply.resume(returning: ok ? data : nil)
+            }
+        }
     }
 
     private func send(_ op: Int, _ payload: OBSData) {
         guard let socket,
               let data = try? JSONSerialization.data(withJSONObject: ["op": op, "d": payload]),
               let json = String(data: data, encoding: .utf8) else { return }
-        Task { [weak self] in
+        // Rapidly switching inputs can queue two opposite subscriptions.
+        // The socket must see them in the same order as the UI.
+        let previous = sending
+        sending = Task { [weak self] in
+            await previous?.value
+            guard self?.socket === socket else { return }
             do { try await socket.send(.string(json)) }
             catch { self?.transportError() }
         }

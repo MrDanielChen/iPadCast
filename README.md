@@ -115,13 +115,22 @@ Static pages can produce very few new frames.
 
 In OBS add a Syphon client source and select **iPadCast**. The video feed
 excludes the Mac window, controls and warnings. OBS writes the recording.
-Set up audio separately and check a short recording before class. The
-tested configuration uses OBS 33.0.3 with OpenGL.
+The tested video configuration uses OBS 33.0.3 with OpenGL.
 
-The optional controller uses OBS WebSocket on the same Mac. It includes
-a recording timer, microphone and disk warnings, audio offset adjustment,
-a checklist and chapter markers with a CSV backup. The standalone marker
-timer works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
+**Sound in the current source build**
+
+1. In OBS use **Audio Input Capture** for your mic and **macOS Audio Capture**
+   for iPadCast. Wear headphones and keep iPadCast unmuted.
+2. Press **⇧⌘R** and connect to OBS WebSocket on this Mac. Open **Sound →
+   Mic setup…**, choose the OBS source and physical device, then try **Speech
+   preset** for noise reduction, three-band EQ and compression.
+3. Click **Apply and check**. Stay quiet for two seconds, then speak for five.
+   Test the iPad separately. Record a short sample, then click **Verify
+   recording…** to check the first 30 seconds of each saved audio track.
+
+The controller also offers separate sync offsets, recording and disk alerts,
+a checklist and chapter markers with a CSV backup. The standalone marker timer
+works without OBS. See [OBS setup](OBS.md) and [audio routing](AUDIO.md).
 
 ## Drawing on iPad
 

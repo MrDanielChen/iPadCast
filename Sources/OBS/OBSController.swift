@@ -13,21 +13,17 @@ final class OBSController: ObservableObject {
     @Published private(set) var elapsed: Double = 0
     @Published private(set) var freeGB: Double?
     @Published private(set) var inputs: [String] = []
-    @Published private(set) var levelDB: Double?
-    @Published private(set) var silent = false
-    @Published private(set) var syncOffset: Int?
+    private(set) var micSources: [String] = []
+    private var inputIDs = [String: String]()
+    private var readingTracks = false
+    let microphone = OBSAudioInput(.microphone)
+    let iPadAudio = OBSAudioInput(.iPad)
+    private var audioInputs: [OBSAudioInput] { [microphone, iPadAudio] }
+    private var wantsMeter: Bool { audioInputs.contains { !$0.name.isEmpty } }
     @Published private(set) var markers: [OBSMarker] = []
     @Published private(set) var markerFile: URL?
     @Published private(set) var message = ""
     @Published private(set) var busy = false
-    @Published var selectedInput = "" {
-        didSet {
-            guard selectedInput != oldValue else { return }
-            clearMeter()
-            link?.meter(!selectedInput.isEmpty)
-            readAudio()
-        }
-    }
     var active: Bool { recording || localTimer }
 
     private let markerDirectory: URL
@@ -44,10 +40,6 @@ final class OBSController: ObservableObject {
     private var started = 0.0
     private var exampleNumber = 0
     private var fallback = false
-    private var muted = false
-    private var lastAudible = 0.0
-    private var lastSample = 0.0
-    private var peak: Double?
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     init(markerDirectory: URL = OBSMarker.defaultDirectory) {
@@ -80,12 +72,11 @@ final class OBSController: ObservableObject {
             self.status = "Checking recording status…"
             self.readStatus()
             self.readInputs()
-            self.readAudio()
             self.readStats()
         }
         link.onClose = { [weak self] reason, retry in self?.lostLink(reason, retrying: retry) }
         link.onEvent = { [weak self] type, fields in self?.event(type, fields) }
-        link.open(port: port, password: password, meter: !selectedInput.isEmpty)
+        link.open(port: port, password: password, meter: wantsMeter)
         startTicker()
     }
 
@@ -103,7 +94,11 @@ final class OBSController: ObservableObject {
             message = "Connection lost. New markers use estimated times."
         }
         freeGB = nil
-        clearMeter()
+        inputs = []
+        inputIDs = [:]
+        readingTracks = false
+        micSources = []
+        for input in audioInputs { input.bind(input.name, link: nil, available: false) }
         if retrying {
             let delay = backoff
             backoff = min(15, delay * 2)
@@ -148,7 +143,6 @@ final class OBSController: ObservableObject {
         markers = []
         markerFile = nil
         message = ""
-        lastAudible = now
     }
 
     func mark(_ kind: OBSMarkKind) {
@@ -229,13 +223,16 @@ final class OBSController: ObservableObject {
 
     private func updateRecording(_ running: Bool, paused hold: Bool, seconds: Double) {
         let wasActive = active
+        if recording != running || paused != (running && hold) {
+            for input in audioInputs { input.resetMeter() }
+            if running { readRecordingTracks() }
+        }
         if running {
             if !wasActive || (fallback && seconds + 2 < elapsed) {
                 resetSession()
             } else if fallback {
                 message = "Reconnected. Review markers made offline."
             }
-            if paused != hold { lastAudible = now }
             elapsed = seconds
             started = now - seconds
         } else if wasActive {
@@ -263,17 +260,96 @@ final class OBSController: ObservableObject {
     private func readInputs() {
         link?.request("GetInputList") { [weak self] ok, data in
             guard let self, ok, let list = data["inputs"] as? [OBSData] else { return }
-            var names = list.compactMap { item -> String? in
+            let names = list.compactMap { item -> String? in
                 // Older versions lack capability flags. Include those sources for manual selection.
                 if let caps = item["inputKindCaps"] as? Int, caps & 2 == 0 { return nil }
                 return item["inputName"] as? String
             }.sorted()
-            if !self.selectedInput.isEmpty && !names.contains(self.selectedInput) {
-                names.append(self.selectedInput)
-                self.clearMeter()
-                self.message = "Input missing. Select a microphone in OBS."
+            self.inputIDs.removeAll()
+            self.micSources = []
+            for item in list {
+                guard let name = item["inputName"] as? String else { continue }
+                self.inputIDs[name] = item["inputUuid"] as? String
+                if item["inputKind"] as? String == OBSMicrophone.inputKind { self.micSources.append(name) }
             }
             self.inputs = names
+            for input in self.audioInputs {
+                input.bind(input.name, uuid: self.inputIDs[input.name], link: self.link, available: names.contains(input.name))
+            }
+            self.readRecordingTracks()
+        }
+    }
+
+    func select(_ name: String, for input: OBSAudioInput) {
+        guard name != input.name, name.isEmpty || (inputs.contains(name) &&
+              !audioInputs.contains(where: { $0.name == name })) else { return }
+        input.bind(name, uuid: inputIDs[name], link: link, available: !name.isEmpty)
+        link?.meter(wantsMeter)
+        readRecordingTracks()
+    }
+
+    func startCheck(_ input: OBSAudioInput) {
+        guard connected, !active, !busy else { return }
+        for other in audioInputs where other !== input && other.step != nil { other.cancelCheck() }
+        readRecordingTracks()
+        input.beginCheck()
+    }
+
+    func adjust(_ input: OBSAudioInput, undo: Bool = false) {
+        input.adjust(undo: undo) { [weak self] in
+            guard let self else { return false }
+            return self.connected && !self.active && !self.busy
+        }
+    }
+
+    private func micConnection() throws -> OBSMicrophone {
+        guard connected, let link, microphone.available, !active, !busy, !microphone.adjusting else {
+            throw MicError.unavailable
+        }
+        let session = microphone.session
+        let name = microphone.name
+        return OBSMicrophone(name: name, uuid: microphone.uuid, session: session) { [weak self, weak link] type, fields in
+            guard let self, let link, self.link === link, !self.active, self.microphone.available,
+                  session == self.microphone.session, !Task.isCancelled else { throw MicError.unavailable }
+            guard let response = await link.response(type, fields) else {
+                throw type.hasPrefix("Get") ? MicError.readFailed : MicError.applyFailed
+            }
+            guard self.link === link, !self.active, session == self.microphone.session else { throw MicError.unavailable }
+            return response
+        }
+    }
+
+    func readMicrophone() async throws -> MicProfile {
+        try await micConnection().read()
+    }
+
+    func applyMicrophone(_ settings: MicSettings, to profile: MicProfile) async throws -> MicProfile {
+        let connection = try micConnection()
+        let originalLink = link
+        busy = true
+        microphone.cancelCheck()
+        defer {
+            if originalLink === link { busy = false }
+            if microphone.session == connection.session { microphone.resetMeter() }
+        }
+        return try await connection.apply(settings, to: profile)
+    }
+
+    private func readRecordingTracks() {
+        guard wantsMeter, !readingTracks, let link else { return }
+        readingTracks = true
+        Task { [weak self, weak link] in
+            guard let link else { return }
+            let tracks = await RecordingTracks.read { section, name in
+                let response = await link.response("GetProfileParameter",
+                                                   ["parameterCategory": section, "parameterName": name])
+                return response?["parameterValue"] as? String
+            }
+            guard let self, self.link === link else { return }
+            self.readingTracks = false
+            for input in self.audioInputs where input.available && input.outputTracks != tracks {
+                input.outputTracks = tracks
+            }
         }
     }
 
@@ -286,22 +362,8 @@ final class OBSController: ObservableObject {
         }
     }
 
-    private func readAudio() {
-        let input = selectedInput
-        guard !input.isEmpty else { return }
-        let fields = ["inputName": input]
-        link?.request("GetInputAudioSyncOffset", fields) { [weak self] ok, data in
-            guard let self, self.selectedInput == input else { return }
-            self.syncOffset = ok ? data["inputAudioSyncOffset"] as? Int : nil
-        }
-        link?.request("GetInputMute", fields) { [weak self] ok, data in
-            guard let self, self.selectedInput == input, ok else { return }
-            self.muted = data["inputMuted"] as? Bool ?? false
-        }
-    }
-
-    func setSyncOffset(_ milliseconds: Int) {
-        guard connected, !selectedInput.isEmpty, syncOffset != nil else {
+    func setSyncOffset(_ milliseconds: Int, for input: OBSAudioInput) {
+        guard connected, input.available, input.syncOffset != nil else {
             message = "Choose an available OBS audio input first"
             return
         }
@@ -309,49 +371,37 @@ final class OBSController: ObservableObject {
             message = "Offset range is −950 to 20000 ms"
             return
         }
-        let input = selectedInput
-        link?.request("SetInputAudioSyncOffset", ["inputName": input, "inputAudioSyncOffset": milliseconds]) {
-            [weak self] ok, _ in
-            guard let self, self.selectedInput == input else { return }
-            self.message = ok ? "OBS accepted the audio offset" : "OBS could not set the audio offset"
-            self.readAudio()
+        input.setOffset(milliseconds) { [weak self] ok in
+            self?.message = ok ? "OBS accepted the audio offset" : "OBS could not set the audio offset"
         }
-    }
-
-    private func clearMeter() {
-        levelDB = nil
-        syncOffset = nil
-        silent = false
-        muted = false
-        lastAudible = now
-        peak = nil
-        lastSample = 0
     }
 
     private func event(_ type: String, _ data: OBSData) {
         switch type {
         case "RecordStateChanged": readStatus()
-        case "InputCreated", "InputRemoved", "InputNameChanged": readInputs(); readAudio()
-        case "InputMuteStateChanged":
-            if data["inputName"] as? String == selectedInput {
-                muted = data["inputMuted"] as? Bool ?? false
-                lastAudible = now
+        case "InputCreated", "InputRemoved", "InputNameChanged": readInputs()
+        case "InputSettingsChanged":
+            for input in audioInputs where input.available && input.matches(data) {
+                input.resetMeter()
             }
-        case "InputAudioSyncOffsetChanged":
-            if data["inputName"] as? String == selectedInput {
-                syncOffset = data["inputAudioSyncOffset"] as? Int
+        case "SourceFilterListReindexed", "SourceFilterCreated", "SourceFilterRemoved",
+             "SourceFilterNameChanged", "SourceFilterSettingsChanged", "SourceFilterEnableStateChanged":
+            for input in audioInputs where input.available && input.name == data["sourceName"] as? String {
+                input.resetMeter()
+            }
+        case "InputMuteStateChanged", "InputAudioSyncOffsetChanged", "InputVolumeChanged",
+             "InputAudioTracksChanged", "InputAudioMonitorTypeChanged":
+            for input in audioInputs where input.available && input.matches(data) {
+                input.update(data)
             }
         case "InputVolumeMeters":
-            guard !selectedInput.isEmpty, let list = data["inputs"] as? [OBSData],
-                  let input = list.first(where: { $0["inputName"] as? String == selectedInput }),
-                  let channels = input["inputLevelsMul"] as? [[Double]],
-                  let value = channels.compactMap({ $0.count > 1 ? $0[1] : nil }).max() else { return }
-            // Channel index 1 is the post-fader peak. Index 2 can show a signal
-            // even when the fader is at zero.
-            let db = 20 * log10(max(0.00001, value))
-            if db >= -55 && !muted { lastAudible = now }
-            peak = max(peak ?? -100, db)
-            lastSample = now
+            guard wantsMeter, let list = data["inputs"] as? [OBSData] else { return }
+            let t = now
+            for input in audioInputs where input.available {
+                guard let row = list.first(where: input.matches),
+                      let channels = row["inputLevelsMul"] as? [[Double]] else { continue }
+                input.sample(channels, at: t)
+            }
         default: break
         }
     }
@@ -378,12 +428,10 @@ final class OBSController: ObservableObject {
         if active && !paused { elapsed = max(0, t - started) }
         guard connected else { return }
         if t - lastStatus >= 1 { readStatus() }
-        if t - lastStats >= 5 { readStats() }
-        guard !selectedInput.isEmpty else { return }
-        let db = t - lastSample < 1 ? (muted ? -100 : (peak ?? levelDB)) : nil
-        if db != levelDB { levelDB = db }
-        peak = nil
-        let noSignal = recording && !paused && (muted || t - lastAudible >= 8)
-        if silent != noSignal { silent = noSignal }
+        if t - lastStats >= 5 {
+            readStats()
+            readRecordingTracks()
+        }
+        for input in audioInputs { input.tick(at: t) }
     }
 }

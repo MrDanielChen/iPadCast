@@ -8,7 +8,7 @@ extern "C" {
 // Pointers supplied to callbacks are borrowed only until the callback returns.
 // Callbacks can occur concurrently on worker threads. Copy before dispatching.
 typedef void (*LCVideoCallback)(void *ctx, const uint8_t *data, int length, int hevc);
-typedef void (*LCAudioCallback)(void *ctx, const uint8_t *data, int length, int ct);
+typedef void (*LCAudioCallback)(void *ctx, const uint8_t *data, int length, int ct, uint32_t rtp_time);
 typedef void (*LCEventCallback)(void *ctx, int event, const char *message);
 enum { LC_READY = 1, LC_CONNECTED, LC_DISCONNECTED, LC_PIN, LC_ERROR, LC_INFO, LC_NAME };
 
@@ -19,6 +19,7 @@ void lc_receiver_identity(const uint8_t *address, const char *keyfile,
                           LCRegistration add, LCApproval contains);
 
 // Raw audio access units, ct 8 = AAC-ELD, 2 = ALAC, 4 = AAC-LC.
+// RTP time is in 44.1 kHz samples. A null packet indicates a sender flush.
 // Set before start. Stop clears the callback.
 void lc_receiver_set_audio(LCAudioCallback cb);
 

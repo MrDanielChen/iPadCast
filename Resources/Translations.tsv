@@ -138,9 +138,10 @@ Resume	繼續錄影	继续录制
 Pause	暫停錄影	暂停录制
 Start recording	開始錄影	开始录制
 Start marker timer	開始計時	开始标记计时
-Microphone	咪高峰檢查	麦克风
+Microphone	咪高峰	麦克风
 Off	不檢查	关闭
-Input level	咪高峰音量	输入电平
+Checks off	不檢查	关闭检查
+Input level	輸入音量	输入电平
 Audio sync	聲畫同步	音画同步
 Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms per frame at 30 fps.	試錄時輕敲螢幕。以每秒 30 格為例，若聲音比畫面早一格，就將原有的偏移量增加約 33 毫秒。	试录时轻敲屏幕。若声音早于画面，在 30 fps 下每相差一帧，就将麦克风延迟 33 毫秒。
 Offset	聲音偏移量	偏移量
@@ -152,6 +153,7 @@ Focus on · notifications hidden	開啟「專注模式」，隱藏通知	已开�
 Split View and Stage Manager off	關閉「分割顯示」和「幕前調度」	已关闭分屏和台前调度
 Goodnotes presenter page · 16:9	將 Goodnotes 簡報頁面設為 16:9	Goodnotes 演示者页面为 16:9
 OBS source fits canvas · no filters	將 OBS 來源調至畫布大小，移除濾鏡	OBS 来源已适配画布，未加滤镜
+OBS video fits canvas · no video filters	將 OBS 影像調至畫布大小，不加影像濾鏡	OBS 画面已适配画布，未加视频滤镜
 Check mic, format and free space	檢查咪高峰、錄影格式和磁碟空間	已检查麦克风、录制格式和可用空间
 Preflight	錄影前檢查	录制前检查
 Could not save this Mac’s pairing identity.	未能儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
@@ -175,3 +177,95 @@ Close recording tools	關閉錄影工具	关闭录制工具
 Expanded	已展開	已展开
 Collapsed	已收合	已折叠
 On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。
+Sound	聲音	声音
+Mic setup…	設定咪高峰…	麦克风设置…
+Microphone setup	咪高峰設定	麦克风设置
+Microphone, noise reduction, EQ and compressor	咪高峰、降噪、均衡器和壓縮器	麦克风、降噪、均衡器和压缩器
+iPad audio	iPad 聲音	iPad 音频
+Source missing. Select another input.	找不到來源，請選擇其他輸入。	找不到来源，请选择其他输入。
+Muted in OBS	已在 OBS 靜音	已在 OBS 中静音
+Raise the fader in OBS.	請在 OBS 調高音量。	请在 OBS 中调高音量。
+Monitor Only is on in OBS.	OBS 已設為「僅監聽」。	OBS 已设为“仅监听”。
+Assign an audio track in OBS.	請在 OBS 指定音軌。	请在 OBS 中分配音轨。
+OBS isn’t recording any of this source’s tracks. Check Output settings.	OBS 未有錄製這個來源的任何音軌，請檢查輸出設定。	OBS 未录制此来源的任何音轨，请检查输出设置。
+Input at full scale. Lower the mic gain.	輸入已達上限，請降低咪高峰增益。	输入已达上限，请降低麦克风增益。
+Near clipping. Lower the OBS fader.	音量接近上限，請在 OBS 調低音量。	电平接近削波，请在 OBS 中调低音量。
+No meter data. Check the OBS source.	未收到音量讀數，請檢查 OBS 來源。	未收到电平数据，请检查 OBS 来源。
+No sound for 8 seconds.	已連續 8 秒沒有收音。	已连续 8 秒没有声音。
+OBS is silent. Reselect iPadCast in OBS.	OBS 未收到聲音，請在 OBS 重新選擇 iPadCast。	OBS 未收到声音，请在 OBS 中重新选择 iPadCast。
+Unmute iPadCast for app capture.	請取消 iPadCast 靜音，讓 OBS 擷取聲音。	请取消 iPadCast 静音，以便 OBS 采集声音。
+Audio packets dropped. Check the connection.	音訊封包遺失，請檢查連線。	音频丢包，请检查连接。
+For iPad sound, add macOS Audio Capture in OBS and choose iPadCast.	如要錄下 iPad 的聲音，請在 OBS 加入「macOS 音訊擷取」，然後選擇 iPadCast。	要录制 iPad 声音，请在 OBS 中添加“macOS 音频采集”并选择 iPadCast。
+Connect to OBS to choose a mic, reduce noise and check levels.	連接 OBS 後，即可選擇咪高峰、設定降噪和檢查音量。	连接 OBS 后即可选择麦克风、设置降噪并检查电平。
+Buffer iPad audio for recording	錄影時緩衝 iPad 聲音	录制时缓冲 iPad 音频
+Adds about 180 ms to absorb dropouts. Check iPad sync before recording.	增加約 180 毫秒延遲，減少聲音中斷。錄影前請檢查 iPad 的聲畫同步。	增加约 180 毫秒延迟，减少声音中断。录制前请检查 iPad 的音画同步。
+Choose an OBS audio source to check.	選擇要檢查的 OBS 音訊來源。	选择要检查的 OBS 音频来源。
+Mixer tracks	混音器音軌	混音器音轨
+Recording tracks	錄影音軌	录制音轨
+Check which tracks OBS writes in Output settings.	請在 OBS 的「輸出」設定核對錄影所用的音軌。	请在 OBS 的“输出”设置中核对录制使用的音轨。
+Test mic	測試咪高峰	测试麦克风
+Test iPad	測試 iPad	测试 iPad
+Sync…	聲畫同步…	音画同步…
+If sound is early, add time. If late, subtract time. One frame is 33 ms at 30 fps or 17 ms at 60 fps.	聲音太早便增加偏移量，太遲則減少。每秒 30 格時，每格約 33 毫秒；每秒 60 格時，每格約 17 毫秒。	声音提前就增加偏移量，滞后就减小。30 fps 时每帧约 33 毫秒，60 fps 时每帧约 17 毫秒。
+No meter	未有讀數	暂无电平
+Peak	峰值	峰值
+Room	背景	环境
+Set OBS fader	調整 OBS 音量	调整 OBS 音量
+Restore OBS fader	還原 OBS 音量	还原 OBS 音量
+OBS fader verified. Test again to check the new level.	已核對 OBS 音量設定。請再測試一次，檢查新音量。	已核对 OBS 音量设置。请再次测试，检查新电平。
+Fader change not confirmed. Check OBS.	未能確認音量更改，請檢查 OBS。	无法确认音量更改，请检查 OBS。
+Stay quiet	請保持安靜	请保持安静
+Speak normally	請用平常的音量說話	请用平时的音量说话
+Play iPad audio	請在 iPad 播放聲音	请在 iPad 上播放声音
+No sound detected. Check the input.	未偵測到聲音，請檢查輸入。	未检测到声音，请检查输入。
+Too little sound. Test again.	收音時間太短，請再試一次。	采集的声音太短，请重新测试。
+Voice close to room level. Move nearer the mic and retest.	人聲與背景聲音量相若，請靠近咪高峰再試。	人声与环境音量接近，请靠近麦克风再试。
+Background audible. Try noise reduction and retest.	聽到背景聲，請嘗試開啟降噪後再測試。	可以听到背景音，请尝试开启降噪后再测试。
+Low peak. Check the source level.	峰值偏低，請檢查來源音量。	峰值偏低，请检查来源音量。
+High peak. Leave more headroom.	峰值偏高，請預留更多音量空間。	峰值偏高，请多留一些余量。
+Peak in range	峰值在建議範圍內	峰值在建议范围内
+Reload from OBS	重新讀取 OBS 設定	重新读取 OBS 设置
+In OBS, add Audio Input Capture. Select that source here to choose a device and adjust your voice.	請在 OBS 加入「音訊輸入擷取」，然後在這裏選擇該來源，即可選用輸入裝置和調校人聲。	请在 OBS 中添加“音频输入采集”，然后在此选择该来源，即可选择设备并调整人声。
+OBS settings verified	已核對 OBS 設定	已核对 OBS 设置
+Stay quiet for 2 seconds, then speak for 5. The check uses OBS levels and saves no audio.	先保持安靜 2 秒，再說話 5 秒。測試只會讀取 OBS 音量，不會儲存聲音。	先保持安静 2 秒，再说话 5 秒。测试仅读取 OBS 电平，不会保存声音。
+Input device	輸入裝置	输入设备
+Device unavailable	裝置無法使用	设备不可用
+No devices found. Check microphone access for OBS in System Settings, then reload.	找不到輸入裝置。請在「系統設定」確認 OBS 有權使用咪高峰，再重新讀取。	未找到输入设备。请在“系统设置”中确认 OBS 有权使用麦克风，然后重新读取。
+Applying changes affects every OBS scene that uses this microphone.	套用更改會影響所有使用這支咪高峰的 OBS 場景。	应用更改会影响所有使用此麦克风的 OBS 场景。
+Voice processing	人聲處理	人声处理
+Speech preset	講解預設	讲解预设
+Bypass effects	停用效果	停用效果
+Disable only the filters added by iPadCast.	只停用 iPadCast 加入的濾鏡。	仅停用 iPadCast 添加的滤镜。
+Noise reduction	降噪	降噪
+Method	方式	方式
+For voice with fan noise or hum.	適合說話時減少風扇聲或嗡嗡聲。	适合在说话时减少风扇声或嗡嗡声。
+For steady hiss. Suppression is set to −20 dB.	適合持續的嘶嘶聲，降噪量設為 −20 dB。	适合持续的嘶嘶声，降噪量设为 −20 dB。
+Three-band EQ	三段均衡器	三段均衡器
+Low	低音	低频
+Mid	中音	中频
+High	高音	高频
+Compressor	壓縮器	压缩器
+Threshold	臨界值	阈值
+Ratio	壓縮比	压缩比
+Managed in OBS	由 OBS 管理	由 OBS 管理
+Unavailable	無法使用	不可用
+Done	完成	完成
+Apply and check	套用並測試	应用并测试
+Select an OBS Audio Input Capture source to edit the mic.	請選擇 OBS 的「音訊輸入擷取」來源，以調校咪高峰。	请选择 OBS 的“音频输入采集”来源来调整麦克风。
+Reconnect to OBS and stop recording before editing the mic.	請先重新連接 OBS 並停止錄影，再調校咪高峰。	请先重新连接 OBS 并停止录制，再调整麦克风。
+Could not read mic settings. Check OBS and reload.	未能讀取咪高峰設定，請檢查 OBS 並重新讀取。	无法读取麦克风设置，请检查 OBS 并重新读取。
+Device or filters changed in OBS. Reload before applying.	OBS 的裝置或濾鏡已更改，請重新讀取再套用。	OBS 的设备或滤镜已更改，请重新读取后再应用。
+Could not verify all changes. Some may be active. Reload and check OBS.	未能核對所有更改，部分設定可能已生效。請重新讀取並檢查 OBS。	无法核对所有更改，部分设置可能已生效。请重新读取并检查 OBS。
+Verify recording…	檢查錄影檔案…	检查录制文件…
+Recording audio	錄影檔案的聲音	录制文件的音频
+First 30 seconds of each audio track. Play the file to check clarity and sync.	檢查每條音軌的首 30 秒。請播放檔案，確認聲音清晰和聲畫同步。	检查每条音轨的前 30 秒。请播放文件，确认声音清晰且音画同步。
+Checking audio…	正在檢查聲音…	正在检查音频…
+Track	音軌	音轨
+No readable audio tracks. Check OBS Output settings or remux MKV to MP4.	找不到可讀取的音軌。請檢查 OBS 輸出設定，或將 MKV 重新封裝為 MP4。	没有可读取的音轨。请检查 OBS 输出设置，或将 MKV 重新封装为 MP4。
+Could not read audio. Try an MP4, MOV or WAV file.	未能讀取聲音，請改用 MP4、MOV 或 WAV 檔案。	无法读取音频，请改用 MP4、MOV 或 WAV 文件。
+No samples	沒有音訊樣本	没有音频样本
+Silent or nearly silent	沒有聲音或幾乎聽不到	无声或接近静音
+Very little sound	只有短暫聲音	仅有短暂声音
+Low peak	峰值偏低	峰值偏低
+Near clipping	音量接近上限	接近削波
+Signal present	偵測到聲音	检测到声音

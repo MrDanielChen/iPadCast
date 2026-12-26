@@ -30,6 +30,10 @@ link. Link-local peer checks require a matching interface scope. The app
 requests separate Bonjour registrations for those wireless interfaces.
 The main AirPlay callback reports the actual name, including any suffix.
 
+The patch also limits the UxPlay audio retransmission wait by the span of
+later RTP timestamps and the packet count. [Audio timing](AUDIO.md)
+describes the limits and playback behavior.
+
 A route change stops and joins the previous workers, then starts the new
 receiver. The control service first tries its previous port. Existing TCP
 streams end if the physical interface disappears. The iPad may need to
@@ -43,7 +47,7 @@ Never add the pairing directory or network traces to source control.
 
 ## Verification
 
-Run `Tests/Receiver/run.sh` for loopback TCP and UDP checks, simulated
+Run `Tests/Receiver/run.sh` for audio loss and resend tests, loopback TCP and UDP checks, simulated
 DNS-SD registration and cleanup, and RTSP checks of display parameters,
 codec advertisement, and PIN delivery. It binds both address families
 and sends RTSP requests over IPv4 loopback. Set
