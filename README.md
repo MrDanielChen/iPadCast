@@ -16,7 +16,7 @@ https://github.com/user-attachments/assets/0a7dd4b3-6734-484b-a886-2367d970920e
 
 [Download the 4K demo](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-en.mp4) (MP4, 149 MB)
 
-Sample lesson and marker times. OBS saves the recording.
+[Lesson screenshot from iPadCast 0.2](Docs/Images/Lesson-en.png) with simulated stream data and marker times. OBS saves the recording.
 
 </details>
 
@@ -70,17 +70,12 @@ Mac from Screen Mirroring. A live wireless presentation continues if you
 plug the cable back in. Choose **Wi-Fi only** before connecting if you
 expect to move around with the iPad. **USB only** disables wireless fallback.
 
-## A lesson in iPadCast
-
-![A graph of a tangent line beside the timer and three markers in iPadCast](Docs/Images/Lesson-en.png)
+## Mark a lesson
 
 Choose **Start Marker Timer**. Press **⌥⌘1** when you begin an example and
 **⌥⌘2** when you need a retake. Click a marker to copy its timecode or
 **Show CSV** to find all markers in Finder. The timer works offline.
 To save a video, start recording in OBS.
-
-*This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
-statistics and example timestamps. The panel’s appearance varies by macOS version.*
 
 ## Controls
 
