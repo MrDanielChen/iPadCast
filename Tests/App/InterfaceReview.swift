@@ -38,6 +38,7 @@ struct InterfaceReview {
     let updates: UpdateChecker
     let language: Language
     let output: URL
+    private let preferenceSuite = "iPadCast.Review.\(UUID())"
     private var code: String { language.locale.identifier }
 
     init(directory: URL, output: URL, translations: URL) throws {
@@ -48,7 +49,7 @@ struct InterfaceReview {
             from: Data(contentsOf: translations.deletingLastPathComponent().appendingPathComponent("Info.plist")),
             format: nil) as! [String: Any]
         updates = UpdateChecker(installedVersion: info["CFBundleShortVersionString"] as! String)
-        language = Language(defaults: UserDefaults(suiteName: "iPadCast.Review.\(UUID())")!,
+        language = Language(defaults: UserDefaults(suiteName: preferenceSuite)!,
                             translationURL: translations, preferredLanguages: ["en"])
     }
 
@@ -71,15 +72,30 @@ struct InterfaceReview {
     }
 
     private func run(port: Int) async throws {
+        defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
         var open = MirrorPresentation()
         open.toggleInspector()
+        try await render("idle", 1060, 640, MainView(presentation: .constant(MirrorPresentation())))
+        try await render("idle-compact", 480, 390, MainView(presentation: .constant(MirrorPresentation())), dark: true)
+        engine.name = "Classroom 3 — Projector for the afternoon session"
+        try await render("long-name", 480, 354, ReceiverWelcome())
+        engine.name = macName()
+        engine.status = "Starting receiver"
+        engine.ready = false
+        try await render("loading", 480, 354, ReceiverWelcome())
+        engine.status = "Ready to mirror"
+        engine.ready = true
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             try await render("welcome", 1060, 640, MainView(presentation: .constant(open)))
-            try await render("settings", 540, 540, Preferences(options: engine.options))
+            try await render("settings", Preferences.windowSize.width, Preferences.windowSize.height,
+                             Preferences(options: engine.options))
             try await render("connection", 480, 390, MainView(presentation: .constant(open)), dark: true)
         }
         language.choice = "en"
+        var invalid = RecordingDraft()
+        invalid.port = "70000"
+        try await render("invalid-port", 328, 366, inspector(invalid))
         try await render("details", 300, nil, StreamDetails())
         engine.pin = "0427"
         try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
@@ -91,6 +107,15 @@ struct InterfaceReview {
         engine.enabled = true
         engine.ready = true
         engine.status = "Ready to mirror"
+        // Synthetic stream data for width and truncation checks only.
+        engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
+                                 fps: 29.8, mbps: 12.4, frames: 100)
+        try await render("readout", 480, 36, StreamStatus().font(.callout))
+        engine.metrics.drops = 3
+        engine.metrics.client = true
+        try await render("stream", 300, nil, StreamDetails(), dark: true)
+        try await render("drops", 480, 36, StreamStatus().font(.callout), dark: true)
+        engine.metrics = Metrics()
 
         timer.startTimer()
         timer.mark(.example)
@@ -100,6 +125,7 @@ struct InterfaceReview {
 
         obs.connect(port: port, password: "test")
         try await wait { obs.connected && obs.inputs.count == 2 }
+        try await render("choose-mic", 480, 560, MicrophoneView(input: obs.microphone))
         obs.select("Course mic", for: obs.microphone)
         obs.select("iPad capture", for: obs.iPadAudio)
         try await wait { obs.microphone.syncOffset == -20 && obs.iPadAudio.syncOffset == 0
@@ -114,6 +140,12 @@ struct InterfaceReview {
             try await render("microphone", 480, 560,
                              MicrophoneView(input: obs.microphone), dark: dark)
         }
+        language.choice = "en"
+        let initial = try await obs.readMicrophone()
+        var preset = initial.settings
+        preset.speechPreset(available: initial.available)
+        _ = try await obs.applyMicrophone(preset, to: initial)
+        try await render("speech-preset", 480, 560, MicrophoneView(input: obs.microphone), dark: true)
         obs.startRecording()
         try await wait { obs.recording }
         obs.mark(.example)

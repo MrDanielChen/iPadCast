@@ -40,18 +40,18 @@ struct RecordingSound: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(loc("Sound")).sectionHeading()
-                Spacer()
-                if obs.connected && !obs.active {
-                    Button { setup = true } label: {
-                        Label(loc("Mic Setup…"), systemImage: "slider.horizontal.3")
-                    }
-                    .disabled(obs.busy || microphone.adjusting || microphone.step != nil)
-                    .help(loc("Microphone, noise reduction, EQ and compressor"))
-                }
-            }
             if obs.connected {
+                HStack {
+                    Text(loc("Sound")).sectionHeading()
+                    Spacer()
+                    if !obs.active {
+                        Button { setup = true } label: {
+                            Label(loc("Mic Setup…"), systemImage: "slider.horizontal.3")
+                        }
+                        .disabled(obs.busy || microphone.adjusting || microphone.step != nil)
+                        .help(loc("Microphone, noise reduction, EQ and compressor"))
+                    }
+                }
                 SourceControls(input: microphone, excluding: iPad.name, sync: $microphoneSync)
                 SourceControls(input: iPad, excluding: microphone.name, sync: $iPadSync)
                 if iPad.name.isEmpty && !obs.active {
@@ -122,7 +122,9 @@ private struct SourceControls: View {
                 SoundReadout(input: input)
                 HStack(spacing: 8) {
                     if let tracks = input.recordedTracks ?? input.tracks, !tracks.isEmpty {
-                        let title = input.recordedTracks == nil ? loc("Mixer tracks") : loc("Recording tracks")
+                        let title = input.recordedTracks == nil
+                            ? (tracks.count == 1 ? loc("Mixer track") : loc("Mixer tracks"))
+                            : (tracks.count == 1 ? loc("Recording track") : loc("Recording tracks"))
                         Text(title + " " + tracks.map(String.init).joined(separator: ", "))
                             .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)

@@ -41,13 +41,18 @@ struct MainView: View {
         GeometryReader { geometry in
             let layout = MirrorLayout(width: geometry.size.width)
             let covered = presentation.showsInspector && layout.overlaysPicture
-            ZStack(alignment: .trailing) {
+            // A sliver of the welcome instructions is unreadable behind a
+            // narrow inspector. Keep the live surface mounted throughout.
+            let compactIdle = layout.overlaysPicture && !hasPicture
+            ZStack(alignment: compactIdle ? .center : .trailing) {
                 picture
                     .padding(.trailing, presentation.showsInspector ? layout.pictureInset : 0)
+                    .opacity(covered && compactIdle ? 0 : 1)
                     .disabled(covered)
                     .accessibilityHidden(covered)
                 if covered {
-                    Color.black.opacity(0.16)
+                    Color.black.opacity(compactIdle ? 0 : 0.16)
+                        .contentShape(Rectangle())
                         .onTapGesture { presentation.toggleInspector() }
                         .accessibilityHidden(true)
                 }
@@ -56,12 +61,16 @@ struct MainView: View {
                         .frame(width: layout.inspectorWidth)
                         .frame(maxHeight: .infinity)
                         .recordingPanel()
-                        .padding([.trailing, .vertical], MirrorLayout.inset)
-                        .transition(reduceMotion ? .identity : .move(edge: .trailing))
+                        .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
+                        .padding(.vertical, MirrorLayout.inset)
+                        .transition(reduceMotion ? .identity : compactIdle ? .opacity : .move(edge: .trailing))
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
             .animation(reduceMotion || focus ? nil : .easeInOut(duration: 0.2), value: presentation.showsInspector)
+            .onChange(of: layout.overlaysPicture && !engine.pin.isEmpty, initial: true) { _, needsCode in
+                if needsCode && presentation.showsInspector { presentation.toggleInspector() }
+            }
         }
         .ignoresSafeArea(.container, edges: focus ? .top : [])
         .frame(minWidth: fitPicture ? 96 : MirrorLayout.minimumWidth, minHeight: fitPicture ? 96 : 390)

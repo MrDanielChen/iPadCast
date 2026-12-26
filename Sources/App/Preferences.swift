@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct Preferences: View {
+    static let windowSize = CGSize(width: 540, height: 580)
+
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var loc: Language
     @EnvironmentObject private var updates: UpdateChecker
@@ -35,7 +37,7 @@ struct Preferences: View {
 
             actions
         }
-        .frame(width: 540, height: 540)
+        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
         .navigationTitle(loc("iPadCast Settings"))
         .onAppear {
             options = engine.options
@@ -67,14 +69,15 @@ struct Preferences: View {
                 }
             }
             .font(.callout)
-            .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var connectionHint: String {
         switch options.policy {
-        case .auto: return loc("If USB disconnects, this Mac switches to Wi-Fi. You may need to select it again on your iPad.")
+        case .auto: return loc("If USB disconnects, this Mac switches to Wi-Fi. Select it again if needed.")
         case .wifi: return loc("Keep both devices on the same Wi-Fi network.")
         case .usb: return loc("Connect your iPad by USB")
         }
@@ -102,12 +105,16 @@ struct Preferences: View {
         } header: {
             Text(loc("Video"))
         } footer: {
-            if willRestart && (engine.active || !engine.pin.isEmpty) {
-                Label(loc("Restarting the receiver disconnects your iPad."), systemImage: "exclamationmark.triangle")
-                    .font(.callout).foregroundStyle(.primary)
-            } else {
-                Text(loc("The iPad chooses the final resolution and frame rate.")).supportingText()
+            Group {
+                if willRestart && (engine.active || !engine.pin.isEmpty) {
+                    Label(loc("Restarting the receiver disconnects your iPad."), systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.primary)
+                } else {
+                    Text(loc("The iPad chooses the final resolution and frame rate.")).supportingText()
+                }
             }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -115,7 +122,7 @@ struct Preferences: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "iPadCast \(updates.installedVersion)").monospacedDigit()
-                Text(verbatim: updateStatus).supportingText()
+                if let updateStatus { Text(verbatim: updateStatus).supportingText() }
             }
             Spacer(minLength: 0)
             updateActions
@@ -123,9 +130,9 @@ struct Preferences: View {
         .frame(minHeight: 36)
     }
 
-    private var updateStatus: String {
+    private var updateStatus: String? {
         switch updates.state {
-        case .idle: return loc("Software Update")
+        case .idle: return nil
         case .checking: return loc("Checking for updates…")
         case .upToDate: return loc("Up to date")
         case .available(let release): return loc("Version {} is available").replacingOccurrences(of: "{}", with: release.version)
@@ -178,6 +185,7 @@ struct Preferences: View {
         }
         .controlSize(.large)
         .padding(.horizontal, 20)
+        .padding(.top, 8)
         .padding(.bottom, 16)
     }
 }

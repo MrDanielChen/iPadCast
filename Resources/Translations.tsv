@@ -147,7 +147,7 @@ Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms
 Offset	聲音偏移量	偏移量
 Apply to OBS	套用至 OBS	应用到 OBS
 Markers	標記	标记
-Show CSV	在 Finder 中顯示 CSV 檔案	显示 CSV 文件
+Show CSV	顯示 CSV 檔案	显示 CSV 文件
 Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.	標記會存入 CSV 檔案。如要在影片中加入章節，請在 OBS 選用 Hybrid MP4 格式。	标记会保存为 CSV 文件。如需在 OBS 中添加章节，请选择 Hybrid MP4。
 Could not save this Mac’s pairing identity.	未能儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
 Could not remember this iPad. You may need a code next time.	未能儲存這部 iPad 的配對資料。下次連線時，你可能需要再次輸入配對碼。	未能记住这台 iPad，下次可能需要重新输入代码。
@@ -164,7 +164,7 @@ Applying these changes restarts the receiver.	套用新設定後，接收器會�
 Stream details	串流資料	视频流详情
 Bitrate	位元速率	码率
 Codec	編解碼器	编解码器
-If USB disconnects, this Mac switches to Wi-Fi. You may need to select it again on your iPad.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請在 iPad 上重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。你可能需要在 iPad 上重新选择这台 Mac。
+If USB disconnects, this Mac switches to Wi-Fi. Select it again if needed.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。必要时请重新选择这台 Mac。
 Connection Settings…	連線設定…	连接设置…
 Close recording tools	關閉錄影工具	关闭录制工具
 On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。
@@ -192,6 +192,8 @@ Buffer iPad audio for recording	錄影時緩衝 iPad 聲音	录制时缓冲 iPad
 Adds about 180 ms to absorb dropouts. Check iPad sync before recording.	增加約 180 毫秒延遲，減少聲音中斷。錄影前請檢查 iPad 的聲畫同步。	增加约 180 毫秒延迟，减少声音中断。录制前请检查 iPad 的音画同步。
 Choose an OBS audio source to check.	選擇要檢查的 OBS 音訊來源。	选择要检查的 OBS 音频来源。
 Mixer tracks	混音器音軌	混音器音轨
+Mixer track	混音器音軌	混音器音轨
+Recording track	錄影音軌	录制音轨
 Recording tracks	錄影音軌	录制音轨
 Check which tracks OBS writes in Output settings.	請在 OBS 的「輸出」設定核對錄影所用的音軌。	请在 OBS 的“输出”设置中核对录制使用的音轨。
 Test mic	測試咪高峰	测试麦克风

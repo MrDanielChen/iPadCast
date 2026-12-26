@@ -128,24 +128,26 @@ struct RecordingView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .bottom, spacing: 8) {
                     input(loc("Port"), field: .port) {
-                        TextField(loc("Port"), text: $draft.port)
+                        TextField("", text: $draft.port)
                             .onSubmit { focused = .password }
                     }
                     .frame(width: 68)
                     .disabled(obs.connecting)
                     input(loc("OBS Password"), field: .password) {
-                        SecureField(loc("OBS Password"), text: $draft.password)
+                        SecureField("", text: $draft.password)
                             .onSubmit(connect)
                     }
                     .disabled(obs.connecting)
                     if obs.connecting {
-                        Button(loc("Cancel")) { obs.disconnect() }
-                            .frame(minWidth: 78)
+                        Button { obs.disconnect() } label: {
+                            Text(loc("Cancel")).frame(minWidth: 56)
+                        }
                     } else {
-                        Button(loc("Connect"), action: connect)
-                            .buttonStyle(.borderedProminent)
-                            .disabled(draft.validPort == nil)
-                            .frame(minWidth: 78)
+                        Button(action: connect) {
+                            Text(loc("Connect")).frame(minWidth: 56)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(draft.validPort == nil)
                     }
                 }
                 .controlSize(.large)
@@ -164,7 +166,7 @@ struct RecordingView: View {
                 }
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: 18, alignment: .topLeading)
             }
         }
     }
@@ -203,6 +205,7 @@ struct RecordingView: View {
 
     private var feedback: String? {
         if !obs.message.isEmpty { return loc(obs.message) }
+        if obs.paused && obs.recording { return loc("Resume recording to mark") }
         if obs.recording { return loc("Use Hybrid MP4 or MOV in OBS to save chapters.") }
         if obs.localTimer { return loc("Markers are saved to a CSV file.") }
         if engine.testing && obs.connected { return loc("Exit the test card to start recording.") }
