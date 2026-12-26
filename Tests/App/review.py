@@ -31,6 +31,8 @@ async def review():
     voice = ROOT / ".build/voice"
     if not (voice / "libVoice.a").exists():
         subprocess.run([ROOT / "Scripts/build-denoiser.sh"], check=True)
+    sparkle = ROOT / ".build/sparkle"
+    subprocess.run([ROOT / "Scripts/build-sparkle.sh"], check=True)
     mock = runpy.run_path(str(ROOT / "Tests/OBS/test.py"))["Mock"]()
     with tempfile.TemporaryDirectory() as tmp:
         # Launching a bare command line executable doesn't reliably create a
@@ -47,7 +49,8 @@ async def review():
             "NSPrincipalClass": "NSApplication",
         }))
         subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-target",
-                        f"{platform.machine()}-apple-macos14.0", "-import-objc-header",
+                        f"{platform.machine()}-apple-macos14.0", "-F", sparkle, "-framework", "Sparkle",
+                        "-Xlinker", "-rpath", "-Xlinker", sparkle, "-import-objc-header",
                         voice / "include/rnnoise.h", *sources, voice / "libVoice.a",
                         ROOT / "Tests/App/InterfaceReview.swift", "-o", exe], check=True)
         app = web.Application()

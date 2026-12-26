@@ -116,6 +116,21 @@ struct MainView: View {
             await Task.yield()
             if !Task.isCancelled && !fullscreen { fitMirrorWindow() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: UpdateSession.willRelaunch)) { event in
+            guard let targetBuild = event.object as? String else { return }
+            UpdateSession(movie: recorder.movie, movieSound: recorder.movieSound, waveSound: recorder.waveSound,
+                          keepSources: recorder.keepSources, external: externalTools, inspector: presentation.wantsInspector)
+                .save(for: targetBuild)
+        }
+        .onAppear {
+            guard let session = UpdateSession.consume(), !recorder.active, !obs.active else { return }
+            recorder.movie = session.movie
+            recorder.movieSound = session.movieSound
+            recorder.waveSound = session.waveSound
+            recorder.keepSources = session.keepSources
+            externalTools = session.external
+            if session.inspector != presentation.wantsInspector { presentation.toggleInspector() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { event in
             guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window,
@@ -236,7 +251,12 @@ struct MainView: View {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
            engine.pin.isEmpty, !obs.active, !recorder.active {
             ToolbarItem(placement: .primaryAction) {
-                SettingsLink { Text(loc("Update…")) }
+                if case .available(let release) = updates.state, release.hasArchive, !updates.cameraEnabled,
+                   updates.installation != .failed, updates.installation != .busy, updates.transfer == .idle {
+                    InstallUpdateButton()
+                } else {
+                    SettingsLink { Text(loc("Update…")) }
+                }
             }
         }
         if engine.testing {

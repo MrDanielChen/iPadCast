@@ -97,6 +97,33 @@ import FoundationNetworking
             await signed.prepare { _ in fatalError("Never install the regular PKG over a camera build") }
         }
 
+        let oneClick = UpdateChecker(installedVersion: "0.2.4")
+        var starts = 0
+        signed.installHandler = { _ in fatalError("Never replace an embedded camera") }
+        signed.install()
+        oneClick.installHandler = { release in
+            precondition(release == target)
+            starts += 1
+        }
+        oneClick.install()
+        await oneClick.check { _ in reply(endpoint, 200, json) }
+        precondition(starts == 0) // Discovery alone must not download or quit.
+        oneClick.editingSettings = true
+        oneClick.install()
+        precondition(starts == 0)
+        oneClick.editingSettings = false
+        oneClick.install()
+        for stage in [UpdateChecker.Installation.checking, .downloading, .extracting, .restarting] {
+            oneClick.installation = stage
+            oneClick.install()
+            await oneClick.check { _ in fatalError("Cannot replace an active update") }
+            await oneClick.prepare { _ in fatalError("Cannot start a competing download") }
+        }
+        precondition(starts == 1)
+        oneClick.installation = .failed
+        oneClick.install()
+        precondition(starts == 2)
+
         let checker = UpdateChecker(installedVersion: "0.2.4")
         for code in [403, 429, 500, 502, 200, -1] {
             var calls = 0

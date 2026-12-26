@@ -26,6 +26,29 @@ final class UpdateChecker: ObservableObject {
         case idle, checking, upToDate, available(Release), failed(Problem)
     }
 
+    enum Installation: Equatable {
+        case idle, checking, downloading, extracting, restarting, failed, busy
+        var running: Bool {
+            switch self {
+            case .checking, .downloading, .extracting, .restarting: return true
+            case .idle, .failed, .busy: return false
+            }
+        }
+    }
+
+    @Published var installation = Installation.idle
+    @Published var editingSettings = false
+    var installHandler: ((Release) -> Void)?
+
+    func install() {
+        guard !installation.running, !cameraEnabled, !editingSettings,
+              case .available(let release) = state, release.hasArchive,
+              transfer != .downloading, transfer != .verifying else { return }
+        if case .ready = transfer { return }
+        transfer = .idle
+        installHandler?(release)
+    }
+
     enum DownloadProblem: Error { case network, checksum, save, archive }
     enum Transfer: Equatable {
         case idle, downloading, ready(Prepared), verifying, failed(DownloadProblem)
@@ -66,7 +89,8 @@ final class UpdateChecker: ObservableObject {
     typealias Fetch = (URLRequest) async throws -> (Data, URLResponse)
 
     func check(fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async {
-        guard state != .checking, transfer != .downloading, transfer != .verifying else { return }
+        guard !installation.running, state != .checking, transfer != .downloading, transfer != .verifying else { return }
+        installation = .idle
         let previous = state
         state = .checking
         var result: State
@@ -186,7 +210,7 @@ final class UpdateChecker: ObservableObject {
     }
 
     func prepare(using fetch: (Release) async throws -> Prepared) async {
-        guard case .available(let release) = state, !cameraEnabled, release.hasArchive,
+        guard !installation.running, case .available(let release) = state, !cameraEnabled, release.hasArchive,
               transfer != .downloading, transfer != .verifying else { return }
         if case .ready = transfer { return }
         transfer = .downloading

@@ -461,3 +461,9 @@ Choose this camera and a separate microphone in your call.	通話時選擇此攝
 Mirror your iPad or show a test card.	從 iPad 開始鏡像輸出，或顯示測試圖。	开始投屏或显示测试图。
 Sharing video. Disconnecting the mirror stops sharing.	正在分享畫面。鏡像輸出中斷時會停止分享。	正在共享画面。投屏断开后会停止共享。
 Tune	調校	调音
+Update & Restart	更新並重新啟動	更新并重启
+Downloading update…	正在下載更新…	正在下载更新…
+Restarting…	正在重新啟動…	正在重启…
+Finish the current session before updating.	請先結束目前的工作階段再更新。	请先结束当前任务再更新。
+Apply or cancel changes before updating.	請先套用或取消變更再更新。	请先应用或取消更改再更新。
+Update failed. Try again or check the release on GitHub.	更新失敗。請再試一次或前往 GitHub 查看版本。	更新失败。请重试或前往 GitHub 查看版本。

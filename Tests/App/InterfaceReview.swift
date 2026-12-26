@@ -283,12 +283,12 @@ struct InterfaceReview {
     // Use an isolated checker with a simulated release. Exercise both actions
     // without a network request, downloading an archive or opening Finder.
     private func updateViews() async throws {
-        let sample = UpdateChecker(installedVersion: "0.2.4")
+        let sample = UpdateChecker(installedVersion: "0.2.10")
         let digest = String(repeating: "ab", count: 32)
         let package = "iPadCast-macOS-arm64.zip"
         await sample.check { req in
             let json = """
-            {"tag_name":"v0.2.5","draft":false,"prerelease":false,
+            {"tag_name":"v0.2.11","draft":false,"prerelease":false,
              "assets":[{"name":"\(package)","state":"uploaded","digest":"sha256:\(digest)"}]}
             """
             return (Data(json.utf8), HTTPURLResponse(url: req.url!, statusCode: 200,
@@ -297,7 +297,8 @@ struct InterfaceReview {
         guard case .available(let release) = sample.state, release.hasArchive else {
             fatalError("Missing ZIP update controls in the Settings fixture")
         }
-        for state in ["download", "install"] {
+        for state in ["download", "updating", "update-error", "install"] {
+            sample.installation = state == "updating" ? .downloading : state == "update-error" ? .failed : .idle
             if state == "install" {
                 await sample.prepare { _ in
                     .init(app: URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("iPadCast.app"),

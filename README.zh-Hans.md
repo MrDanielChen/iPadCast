@@ -21,18 +21,24 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 **[下载 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [发行说明](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.9（构建版本 18）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
+iPadCast 0.2.10（构建版本 19）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
 
-如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.9/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
+如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.10/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
 
 ### 更新 iPadCast
 
-如果使用[内置 iPadCast Camera 的版本](CAMERA.md#embedded-ipadcast-camera)，请只用对应的摄像头专用 ZIP 更新。
+**标准版 0.2.10 及以上版本**启动时会在 GitHub 上检查更新。有新版本时，请先结束录制、投屏和摄像头共享，然后在工具栏或“设置”中点按一次“**更新并重启**”。
 
-- **当前版本为 0.2.5 至 0.2.8**　请重新选择“iPadCast”→“检查更新…”，以免看到缓存的旧版 PKG。点按“在 GitHub 上查看新版本”，下载 `iPadCast-macOS-arm64.zip`。结束录制并退出 iPadCast，然后在“访达”中双击 ZIP 解压。0.2.9 不提供 PKG 安装包。
-- **从 0.2.9 起**　iPadCast 启动时会自动检查更新。在“设置”中点按“准备更新”，应用会下载并校验 ZIP，自动解压并验证新版应用。点按“在访达中显示”。iPadCast 不会自动退出，请在录制结束后手动退出。
+Sparkle 会先验证更新清单和 ZIP 的签名，再解压、安装并重新打开 iPadCast。macOS 可能会请求授权。原有设置和配对信息会保留。
 
-将新版 **iPadCast.app** 拖入“应用程序”，选择“替换”，然后重新打开。原有设置和配对信息会保留。
+**从旧版升级**还需在“访达”中手动替换一次应用。
+
+- **0.2.9**　在“设置”中点按“准备更新”，再点按“在访达中显示”。
+- **0.2.8 或更早版本**　下载 [Mac 版 ZIP](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)，在“访达”中双击解压。如果仍显示旧的 PKG 安装包，请重新选择“iPadCast”→“检查更新…”。
+
+结束录制并退出 iPadCast。将新版 **iPadCast.app** 拖入“应用程序”，选择“替换”，然后重新打开。
+
+如果使用[内置 iPadCast Camera 的版本](CAMERA.md#embedded-ipadcast-camera)，请只用对应的摄像头专用 ZIP 更新。使用 VirtualCamera4Mac 时，直接更新标准版即可，无需重新安装 VirtualCamera4Mac。
 
 iPadCast 采用临时签名（ad hoc），尚未通过 Apple 公证，macOS 仍可能阻止打开。请先确认来源可信，核对 SHA-256 校验值，并参阅 [Apple 的首次打开指南](https://support.apple.com/zh-cn/102445)。
 
@@ -136,6 +142,22 @@ open .build/iPadCast.app
 ```
 
 脚本使用临时签名，适合在构建应用的 Mac 上开发和测试。如需使用其他框架目录，请将 `OBS_FRAMEWORKS` 设为包含 `Syphon.framework` 的文件夹路径。
+
+`Scripts/build.sh` 会调用 `Scripts/build-sparkle.sh` 校验并嵌入 Sparkle 2.11.1。日常构建无需使用发布密钥。
+
+### 发布标准版
+
+测试通过后，在发布用的 Mac 上依次执行以下脚本。
+
+```sh
+Scripts/package.sh
+Scripts/package-virtual-camera.sh
+Scripts/sign-release.sh
+```
+
+`Scripts/sign-release.sh [dist-dir]` 使用发布维护者“登录”钥匙串中 `com.mrdanielchen.iPadCast` 账户的密钥，为最终的 ZIP 和更新清单签名。私钥应保留在钥匙串中，切勿提交到仓库或随版本发布。
+
+只将 `iPadCast-macOS-arm64.zip`、`iPadCast-VirtualCamera-macOS-arm64.dmg`、`appcast.xml` 和 `SHA256SUMS` 上传到对应的 GitHub 版本，标记为 **Latest**，以便应用获取更新清单。签名后请勿修改 ZIP。上传 PKG 会让旧版再次提供被系统拦截的安装包。
 
 ## 验证
 

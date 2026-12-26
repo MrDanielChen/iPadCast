@@ -26,29 +26,37 @@ marker times.
 
 **[Download iPadCast for Mac (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [Release notes](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.9 (build 18) requires Apple silicon and macOS 14 or later.
+iPadCast 0.2.10 (build 19) requires Apple silicon and macOS 14 or later.
 Double-click the ZIP in Finder and drag **iPadCast.app** to **Applications**.
 Mirroring and recording work without OBS or developer tools.
 
-For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.9/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
+For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.10/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
 VirtualCamera4Mac. Drag both apps to **Applications** and [activate the camera](CAMERA.md) on each Mac.
 
 ### Update iPadCast
 
+**Standard iPadCast 0.2.10 or later** checks GitHub for stable releases
+at launch. When an update is available, finish recording, stop mirroring
+and stop camera sharing. Click **Update & Restart** once in the toolbar
+or Settings. Sparkle verifies the signed update feed and ZIP before
+extracting the app, then installs it and reopens iPadCast. macOS may ask
+for permission.
+
+**Upgrading from an earlier standard version** requires one last manual
+replacement in Finder.
+
+- **On 0.2.9**, open Settings and click **Prepare Update**, then **Show in Finder**.
+- **On 0.2.8 or earlier**, download the [Mac ZIP](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)
+  and double-click it in Finder. If you see an old PKG offer, choose
+  **iPadCast → Check for Updates…** again to refresh it.
+
+Finish recording and quit iPadCast. Drag the new **iPadCast.app** to
+**Applications**, choose **Replace** and reopen the app. Your settings
+and paired devices carry over.
+
 If you use the [embedded iPadCast Camera](CAMERA.md#embedded-ipadcast-camera),
-update only with its dedicated camera ZIP.
-
-- **On 0.2.5–0.2.8**, choose **iPadCast → Check for Updates…** again to
-  clear any old PKG offer. Version 0.2.9 uses ZIP only for updates. Choose
-  **View Release on GitHub** and download `iPadCast-macOS-arm64.zip`.
-  Finish recording, quit iPadCast and double-click the ZIP in Finder.
-- **From 0.2.9 onward**, iPadCast checks for updates at launch. In Settings,
-  click **Prepare Update** to download and verify the ZIP, unpack it and
-  verify the app. Click **Show in Finder**. iPadCast stays open so you can
-  finish recording before you quit.
-
-Drag the new **iPadCast.app** to **Applications**, choose **Replace** and
-reopen it. Your settings and paired devices carry over.
+update only with its dedicated camera ZIP. VirtualCamera4Mac users can
+update standard iPadCast and keep the helper installed.
 
 iPadCast is signed ad hoc and has not been notarized by Apple. macOS may
 still block it. Check the source and SHA-256 checksum and follow
@@ -223,6 +231,30 @@ The script signs the local build ad hoc. It is intended for development
 on the build Mac. For an alternative framework directory, set
 `OBS_FRAMEWORKS` to the folder containing Syphon.framework.
 
+`Scripts/build.sh` runs `Scripts/build-sparkle.sh` to verify and embed
+Sparkle 2.11.1. Ordinary builds need no update signing key.
+
+### Publish a standard release
+
+After testing the build, run these scripts in order on the release Mac.
+
+```sh
+Scripts/package.sh
+Scripts/package-virtual-camera.sh
+Scripts/sign-release.sh
+```
+
+`Scripts/sign-release.sh [dist-dir]` signs the final ZIP and update feed
+using the `com.mrdanielchen.iPadCast` account in the release maintainer’s
+login Keychain. Keep the private key in Keychain and out of the repository
+and release files.
+
+Upload only `iPadCast-macOS-arm64.zip`, `iPadCast-VirtualCamera-macOS-arm64.dmg`,
+`appcast.xml` and `SHA256SUMS` to the matching GitHub release.
+Publish it as **Latest** so the installed app can find `appcast.xml`.
+Keep the ZIP unchanged after signing. Adding a PKG would make older
+versions offer the blocked installer again.
+
 ## Verify
 
 Run `Scripts/test.sh` in a logged-in graphical session with Python 3.10+,
@@ -231,6 +263,11 @@ Applications. Tests cover routing, pairing persistence, languages, local
 receiver sockets, audio decoding, voice calibration, native MOV and WAV
 recording, simulated OBS control, VideoToolbox,
 Syphon, the actual OBS Syphon plugin and app signatures.
+
+In a logged-in session, run `Scripts/test-sparkle.sh` to check a real
+install and relaunch using disposable apps, an ephemeral signing key and
+a loopback feed. It also checks that altered feeds and ZIPs are rejected
+and a session starting during a download prevents installation.
 
 For a sender-side test, run
 `swift Scripts/ColorChart.swift .build/iPadCast-sRGB.png` after building.

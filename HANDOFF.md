@@ -1,5 +1,27 @@
 # iPadCast handoff
 
+## Sparkle updates in 0.2.10 (build 19)
+
+A running 0.2.9 can only prepare the verified ZIP in Finder. Replace it
+once to bootstrap Sparkle. After that, standard builds discover the stable
+release as before and start Sparkle only for an explicit Update & Restart.
+Keep the versioned ZIP URL, signed appcast item and bundle build in sync.
+GitHub's latest redirect can move after discovery, so reject a different
+offer and recheck. Embedded camera builds still use their own ZIP.
+
+The Sparkle ready callback must cancel with .skip if a session began
+during download. Dismissing at that point can leave an install pending
+on quit. The logged-in Mac test in Scripts/test-sparkle.sh exercises this,
+a real process restart, one-use settings restoration and altered artifacts
+without a production signing key. Keep ad hoc signing and Apple approval
+limitations in release notes.
+
+Run Scripts/package.sh, Scripts/package-virtual-camera.sh and then
+Scripts/sign-release.sh. Sign the final ZIP and appcast with the same
+release Keychain account. Keep private material out of Git and CI.
+Upload the ZIP, camera DMG, appcast.xml and SHA256SUMS together as
+Latest. A replacement ZIP breaks the signed feed. Never publish a PKG.
+
 ## Finder updates in 0.2.9 (build 18)
 
 The 0.2.8 download matched GitHub's SHA-256, but macOS rejected the

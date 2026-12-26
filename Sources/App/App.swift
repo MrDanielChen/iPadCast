@@ -4,7 +4,14 @@ import SwiftUI
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var engine: Engine?
     var recorder: LocalRecorder?
+    var updates: UpdateChecker?
+    var idleForUpdate: (() -> Bool)?
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if updates?.installation == .restarting, idleForUpdate?() != true {
+            updates?.installation = .busy
+            return .terminateCancel
+        }
         if recorder?.finishForQuit({ sender.reply(toApplicationShouldTerminate: true) }) == true {
             return .terminateLater
         }
@@ -45,9 +52,22 @@ struct IPadCastApp: App {
                 .environmentObject(engine).environmentObject(obs).environmentObject(loc)
                 .environmentObject(updates).environmentObject(recorder)
                 .environment(\.locale, loc.locale)
+                .disabled(updates.installation == .restarting)
                 .onAppear {
                     delegate.engine = engine
                     delegate.recorder = recorder
+                    if updates.installHandler == nil {
+                        let idle = { [engine, recorder, obs, weak updates] in
+                            updates?.editingSettings == false &&
+                            !recorder.active && !recorder.verifying && !recorder.rendering && recorder.listening == nil &&
+                            !obs.active && !obs.busy && !engine.active && !engine.testing &&
+                            engine.pin.isEmpty && !engine.camera.state.sharing
+                        }
+                        delegate.updates = updates
+                        delegate.idleForUpdate = idle
+                        let installer = SparkleUpdate(updates: updates, canRestart: idle)
+                        updates.installHandler = installer.start
+                    }
                     engine.launch()
                 }
                 // Don't let a pinned mirror cover its own Settings window.
@@ -122,6 +142,7 @@ struct IPadCastApp: App {
                 .environmentObject(recorder).environmentObject(obs)
                 .environmentObject(engine).environmentObject(loc).environmentObject(updates)
                 .environment(\.locale, loc.locale)
+                .disabled(updates.installation == .restarting)
                 .onAppear { settingsVisible = true }
                 .onDisappear { settingsVisible = false }
         }

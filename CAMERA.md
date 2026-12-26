@@ -2,7 +2,7 @@
 
 ## Standard iPadCast with VirtualCamera4Mac
 
-iPadCast 0.2.9 (build 18) sends your mirrored iPad or a test card to
+iPadCast 0.2.10 (build 19) sends your mirrored iPad or a test card to
 **VirtualCamera4Mac** at 1080p and 30 fps. This third-party app manages
 its own signed camera extension. You can use the two apps without OBS,
 a paid Apple Developer account or signing tools.
@@ -11,7 +11,7 @@ a paid Apple Developer account or signing tools.
 
 - **Already have standard iPadCast?** Download [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)
   separately and drag **VirtualCamera4Mac.app** to **Applications**.
-- **Installing both apps?** Open the [iPadCast 0.2.9 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.9/iPadCast-VirtualCamera-macOS-arm64.dmg)
+- **Installing both apps?** Open the [iPadCast 0.2.10 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.10/iPadCast-VirtualCamera-macOS-arm64.dmg)
   and drag both apps to **Applications**.
 
 1. Open **VirtualCamera4Mac** from **Applications**. Click its menu bar
@@ -49,14 +49,16 @@ a paid Apple Developer account or signing tools.
 To remove the extension, stop sharing and choose **Uninstall** in the
 VirtualCamera4Mac menu.
 
-You can keep VirtualCamera4Mac installed when you [update iPadCast](README.md#update-ipadcast)
-with the standard ZIP. Update the helper separately.
+Stop sharing before you [update iPadCast](README.md#update-ipadcast).
+The standard app in the DMG uses the same **Update & Restart** action as
+the ZIP. It leaves VirtualCamera4Mac installed. Update the helper separately.
 
 ## Embedded iPadCast Camera
 
 **iPadCast Camera** sends the iPad picture to apps with a camera picker.
 You can use it with OBS closed or uninstalled. It requires the separate
-signed build described below. Update this edition only with a matching
+signed build described below. The standard Sparkle update is unavailable
+in this edition. Update it only with a matching
 `iPadCast-Camera-macOS-arm64.zip`. If none is available, keep your current
 version. The standard ZIP and DMG use VirtualCamera4Mac and would replace
 the app that contains the embedded camera extension.

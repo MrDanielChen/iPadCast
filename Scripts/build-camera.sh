@@ -62,6 +62,15 @@ if [[ "$identity" != - ]]; then
     cp "$IPADCAST_CAMERA_PROFILE" "$base/embedded.provisionprofile"
 fi
 codesign -f -s "$identity" --options runtime "$app/Contents/Frameworks/Syphon.framework"
+# The camera host uses the hardened runtime. Sign embedded components
+# inside out with the same identity, retaining the downloader's entitlements.
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+helpers="$sparkle/Versions/B"
+codesign -f -s "$identity" --options runtime "$helpers/XPCServices/Installer.xpc"
+codesign -f -s "$identity" --options runtime --preserve-metadata=entitlements "$helpers/XPCServices/Downloader.xpc"
+codesign -f -s "$identity" --options runtime "$helpers/Autoupdate"
+codesign -f -s "$identity" --options runtime "$helpers/Updater.app"
+codesign -f -s "$identity" --options runtime "$sparkle"
 codesign -f -s "$identity" --options runtime --entitlements "$stage/Camera.entitlements" "$extension"
 codesign -f -s "$identity" --options runtime --entitlements "$stage/App.entitlements" "$app"
 codesign --verify --deep --strict "$app"
@@ -79,7 +88,7 @@ if "$buddy" -c 'Print :com.apple.security.device.audio-input' "$stage/signed-cam
 fi
 [[ $(plutil -extract CMIOExtension.CMIOExtensionMachServiceName raw "$base/Info.plist") == "$team.$id" ]]
 if [[ "$identity" != - ]]; then
-    for bundle in "$extension" "$app"; do
+    for bundle in "$extension" "$app" "$sparkle" "$helpers"/XPCServices/*.xpc "$helpers/Autoupdate" "$helpers/Updater.app"; do
         codesign --display --verbose=4 "$bundle" 2>&1 | grep -Fxq "TeamIdentifier=$team" ||
             { echo 'The signing identity and provisioning team must match.' >&2; exit 1; }
     done

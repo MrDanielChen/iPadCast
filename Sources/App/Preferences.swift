@@ -42,6 +42,8 @@ struct Preferences: View {
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
         .navigationTitle(loc("iPadCast Settings"))
+        .onChange(of: changed) { _, value in updates.editingSettings = value }
+        .onDisappear { updates.editingSettings = false }
         .onAppear {
             options = engine.options
             language = loc.choice
@@ -155,6 +157,11 @@ struct Preferences: View {
         if updates.cameraEnabled {
             return loc("Use only the camera ZIP to keep the built-in iPadCast Camera extension.")
         }
+        if changed { return loc("Apply or cancel changes before updating.") }
+        if updates.installation == .busy { return loc("Finish the current session before updating.") }
+        if updates.installation == .failed && updates.transfer == .idle {
+            return loc("Update failed. Try again or check the release on GitHub.")
+        }
         switch updates.transfer {
         case .ready:
             return loc("Quit iPadCast, then drag the new app to Applications and choose Replace.")
@@ -174,11 +181,19 @@ struct Preferences: View {
             if release.hasArchive && !updates.cameraEnabled {
                 switch updates.transfer {
                 case .idle, .failed:
-                    Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
-                    Button(loc("Prepare Update")) {
-                        Task { await updates.prepare(using: UpdateInstaller.download) }
+                    if !updates.installation.running {
+                        Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
                     }
-                    .buttonStyle(.borderedProminent)
+                    InstallUpdateButton().buttonStyle(.borderedProminent)
+                    if updates.installation == .failed {
+                        Menu {
+                            Button(loc("Prepare Update")) {
+                                Task { await updates.prepare(using: UpdateInstaller.download) }
+                            }
+                        } label: { Image(systemName: "ellipsis.circle") }
+                        .fixedSize()
+                        .accessibilityLabel(loc("Prepare Update"))
+                    }
                 case .downloading:
                     ProgressView(loc("Preparing update…")).controlSize(.small)
                 case .verifying:
@@ -238,5 +253,29 @@ struct Preferences: View {
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)
+    }
+}
+
+/// The same explicit action is available in Settings and on the idle toolbar.
+struct InstallUpdateButton: View {
+    @EnvironmentObject private var updates: UpdateChecker
+    @EnvironmentObject private var loc: Language
+
+    var body: some View {
+        if updates.installation.running {
+            ProgressView(progress).controlSize(.small)
+        } else {
+            Button(loc("Update & Restart")) { updates.install() }
+                .disabled(updates.editingSettings)
+        }
+    }
+
+    private var progress: String {
+        switch updates.installation {
+        case .checking: return loc("Checking for updates…")
+        case .downloading: return loc("Downloading update…")
+        case .restarting: return loc("Restarting…")
+        default: return loc("Preparing update…")
+        }
     }
 }

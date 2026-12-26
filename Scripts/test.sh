@@ -7,8 +7,12 @@ swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.sw
 .build/test-updates
 swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
 .build/test-installer
+swiftc -swift-version 5 Sources/App/UpdateSession.swift Tests/App/UpdateSessionTests.swift -o .build/test-update-session
+.build/test-update-session
+Scripts/build-sparkle.sh
 Scripts/build-denoiser.sh
 swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
+    -F .build/sparkle -framework Sparkle \
     -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift
 swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
     Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
