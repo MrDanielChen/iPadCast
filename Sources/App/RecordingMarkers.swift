@@ -47,7 +47,7 @@ struct RecordingMarkers: View {
         Button { obs.mark(kind) } label: {
             VStack(spacing: 2) {
                 Text(name).fontWeight(.medium)
-                Text(verbatim: "⌥⌘" + key).font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                Text(verbatim: "⌥⌘" + key).font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
             }
             .frame(maxWidth: .infinity, minHeight: 40)
             .contentShape(Rectangle())
@@ -72,9 +72,9 @@ struct RecordingMarkers: View {
                         .help(loc("Estimated")).accessibilityLabel(loc("Estimated"))
                 }
                 Spacer(minLength: 0)
-                Text(verbatim: item.timecode).monospacedDigit().foregroundStyle(.secondary)
+                Text(verbatim: item.timecode).monospacedDigit().foregroundStyle(.supportingLabel)
                 Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(.supportingLabel)
                     .frame(width: 16).accessibilityHidden(true)
             }
             .frame(minHeight: 28)

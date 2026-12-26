@@ -1,5 +1,17 @@
 import SwiftUI
 
+/// On the light macOS window background, the default secondary label
+/// rendered below 4.5:1 for small text. Keep the system foreground hue.
+struct SupportingLabelStyle: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        Color.primary.opacity(environment.colorSchemeContrast == .increased ? 1 : 0.72)
+    }
+}
+
+extension ShapeStyle where Self == SupportingLabelStyle {
+    static var supportingLabel: Self { .init() }
+}
+
 extension View {
     func sectionHeading() -> some View {
         font(.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -7,7 +19,7 @@ extension View {
 
     func supportingText() -> some View {
         font(.callout)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(.supportingLabel)
             .lineSpacing(1)
             .fixedSize(horizontal: false, vertical: true)
     }

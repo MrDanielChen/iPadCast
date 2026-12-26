@@ -15,8 +15,11 @@ struct RecordingStatus: View {
             } else if obs.paused {
                 Label(loc("Paused"), systemImage: "pause.fill")
             } else if obs.recording {
-                Label(loc("Recording"), systemImage: "record.circle.fill")
-                    .foregroundStyle(.red)
+                Label {
+                    Text(loc("Recording"))
+                } icon: {
+                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
+                }
             }
         }
         .labelStyle(.titleAndIcon)
@@ -91,7 +94,7 @@ struct RecordingView: View {
                 let amount = String(format: "%.1f GB", gb)
                 Label(amount, systemImage: gb < 5 ? "exclamationmark.triangle" : "internaldrive")
                     .font(.callout.monospacedDigit())
-                    .foregroundStyle(gb < 5 ? Color.primary : Color.secondary)
+                    .foregroundStyle(gb < 5 ? AnyShapeStyle(.primary) : AnyShapeStyle(.supportingLabel))
                     .help(loc("Free space on the recording drive"))
                     .accessibilityLabel(loc("Free space on the recording drive"))
                     .accessibilityValue(amount)
@@ -159,7 +162,7 @@ struct RecordingView: View {
                     if draft.validPort == nil {
                         Label(loc("Use a port from 1 to 65535"), systemImage: "exclamationmark.circle")
                     } else if obs.status == "OBS disconnected" {
-                        Text(loc("In OBS, enable the WebSocket server in Tools.")).foregroundStyle(.secondary)
+                        Text(loc("In OBS, enable the WebSocket server in Tools.")).foregroundStyle(.supportingLabel)
                     } else {
                         Text(loc(obs.status))
                     }

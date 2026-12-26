@@ -35,7 +35,7 @@ struct StreamStatus: View {
         }
         .lineLimit(1)
         .monospacedDigit()
-        .foregroundStyle(.secondary)
+        .foregroundStyle(.supportingLabel)
         .padding(.horizontal, 16)
         .frame(maxWidth: .infinity, minHeight: 36)
         .contentShape(Rectangle())
@@ -106,7 +106,7 @@ struct StreamDetails: View {
 
     private func value(_ label: String, _ reading: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(label).foregroundStyle(.secondary)
+            Text(label).foregroundStyle(.supportingLabel)
             Spacer(minLength: 0)
             Text(verbatim: reading).monospacedDigit().multilineTextAlignment(.trailing)
         }

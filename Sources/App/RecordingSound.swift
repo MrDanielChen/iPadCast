@@ -126,7 +126,7 @@ private struct SourceControls: View {
                             ? (tracks.count == 1 ? loc("Mixer track") : loc("Mixer tracks"))
                             : (tracks.count == 1 ? loc("Recording track") : loc("Recording tracks"))
                         Text(title + " " + tracks.map(String.init).joined(separator: ", "))
-                            .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
                             .fixedSize(horizontal: false, vertical: true)
                             .help(loc("Check which tracks OBS writes in Output settings."))
                     }
@@ -184,7 +184,7 @@ private struct SourceControls: View {
     @ViewBuilder private var offsetFeedback: some View {
         switch input.offsetChange {
         case .applying:
-            Text(loc("Checking the offset in OBS…")).foregroundStyle(.secondary)
+            Text(loc("Checking the offset in OBS…")).foregroundStyle(.supportingLabel)
         case .verified(let value) where value == sync.validOffset:
             Label(loc("Offset verified in OBS"), systemImage: "checkmark.circle")
         case .failed(let value) where value == sync.validOffset:
@@ -249,7 +249,7 @@ struct SoundReadout: View {
                         Text(loc("Room") + " " + level(room))
                     }
                 }
-                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
             }
             if !obs.active {
                 if let target = input.suggestedDB, let original = input.volumeDB {
@@ -262,7 +262,7 @@ struct SoundReadout: View {
                 if let undo = input.undoDB {
                     if input.step == nil && input.report == nil && !input.adjustmentFailed {
                         Text(loc("OBS fader verified. Test again to check the new level."))
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(.supportingLabel).fixedSize(horizontal: false, vertical: true)
                     }
                     Button(loc("Restore OBS fader") + String(format: " %.1f dB", undo)) {
                         obs.adjust(input, undo: true)

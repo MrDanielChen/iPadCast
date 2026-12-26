@@ -65,7 +65,7 @@ struct Preferences: View {
                     Label(loc("Use 50 bytes or fewer for the receiver name."), systemImage: "exclamationmark.circle")
                         .foregroundStyle(.primary)
                 } else {
-                    Text(connectionHint).foregroundStyle(.secondary)
+                    Text(connectionHint).foregroundStyle(.supportingLabel)
                 }
             }
             .font(.callout)

@@ -76,7 +76,7 @@ struct ReceiverWelcome: View {
             Text(engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
                     loc("On your iPad, open Control Center, tap Screen Mirroring, then select this Mac."))
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.supportingLabel)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 360, minHeight: 36)
