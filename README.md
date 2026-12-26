@@ -74,25 +74,29 @@ expect to move around with the iPad. **USB only** disables wireless fallback.
 
 ![A graph of a tangent line beside the timer and three markers in iPadCast](Docs/Images/Lesson-en.png)
 
-Start the marker timer. Press **⌥⌘1** when you begin an example and
-**⌥⌘2** when you need a retake. The timer saves timestamps to CSV even
-when OBS is disconnected. To save a video, start recording in OBS.
+Choose **Start Marker Timer**. Press **⌥⌘1** when you begin an example and
+**⌥⌘2** when you need a retake. Click a marker to copy its timecode or
+**Show CSV** to find all markers in Finder. The timer works offline.
+To save a video, start recording in OBS.
 
 *This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
 statistics and example timestamps. The panel’s appearance varies by macOS version.*
 
 ## Controls
 
-In the 0.2 interface, click the receiver name to open Settings. Use the
-info button for stream details or the idle test card. Mute, pin and
-full-screen buttons appear when a picture arrives. The rightmost toolbar
-button opens recording tools. The inspector slides beside the picture in
-wide windows and overlays it in narrow ones. Closing and reopening the
-panel preserves the preflight checklist for the current session.
+Click the receiver name while waiting for an iPad, or press **⌘,** at any
+time to open Settings. Use the info button for **Stream Details** and the
+idle test card. Mute, pin and full-screen controls appear with the picture.
+
+The rightmost toolbar button opens the recording tools beside the picture
+in wide windows or over it in narrow ones. The clock and recording controls
+stay visible while you scroll. Hiding the tools preserves the preflight
+checklist and pending edits for the current session.
 
 | Action | Shortcut |
 | --- | --- |
 | Settings | ⌘, |
+| Stream details | ⌘I |
 | Full screen | ⌃⌘F |
 | Hide controls | ⇧⌘H |
 | Always on top | ⇧⌘P |
@@ -103,13 +107,16 @@ panel preserves the preflight checklist for the current session.
 
 The interface follows the system's preferred languages. Settings also offers
 English, Traditional Chinese (Hong Kong) and Simplified Chinese. Changing
-the language alone keeps the current session running.
+the language alone keeps the current session running. Applying changes to
+the receiver name, connection or video settings restarts an enabled receiver
+and disconnects any mirrored iPad.
 
 By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
 enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
-chooses the actual stream. The status bar reports the received dimensions,
-codec, frame rate, video bitrate, decoder drops and Syphon client status.
-Static pages can produce very few new frames.
+chooses the actual stream. The status bar adjusts to the window width and
+flags dropped frames. Click the readout for all measurements, including
+resolution, codec, frame rate, bitrate and Syphon status. Static pages can
+produce very few new frames.
 
 ## Recording
 
@@ -122,11 +129,11 @@ The tested video configuration uses OBS 33.0.3 with OpenGL.
 1. In OBS use **Audio Input Capture** for your mic and **macOS Audio Capture**
    for iPadCast. Wear headphones and keep iPadCast unmuted.
 2. Press **⇧⌘R** and connect to OBS WebSocket on this Mac. Open **Sound →
-   Mic setup…**, choose the OBS source and physical device, then try **Speech
-   preset** for noise reduction, three-band EQ and compression.
-3. Click **Apply and check**. Stay quiet for two seconds, then speak for five.
+   Mic Setup…**, choose the OBS source and physical device, then try **Speech
+   Preset** for noise reduction, three-band EQ and compression.
+3. Click **Apply and Check**. Stay quiet for two seconds, then speak for five.
    Test the iPad separately. Record a short sample, then click **Verify
-   recording…** to check the first 30 seconds of each saved audio track.
+   Recording…** to check the first 30 seconds of each saved audio track.
 
 The controller also offers separate sync offsets, recording and disk alerts,
 a checklist and chapter markers with a CSV backup. The standalone marker timer

@@ -46,6 +46,32 @@ publication only. Run it again on the target machine before a long take.
   and 141.3 MiB to 9.8% and 149.5 MiB. These figures include the visible
   window. They do not measure the cost of a live iPad or a long recording.
 
+## Reviewing the macOS interface
+
+Use Apple's [macOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos),
+[Settings](https://developer.apple.com/design/human-interface-guidelines/settings)
+and [accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility).
+Keep the receiver and update preferences in the system Settings scene.
+The mirror has a single recording inspector. Audio sync, file results and
+stop confirmation stay inline. Only microphone setup needs a custom sheet.
+
+Run `python3 Tests/App/review.py` on a Mac with Xcode and aiohttp to render
+the actual views with a synthetic receiver and the loopback OBS fixture.
+The images go in `.build/interface-review/`. They cover content layout and
+localized labels. The test window omits system chrome and live video.
+Keep the generated images out of the app, release packages and source tree.
+
+On a Mac, also check the following interactions.
+
+- Open Settings with **⌘,** while the mirror is pinned. Change only the
+  language, cancel a receiver change and check the restart warning.
+- Resize the mirror through the inspector transition. Press **⌘I** from
+  presentation mode. Check keyboard navigation, VoiceOver, Reduce Motion,
+  Reduce Transparency and Increase Contrast in light and dark appearances.
+- Scroll with the timer running. Pause, cancel a stop, copy a marker and
+  check both independent sync fields after hiding and reopening the tools.
+  The mock server covers data flow. Use a disposable OBS scene for live tests.
+
 ## Full-screen regression in 0.2.1
 
 The unified toolbar obscured the top 52 points (104 pixels on a 2× 4K
@@ -167,7 +193,7 @@ The macOS build, sheets, AVFoundation file reader, physical device
 switching and end-to-end audio capture still need a native run. Use
 `Scripts/test.sh` with OBS and FFmpeg installed. For the live test, use
 a temporary OBS scene collection and an isolated mic source. Compare
-**Speech preset** and **Bypass effects**, switch devices, and check both
+**Speech Preset** and **Bypass Effects**, switch devices, and check both
 the mixer and saved channels. Temporarily deselect all recording tracks
 fed by one source to verify that the warning appears. Check the narrow
 recording tools and microphone sheet in all three languages.
