@@ -1,8 +1,10 @@
+import AppKit
 import SwiftUI
 
 struct Preferences: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var recorder: LocalRecorder
+    @EnvironmentObject var obs: OBSController
     @EnvironmentObject var loc: Language
     @EnvironmentObject var updates: UpdateChecker
     @Environment(\.openURL) private var openURL
@@ -31,6 +33,13 @@ struct Preferences: View {
             .padding(.horizontal, 26)
             .padding(.top, 22)
             .padding(.bottom, 8)
+
+            if let notice = updateNotice {
+                Text(verbatim: notice)
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 26).padding(.bottom, 8)
+            }
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
@@ -61,7 +70,33 @@ struct Preferences: View {
         case .idle, .checking: return installed
         case .upToDate: return installed + " · " + loc("Up to date")
         case .available(let release): return installed + " → " + release.version
-        case .failed: return installed + " · " + loc("Couldn’t check for updates")
+        case .failed: return installed
+        }
+    }
+
+    private var canInstall: Bool { !recorder.active && !obs.recording }
+
+    private var updateNotice: String? {
+        if case .failed(let problem) = updates.state {
+            switch problem {
+            case .offline: return loc("You’re offline. Reconnect to check for updates.")
+            case .timeout: return loc("GitHub timed out. Try again or check the release page.")
+            case .rateLimited: return loc("GitHub’s request limit was reached. Try again later.")
+            case .connection: return loc("Can’t reach GitHub. Check your network connection.")
+            case .unavailable: return loc("GitHub couldn’t serve the latest release. Try again later.")
+            case .invalid: return loc("Couldn’t verify the release details. Check GitHub for updates.")
+            }
+        }
+        guard case .available = updates.state else { return nil }
+        switch updates.transfer {
+        case .ready:
+            return canInstall ? loc("Installer verified. macOS will ask you to confirm installation.") :
+                loc("Finish recording or checking sound before installing.")
+        case .failed(.checksum): return loc("Installer verification failed. Download a fresh copy.")
+        case .failed(.save): return loc("Couldn’t save the installer. Check Downloads access and free space.")
+        case .failed(.network): return loc("Download failed. Try again or use the release page.")
+        case .failed(.open): return loc("Couldn’t open the installer. Check the installation notes on GitHub.")
+        default: return nil
         }
     }
 
@@ -70,21 +105,43 @@ struct Preferences: View {
         case .checking:
             ProgressView(loc("Checking for updates…")).controlSize(.small)
         case .available(let release):
-            if let download = release.download {
-                Button(loc("Release Notes")) { openURL(release.page) }
-                    .buttonStyle(.link)
-                Button(loc("Download Update")) { openURL(download) }
+            if release.hasInstaller {
+                switch updates.transfer {
+                case .idle, .failed:
+                    Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
+                    Button(loc("Download Update")) {
+                        Task { await updates.download(using: UpdateInstaller.download) }
+                    }
                     .buttonStyle(CapsuleActionStyle(prominent: true))
-                    .help(loc("Quit iPadCast before installing the update."))
+                case .downloading:
+                    ProgressView(loc("Downloading installer…")).controlSize(.small)
+                case .verifying:
+                    ProgressView(loc("Verifying installer…")).controlSize(.small)
+                case .ready(let file):
+                    Button(loc("Show in Finder")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([file])
+                    }.buttonStyle(.link)
+                    Button(loc("Quit & Install…")) {
+                        Task {
+                            await updates.install(verify: UpdateInstaller.verify, canQuit: { canInstall }) { url in
+                                guard NSWorkspace.shared.open(url) else { return false }
+                                NSApp.terminate(nil)
+                                return true
+                            }
+                        }
+                    }
+                    .disabled(!canInstall)
+                    .buttonStyle(CapsuleActionStyle(prominent: true))
+                }
             } else {
                 Button(loc("View Release on GitHub")) { openURL(release.page) }
                     .buttonStyle(CapsuleActionStyle(prominent: true))
             }
-        case .idle, .upToDate, .failed:
-            Button(updates.state == .failed ? loc("Try Again") : loc("Check for Updates")) {
-                Task { await updates.check() }
-            }
-            .buttonStyle(CapsuleActionStyle())
+        case .failed:
+            Button(loc("View Release on GitHub")) { openURL(UpdateChecker.latestPage) }.buttonStyle(.link)
+            Button(loc("Try Again")) { Task { await updates.check() } }.buttonStyle(CapsuleActionStyle())
+        case .idle, .upToDate:
+            Button(loc("Check for Updates")) { Task { await updates.check() } }.buttonStyle(CapsuleActionStyle())
         }
     }
 

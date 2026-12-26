@@ -74,13 +74,26 @@ Check for Updates…	檢查更新…	检查更新…
 Check for Updates	檢查更新	检查更新
 Checking for updates…	正在檢查更新…	正在检查更新…
 Up to date	已是最新版本	已是最新版本
-Couldn’t check for updates	未能檢查更新	无法检查更新
+You’re offline. Reconnect to check for updates.	你目前離線。請連接互聯網再檢查更新。	当前处于离线状态。请联网后再检查更新。
+GitHub timed out. Try again or check the release page.	GitHub 回應逾時。請再試一次或查看版本頁面。	GitHub 响应超时。请重试或查看发布页面。
+GitHub’s request limit was reached. Try again later.	已達 GitHub 的要求次數上限。請稍後再試。	已达到 GitHub 的请求次数上限。请稍后重试。
+Can’t reach GitHub. Check your network connection.	無法連接 GitHub。請檢查網絡連線。	无法连接 GitHub。请检查网络连接。
+GitHub couldn’t serve the latest release. Try again later.	GitHub 暫時未能提供最新版本。請稍後再試。	GitHub 暂时无法提供最新版本。请稍后重试。
+Couldn’t verify the release details. Check GitHub for updates.	未能核實版本資料。請到 GitHub 查看更新。	无法验证版本信息。请前往 GitHub 查看更新。
+Installer verified. macOS will ask you to confirm installation.	已核實安裝程式。macOS 會請你確認安裝。	安装包已验证。macOS 会请你确认安装。
+Finish recording or checking sound before installing.	安裝前請先結束錄影或聲音測試。	安装前请先结束录制或声音测试。
+Installer verification failed. Download a fresh copy.	未能核實安裝程式。請重新下載。	安装包验证失败。请重新下载。
+Couldn’t save the installer. Check Downloads access and free space.	未能儲存安裝程式。請檢查「下載項目」的取用權限和可用空間。	无法保存安装包。请检查“下载”文件夹的访问权限和可用空间。
+Download failed. Try again or use the release page.	下載失敗。請再試一次或到版本頁面下載。	下载失败。请重试或前往发布页面下载。
+Couldn’t open the installer. Check the installation notes on GitHub.	未能開啟安裝程式。請到 GitHub 查看安裝說明。	无法打开安装包。请前往 GitHub 查看安装说明。
+Downloading installer…	正在下載安裝程式…	正在下载安装包…
+Verifying installer…	正在核實安裝程式…	正在验证安装包…
+Quit & Install…	退出並安裝…	退出并安装…
 Try Again	再試一次	重试
 Update…	更新…	更新…
 Release Notes	版本說明	发行说明
 Download Update	下載更新	下载更新
 View Release on GitHub	在 GitHub 查看新版本	在 GitHub 上查看新版本
-Quit iPadCast before installing the update.	安裝更新前，請先退出 iPadCast。	安装更新前，请先退出 iPadCast。
 Mirror	鏡像輸出	投屏
 Turn receiver off	關閉接收器	关闭接收器
 Start receiver	啟動接收器	启动接收器

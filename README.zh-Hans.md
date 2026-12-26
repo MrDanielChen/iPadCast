@@ -4,7 +4,7 @@
 
 ![iPadCast 将 iPad 上的蓝色波浪图案投到 MacBook](Docs/Images/iPadCast.png)
 
-用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。这个测试版可以直接录制 iPad 画面、声音和 Mac 麦克风，也可以在没有连接 iPad 时单独录音。
+用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。你可以直接录制 iPad 画面、声音和 Mac 麦克风，也可以在没有连接 iPad 时单独录音。
 
 <details>
 <summary><strong>观看 48 秒 iPadCast 演示视频</strong></summary>
@@ -19,8 +19,6 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 ## 下载 Mac 版
 
-以下链接指向已发布的版本。要测试内置录制功能，请使用这个测试分支的 macOS 构建产物。
-
 **[下载 Mac 版安装包（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下载 ZIP 压缩包](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [发行说明与 SHA-256 校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
 适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。两种安装方式任选其一。升级前请先退出 iPadCast。
@@ -28,7 +26,9 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 - **安装包（PKG）**　双击安装包，按提示将 iPadCast 安装到“应用程序”文件夹。升级时会保留原有设置和配对信息。
 - **压缩包（ZIP）**　在“访达”中双击 ZIP 文件解压，将 **iPadCast.app** 拖入“应用程序”文件夹。
 
-iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。你也可以选择“iPadCast”→“检查更新…”。如有新版本，在等待投屏时点按“更新…”，或打开“设置”。先点按“发行说明”查看更新内容和校验值，再点按“下载更新”，通过浏览器下载安装包。安装前请先退出 iPadCast。
+iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。你也可以选择“iPadCast”→“检查更新…”。如有新版本，在等待投屏时点按“更新…”，或打开“设置”。点按“发行说明”查看更新内容和校验值。从 0.2.5 开始，点按“下载更新”会验证安装包并保存到“下载”文件夹。录制结束后，点按“退出并安装…”打开 macOS 安装器。0.2.3 和 0.2.4 通过浏览器下载安装包，请先退出 iPadCast，再打开安装包。
+
+如果 GitHub API 无法响应，0.2.5 会检查公开的发布页面。如果无法验证安装包，可点按“在 GitHub 上查看新版本”或直接前往[最新正式版本](https://github.com/MrDanielChen/iPadCast/releases/latest)。
 
 使用安装版投屏或录制时，无需安装 OBS 或开发工具。
 

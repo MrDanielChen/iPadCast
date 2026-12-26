@@ -126,7 +126,15 @@ Metal and a graphical session, so run them on hardware.
 
 Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
 The three READMEs use the stable asset names generated under
-`.build/releases/<version>/`. Always attach both PKG and ZIP to a release.
+`.build/releases/<version>/`. Attach the PKG, ZIP and the
+generated SHA256SUMS file to every stable release. Keep the asset names
+unchanged and publish a numeric version tag such as v0.2.5. The updater
+checks the latest stable release via the GitHub API. If that fails, it
+checks the public latest redirect and the version-specific SHA256SUMS.
+Downloads require the GitHub asset digest or that manifest. macOS
+quarantine stays enabled. Before publishing, test an older version and
+the new release against the same response. After publishing, verify that
+the public API and release page both report the new stable version.
 The packaging script strips local debug paths, signs the staged app ad hoc
 and packages the same app twice. The PKG itself is unsigned. Neither
 download is notarized. Retain the first-open guidance. Validate the PKG

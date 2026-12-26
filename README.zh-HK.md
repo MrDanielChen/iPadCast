@@ -6,7 +6,7 @@
 
 iPadCast 讓你在 Mac 上同步顯示 iPad 畫面。無論是寫筆記、畫圖，還是示範如何使用某個 app，觀眾都可以在大螢幕上看得更清楚。Mac 亦可播放 AirPlay 支援的音訊。
 
-這個測試版本可直接在 iPadCast 錄製 iPad 畫面、聲音和 Mac 咪高峰，也可在未連接 iPad 時單獨錄音。
+你可以直接在 iPadCast 錄製 iPad 畫面、聲音和 Mac 咪高峰，也可在未連接 iPad 時單獨錄音。
 
 <details>
 <summary><strong>觀看 48 秒 iPadCast 示範影片</strong></summary>
@@ -21,8 +21,6 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 ## 下載及安裝
 
-以下連結指向已發佈的版本。如要測試內置錄影功能，請使用這個測試分支的 macOS 建置檔案。
-
 **[下載 Mac 版安裝程式（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下載 ZIP 壓縮檔](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [版本說明及 SHA-256 校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
 適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。請選用以下其中一種安裝方式。如要更新，請先退出 iPadCast。
@@ -30,7 +28,9 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 - **安裝程式（PKG）**　按兩下安裝套件，按畫面指示將 iPadCast 安裝到「應用程式」資料夾。更新時，原有的設定和配對資料會保留。
 - **壓縮檔（ZIP）**　在 Finder 中按兩下 ZIP 檔案，將解壓後的 **iPadCast.app** 拖至「應用程式」資料夾。
 
-iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。先按「版本說明」查看更新內容和校驗碼，再按「下載更新」，透過瀏覽器下載安裝程式。安裝前請先退出 iPadCast。
+iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。按「版本說明」查看更新內容和校驗碼。由 0.2.5 起，按「下載更新」會核實安裝程式並儲存至「下載項目」。錄影完畢後，按「退出並安裝…」開啟 macOS 安裝程式。0.2.3 和 0.2.4 會透過瀏覽器下載，請先退出 iPadCast，再開啟安裝套件。
+
+如 GitHub API 未能回應，0.2.5 會改為檢查公開的版本頁面。若無法核實安裝程式，可按「在 GitHub 查看新版本」或直接前往[最新正式版本](https://github.com/MrDanielChen/iPadCast/releases/latest)。
 
 使用安裝版鏡像輸出或錄影，毋須安裝 OBS 或開發工具。
 

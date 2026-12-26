@@ -4,8 +4,8 @@
 
 ![iPadCast mirroring a blue wave from an iPad to a MacBook](Docs/Images/iPadCast.png)
 
-Mirror an iPad on a Mac for presentations, teaching or everyday use. In this
-test build, iPadCast records the iPad picture, its sound and a Mac microphone
+Mirror an iPad on a Mac for presentations, teaching or everyday use.
+iPadCast records the iPad picture, its sound and a Mac microphone
 directly. You can also record a voice-only WAV with no iPad connected.
 OBS remains optional.
 
@@ -22,8 +22,6 @@ This older demo shows the optional OBS workflow and sample marker times.
 
 ## Download for Mac
 
-The links below point to the published release. For the in-app recorder on this test branch use the macOS build artifact for this commit.
-
 **[Download the Mac installer (PKG)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [ZIP archive](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [Release notes and checksums](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
 Requires a Mac with Apple silicon running macOS 14 or later. Quit iPadCast
@@ -35,8 +33,14 @@ before updating. You only need one of the two downloads.
 iPadCast checks GitHub for the latest stable release at launch. Choose
 **iPadCast → Check for Updates…** to check again. If a newer version is
 available, click **Update…** in the idle window or open Settings. Use
-**Release Notes** to review the changes and checksums, then **Download Update**
-to download the installer in your browser. Quit iPadCast before installing.
+**Release Notes** to review the changes and checksums. Starting with 0.2.5,
+**Download Update** saves a verified installer in Downloads. Choose **Quit & Install…**
+to open macOS Installer when you finish recording. Versions 0.2.3 and 0.2.4 open
+the download in your browser. Quit iPadCast and open the PKG yourself on those versions.
+
+If GitHub’s API fails, 0.2.5 checks the public release page. When no verified
+installer is available, use **View Release on GitHub**. You can always get the
+[latest stable version](https://github.com/MrDanielChen/iPadCast/releases/latest) directly.
 
 The packaged app can mirror and record without OBS or developer tools. The installer is unsigned.
 The app in both downloads is signed ad hoc. Neither download is notarized,

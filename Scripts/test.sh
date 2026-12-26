@@ -23,6 +23,8 @@ swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift
 .build/test-language
 swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
 .build/test-updates
+swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
+.build/test-installer
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
 Tests/Receiver/run.sh
