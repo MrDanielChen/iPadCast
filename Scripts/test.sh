@@ -32,3 +32,4 @@ if [[ "${1:-}" != "--headless" ]]; then
 fi
 for plist in Resources/Info.plist Resources/*.lproj/InfoPlist.strings; do plutil -lint "$plist"; done
 Scripts/build.sh
+Scripts/build-camera.sh --check

@@ -131,6 +131,10 @@ private final class Worker: @unchecked Sendable {
 @MainActor
 final class Engine: ObservableObject {
     let mirror = MirrorLayer()
+    lazy var camera = VirtualCamera(frames: mirror.cameraFrames)
+    var canSharePicture: Bool {
+        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != "iPad paused mirroring."))
+    }
     let audio = CastAudio()
     @Published private(set) var name = macName()
     @Published private(set) var options = Options.load()
@@ -220,6 +224,7 @@ final class Engine: ObservableObject {
     }
     private func restart(to next: Link?) {
         guard let video else { return }
+        camera.sourceEnded()
         generation += 1
         let token = generation
         if link?.wifi == false && next?.wifi != false && options.policy == .auto && enabled && !testing { fallback = true }
@@ -267,6 +272,7 @@ final class Engine: ObservableObject {
             fallback = false
             lastFrame = now
         case LC_DISCONNECTED:
+            camera.sourceEnded()
             active = false
             pin = ""
             status = "Waiting for iPad"
@@ -279,15 +285,19 @@ final class Engine: ObservableObject {
                 }
             }
         case LC_PIN:
+            camera.sourceEnded()
             pin = message
             clearPin = now + 90
             status = "Enter this code on your iPad"
         case LC_ERROR:
+            camera.sourceEnded()
             ready = false
             pin = ""
             status = message
             retry = now + 6
-        case LC_INFO: status = message
+        case LC_INFO:
+            if message == "iPad paused mirroring." { camera.sourceEnded() }
+            status = message
         default: break
         }
     }
@@ -315,6 +325,7 @@ final class Engine: ObservableObject {
     }
 
     func shutdown() {
+        camera.sourceEnded()
         timer?.invalidate()
         generation += 1
         enabled = false

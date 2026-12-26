@@ -15,6 +15,7 @@ struct IPadCastApp: App {
     @StateObject private var obs = OBSController()
     @StateObject private var loc = Language()
     @StateObject private var updates = UpdateChecker()
+    @State private var showingCamera = false
     @State private var controls = false
     @State private var settings = false
     @State private var focus = false
@@ -23,6 +24,14 @@ struct IPadCastApp: App {
     var body: some Scene {
         Window("iPadCast", id: "mirror") {
             MainView(controls: $controls, settings: $settings, focus: $focus, pinned: $pinned)
+                .toolbar {
+                    if VirtualCamera.identifier != nil {
+                        ToolbarItem(placement: .primaryAction) {
+                            CameraButton(camera: engine.camera, showingCamera: $showingCamera)
+                        }
+                    }
+                }
+                .sheet(isPresented: $showingCamera) { CameraView(camera: engine.camera) }
                 .environmentObject(engine).environmentObject(obs).environmentObject(loc)
                 .environmentObject(updates)
                 .environment(\.locale, loc.locale)
@@ -48,6 +57,8 @@ struct IPadCastApp: App {
                 Button(loc("Settings…")) { settings = true }.keyboardShortcut(",")
             }
             CommandMenu(loc("Mirror")) {
+                CameraMenu(camera: engine.camera, loc: loc, showingCamera: $showingCamera)
+                Divider()
                 Button(engine.enabled ? loc("Turn receiver off") : loc("Start receiver")) { engine.toggle() }
                 Button(loc("Restart receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing)
                 Divider()
