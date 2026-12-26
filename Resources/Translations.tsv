@@ -160,15 +160,8 @@ Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms
 Offset	聲音偏移量	偏移量
 Apply to OBS	套用至 OBS	应用到 OBS
 Markers	標記	标记
-Show CSV	在 Finder 中顯示 CSV 檔案	显示 CSV 文件
+Show CSV	顯示 CSV 檔案	显示 CSV 文件
 Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.	標記會存入 CSV 檔案。如要在影片中加入章節，請在 OBS 選用 Hybrid MP4 格式。	标记会保存为 CSV 文件。如需在 OBS 中添加章节，请选择 Hybrid MP4。
-Focus on · notifications hidden	開啟「專注模式」，隱藏通知	已开启专注模式并隐藏通知
-Split View and Stage Manager off	關閉「分割顯示」和「幕前調度」	已关闭分屏和台前调度
-Goodnotes presenter page · 16:9	將 Goodnotes 簡報頁面設為 16:9	Goodnotes 演示者页面为 16:9
-OBS source fits canvas · no filters	將 OBS 來源調至畫布大小，移除濾鏡	OBS 来源已适配画布，未加滤镜
-OBS video fits canvas · no video filters	將 OBS 影像調至畫布大小，不加影像濾鏡	OBS 画面已适配画布，未加视频滤镜
-Check mic, format and free space	檢查咪高峰、錄影格式和磁碟空間	已检查麦克风、录制格式和可用空间
-Preflight	錄影前檢查	录制前检查
 Could not save this Mac’s pairing identity.	未能儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
 Could not remember this iPad. You may need a code next time.	未能儲存這部 iPad 的配對資料。下次連線時，你可能需要再次輸入配對碼。	未能记住这台 iPad，下次可能需要重新输入代码。
 OK	好	好
@@ -184,11 +177,9 @@ Applying these changes restarts the receiver.	套用新設定後，接收器會�
 Stream details	串流資料	视频流详情
 Bitrate	位元速率	码率
 Codec	編解碼器	编解码器
-If USB disconnects, this Mac switches to Wi-Fi. You may need to select it again on your iPad.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請在 iPad 上重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。你可能需要在 iPad 上重新选择这台 Mac。
+If USB disconnects, this Mac switches to Wi-Fi. Select it again if needed.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。必要时请重新选择这台 Mac。
 Connection Settings…	連線設定…	连接设置…
 Close recording tools	關閉錄影工具	关闭录制工具
-Expanded	已展開	已展开
-Collapsed	已收合	已折叠
 On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。
 Sound	聲音	声音
 Mic setup…	設定咪高峰…	麦克风设置…
@@ -214,6 +205,8 @@ Buffer iPad audio for recording	錄影時緩衝 iPad 聲音	录制时缓冲 iPad
 Adds about 180 ms to absorb dropouts. Check iPad sync before recording.	增加約 180 毫秒延遲，減少聲音中斷。錄影前請檢查 iPad 的聲畫同步。	增加约 180 毫秒延迟，减少声音中断。录制前请检查 iPad 的音画同步。
 Choose an OBS audio source to check.	選擇要檢查的 OBS 音訊來源。	选择要检查的 OBS 音频来源。
 Mixer tracks	混音器音軌	混音器音轨
+Mixer track	混音器音軌	混音器音轨
+Recording track	錄影音軌	录制音轨
 Recording tracks	錄影音軌	录制音轨
 Check which tracks OBS writes in Output settings.	請在 OBS 的「輸出」設定核對錄影所用的音軌。	请在 OBS 的“输出”设置中核对录制使用的音轨。
 Test mic	測試咪高峰	测试麦克风
@@ -309,7 +302,6 @@ Open microphone settings	開啟咪高峰設定	打开麦克风设置
 Original	原音	原声
 Play	播放	播放
 Preparing…	準備中⋯	正在准备…
-Record in iPadCast	在 iPadCast 內錄製	在 iPadCast 中录制
 Recording saved	已儲存錄製檔案	已保存录制文件
 Refresh devices	重新整理裝置	刷新设备
 Reset preset	還原預設	恢复预设
@@ -326,7 +318,8 @@ Stop and save	停止並儲存	停止并保存
 Tuned	調校後	调校后
 Undo	還原	撤销
 Unmute speakers	取消揚聲器靜音	取消扬声器静音
-Use OBS tools	使用 OBS 工具	使用 OBS 工具
+Recording mode	錄製模式	录制模式
+OBS & Timer	OBS 與計時器	OBS 和计时器
 Volume	音量	音量
 iPad disconnected. Recording stopped.	iPad 已斷線，已停止錄製。	iPad 已断开，已停止录制。
 iPad video	iPad 畫面	iPad 画面
@@ -338,3 +331,86 @@ Adjusted	調整後	调整后
 Match playback volume	比較時配對音量	对比时匹配音量
 Only affects the comparison. Your recording keeps the selected gain.	只影響比較時的播放音量。錄音會保留所選增益。	仅影响对比时的播放音量。录音会保留所选增益。
 Audio recording…	錄音⋯	录音…
+Always on Top	視窗置頂	窗口置顶
+Apply and Check	套用並測試	应用并测试
+Audio Sync	聲畫同步	音画同步
+Bypass Effects	停用效果	停用效果
+Exit Full Screen	退出全螢幕	退出全屏
+Exit Test Card	關閉測試圖	退出测试图
+Frame Rate	影格率	帧率
+Hide Controls	隱藏控制項	隐藏控件
+Mic Setup…	設定咪高峰…	麦克风设置…
+Microphone Setup	咪高峰設定	麦克风设置
+Restart Receiver	重新啟動接收器	重启接收器
+Show Controls	顯示控制項	显示控件
+Show Test Card	顯示測試圖	显示测试图
+Speech Preset	講解預設	讲解预设
+Start Marker Timer	開始計時	开始标记计时
+Start Receiver	啟動接收器	启动接收器
+Start Recording	開始錄影	开始录制
+Stop Recording	停止錄影	停止录制
+Stop Timer	停止計時	停止计时
+Stream Details	串流資料	视频流详情
+Test Card	測試圖	测试图
+Test Mic	測試咪高峰	测试麦克风
+Timer Only	只計時	仅计时
+Turn Receiver Off	關閉接收器	关闭接收器
+Verify Recording…	檢查錄影檔案…	检查录制文件…
+Voice Processing	人聲處理	人声处理
+Add time if the sound is early. Subtract time if it’s late.	聲音太早便增加偏移量，太遲則減少。	声音提前就增大偏移量，滞后就减小。
+Clear	清除	清除
+Clear audio results	清除聲音檢查結果	清除音频检查结果
+Loading microphone settings	正在讀取咪高峰設定	正在读取麦克风设置
+OBS Fader	OBS 音量	OBS 音量
+Sync	聲畫同步	音画同步
+Apply Changes	套用更改	应用更改
+Apply and Restart Receiver	套用並重新啟動接收器	应用并重启接收器
+Restarting the receiver disconnects your iPad.	重新啟動接收器時，iPad 會中斷連線。	重启接收器时，iPad 会断开连接。
+Audio	音訊	音频
+Audio offset unavailable	未能讀取聲音偏移量	无法读取音频偏移量
+Close	關閉	关闭
+Copy Timecode	複製時間碼	复制时间码
+Disconnecting doesn’t stop a recording in OBS.	中斷連線後，OBS 仍會繼續錄影。	断开连接后，OBS 仍会继续录制。
+Dismiss Warning	關閉提示	关闭提醒
+Elapsed time	已過時間	已用时间
+Enter Full Screen	進入全螢幕	进入全屏
+Exit the test card to start recording.	請先關閉測試圖，然後開始錄影。	请先退出测试图，再开始录制。
+Free space on the recording drive	錄影磁碟的可用空間	录制磁盘的可用空间
+Hide Recording Tools	隱藏錄影工具	隐藏录制工具
+In OBS, enable the WebSocket server in Tools.	在 OBS 的「工具」選單啟用 WebSocket 伺服器。	在 OBS 的“工具”菜单中启用 WebSocket 服务器。
+Mark Example	標記例題	标记例题
+Mark Retake	標記重講	标记重讲
+Mark Slip	標記口誤	标记口误
+Markers are saved to a CSV file.	標記會儲存至 CSV 檔案。	标记会保存到 CSV 文件。
+Mirroring over USB	正透過 USB 鏡像輸出	正在通过 USB 投屏
+Mirroring over Wi-Fi	正透過 Wi-Fi 鏡像輸出	正在通过 Wi-Fi 投屏
+Mute iPad Audio	將 iPad 靜音	将 iPad 静音
+Name	名稱	名称
+Offset (ms)	偏移量（毫秒）	偏移量（毫秒）
+On your iPad, open Control Center, tap Screen Mirroring, then select this Mac.	在 iPad 打開「控制中心」，點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”，然后选择这台 Mac。
+Open receiver settings	開啟接收器設定	打开接收器设置
+Ready on USB	正等候 USB 連線	已准备好通过 USB 投屏
+Ready on Wi-Fi	正等候 Wi-Fi 連線	已准备好通过 Wi-Fi 投屏
+Receiver Settings…	接收器設定…	接收器设置…
+Recent Markers	最近的標記	最近的标记
+Screen Mirroring	螢幕鏡像輸出	屏幕镜像
+Show Recording Tools	顯示錄影工具	显示录制工具
+Show stream details	顯示串流資料	显示视频流详情
+Software Update	軟件更新	软件更新
+This iPad may need a pairing code again next time.	下次連接這部 iPad 時，可能要再次輸入配對碼。	下次连接这台 iPad 时，可能需要再次输入配对码。
+Timecode Copied	已複製時間碼	已复制时间码
+USB disconnected. Select this Mac again in Screen Mirroring.	USB 已中斷。請在「螢幕鏡像輸出」中重新選擇這部 Mac。	USB 已断开。请在“屏幕镜像”中重新选择这台 Mac。
+Unmute iPad Audio	取消 iPad 靜音	取消 iPad 静音
+Use Hybrid MP4 or MOV in OBS to save chapters.	如要儲存章節，請在 OBS 選用 Hybrid MP4 或 Hybrid MOV。	如要保存章节，请在 OBS 中选择 Hybrid MP4 或 Hybrid MOV。
+Version {} is available	版本 {} 已推出	版本 {} 可用
+iPadCast Settings	iPadCast 設定	iPadCast 设置
+OBS Password	OBS 密碼	OBS 密码
+The timer saves markers without recording video.	計時器只儲存標記，不會錄影。	计时器只保存标记，不会录制视频。
+Choose a Microphone	選擇咪高峰	选择麦克风
+No Microphone Source	未有咪高峰來源	没有麦克风来源
+Select an OBS source above to choose a device and adjust your voice.	請在上方選擇 OBS 來源，即可選用輸入裝置和調校人聲。	请在上方选择 OBS 来源，然后选择输入设备并调整人声。
+Microphone Settings Unavailable	未能讀取咪高峰設定	无法读取麦克风设置
+Updating microphone settings	正在更新咪高峰設定	正在更新麦克风设置
+Checking the offset in OBS…	正在核對 OBS 的偏移量…	正在核对 OBS 偏移量…
+Offset verified in OBS	已核對 OBS 的偏移量	已核对 OBS 偏移量
+Offset not confirmed. Check the source in OBS.	未能核對偏移量。請在 OBS 檢查音訊來源。	未能确认偏移量。请在 OBS 中检查音频来源。

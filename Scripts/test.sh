@@ -27,6 +27,9 @@ swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift
 .build/test-language
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
+swiftc -swift-version 5 Sources/App/{MirrorPresentation,RecordingDraft}.swift Sources/OBS/OBSSettings.swift \
+    Tests/App/PresentationTests.swift -o .build/test-presentation
+.build/test-presentation
 Tests/Receiver/run.sh
 swiftc -swift-version 5 Sources/Audio/PlaybackBuffer.swift Tests/Audio/BufferTests.swift -o .build/test-buffer
 .build/test-buffer

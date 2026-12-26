@@ -16,7 +16,9 @@ https://github.com/user-attachments/assets/0a7dd4b3-6734-484b-a886-2367d970920e
 
 [Download the 4K demo](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-en.mp4) (MP4, 149 MB)
 
-This older demo shows the optional OBS workflow and sample marker times.
+The demo and [lesson screenshot](Docs/Images/Lesson-en.png) show the
+optional OBS workflow in an earlier version, with sample stream data and
+marker times.
 
 </details>
 
@@ -76,29 +78,32 @@ Mac from Screen Mirroring. A live wireless presentation continues if you
 plug the cable back in. Choose **Wi-Fi only** before connecting if you
 expect to move around with the iPad. **USB only** disables wireless fallback.
 
-## A lesson in iPadCast
+## Mark a lesson
 
-![A graph of a tangent line beside the timer and three markers in iPadCast](Docs/Images/Lesson-en.png)
+Press **⇧⌘R** to open the recording tools and start a recording in iPadCast.
+Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
+iPadCast saves the markers as a CSV beside your recording.
 
-Start recording in iPadCast. Press **⌥⌘1** for an example, **⌥⌘2** for a
-retake and **⌥⌘3** for a slip. Markers save as a CSV in the recording folder.
-For timestamps alone use **Use OBS tools → Start marker timer** with OBS disconnected.
-
-*This screenshot of iPadCast 0.2 uses a sample lesson, simulated stream
-statistics and example timestamps. The panel’s appearance varies by macOS version.*
+For timestamps alone, choose **OBS & Timer → Start Marker Timer** while
+disconnected from OBS. With OBS connected, the timer starts when OBS
+begins recording. In either mode of the OBS tools, click a marker to copy
+its timecode or **Show CSV** to locate the file in Finder.
 
 ## Controls
 
-In the 0.2 interface, click the receiver name to open Settings. Use the
-info button for stream details or the idle test card. Mute, pin and
-full-screen buttons appear when a picture arrives. The rightmost toolbar
-button opens recording tools. The inspector slides beside the picture in
-wide windows and overlays it in narrow ones. Closing and reopening the
-panel preserves the preflight checklist for the current session.
+Click the receiver name while waiting for an iPad, or press **⌘,** at any
+time to open Settings. Use the info button for **Stream Details** and the
+idle test card. Mute, pin and full-screen controls appear with the picture.
+
+The rightmost toolbar button opens the recording tools beside the picture
+in wide windows or over it in narrow ones. The clock and recording controls
+stay visible while you scroll. Hiding the tools preserves pending
+connection and audio sync edits for the current session.
 
 | Action | Shortcut |
 | --- | --- |
 | Settings | ⌘, |
+| Stream details | ⌘I |
 | Full screen | ⌃⌘F |
 | Hide controls | ⇧⌘H |
 | Always on top | ⇧⌘P |
@@ -109,13 +114,16 @@ panel preserves the preflight checklist for the current session.
 
 The interface follows the system's preferred languages. Settings also offers
 English, Traditional Chinese (Hong Kong) and Simplified Chinese. Changing
-the language alone keeps the current session running.
+the language alone keeps the current session running. Applying changes to
+the receiver name, connection or video settings restarts an enabled receiver
+and disconnects any mirrored iPad.
 
 By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
 enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
-chooses the actual stream. The status bar reports the received dimensions,
-codec, frame rate, video bitrate, decoder drops and Syphon client status.
-Static pages can produce very few new frames.
+chooses the actual stream. The status bar adjusts to the window width and
+flags dropped frames. Click the readout for all measurements, including
+resolution, codec, frame rate, bitrate and Syphon status. Static pages can
+produce very few new frames.
 
 ## Recording in iPadCast
 
@@ -131,7 +139,7 @@ Static pages can produce very few new frames.
    the speakers prevents feedback while iPadCast still records that source.
    Select **Mic off** to record iPad audio by itself.
 4. Check **Save to**. Enable **Save separate WAVs** if you also want the
-   original inputs before effects and volume changes. Choose **Start recording**.
+   original inputs before effects and volume changes. Choose **Start Recording**.
    Use **⌥⌘P** to pause or resume.
    **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
    first 30 seconds of audio. Use **Play** to hear the take and **Show in
@@ -142,7 +150,11 @@ or controls. Both formats use a 48 kHz, 24-bit PCM stereo mix. For a first
 test, speak while playing a short iPad clip and check timing by ear.
 [Audio routing and checks](AUDIO.md) explains what the meters measure.
 
-Choose **Use OBS tools** only for the separate [OBS setup](OBS.md).
+## Optional OBS recording
+
+Press **⇧⌘R** and choose **OBS & Timer** to control OBS on this Mac.
+In this mode, OBS saves the video. The [OBS setup guide](OBS.md) covers
+Syphon, microphone setup, audio sync, recording alerts and chapter markers.
 
 ## Drawing on iPad
 

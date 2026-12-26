@@ -39,12 +39,39 @@ publication only. Run it again on the target machine before a long take.
   inspector with 12 pt insets and a concentric clip and material. Check
   both appearances, the keyboard focus ring and VoiceOver checkbox roles.
   Test opening the panel twice and toggling presentation mode. Neither
-  should clear the checklist. Avoid applying glass to the mirror.
+  should clear pending sync edits. Avoid applying glass to the mirror.
 - Short local comparison with optimized builds and the same synthetic
   1440p30 test card, inspector closed, receiver discovery disabled.
   Median process CPU and RSS across 15 samples went from 8.6% of one core
   and 141.3 MiB to 9.8% and 149.5 MiB. These figures include the visible
   window. They do not measure the cost of a live iPad or a long recording.
+
+## Reviewing the macOS interface
+
+Use Apple's [macOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos),
+[Settings](https://developer.apple.com/design/human-interface-guidelines/settings)
+and [accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility).
+Keep the receiver and update preferences in the system Settings scene.
+The mirror has a single recording inspector. Audio sync, file results and
+stop confirmation stay inline. Only microphone setup needs a custom sheet.
+
+Run `python3 Tests/App/review.py` on a Mac with Xcode and aiohttp to render
+the actual views with a synthetic receiver and the loopback OBS fixture.
+The images go in `.build/interface-review/`. They cover the unified toolbar,
+pairing in a narrow window, content layout and localized labels. The test
+captures the fixture's own views and doesn't display live video.
+Keep the generated images out of the app, release packages and source tree.
+
+On a Mac, also check the following interactions.
+
+- Open Settings with **⌘,** while the mirror is pinned. Change only the
+  language, cancel a receiver change and check the restart warning.
+- Resize the mirror through the inspector transition. Press **⌘I** from
+  presentation mode. Check keyboard navigation, VoiceOver, Reduce Motion,
+  Reduce Transparency and Increase Contrast in light and dark appearances.
+- Scroll with the timer running. Pause, cancel a stop, copy a marker and
+  check both independent sync fields after hiding and reopening the tools.
+  The mock server covers data flow. Use a disposable OBS scene for live tests.
 
 ## Full-screen regression in 0.2.1
 
@@ -175,11 +202,13 @@ background RMS before processing and −73.74 dBFS with the RNNoise speech
 preset. Its processed speech peak was −6.67 dBFS. These measurements apply
 to that fixture. Real rooms, voices and devices will differ.
 
-The macOS build, sheets, AVFoundation file reader, physical device
-switching and end-to-end audio capture still need a native run. Use
-`Scripts/test.sh` with OBS and FFmpeg installed. For the live test, use
-a temporary OBS scene collection and an isolated mic source. Compare
-**Speech preset** and **Bypass effects**, switch devices, and check both
+The headless Apple silicon build exercised the AVFoundation reader on a
+generated WAV file and the Swift OBS client against a loopback server.
+The interface review rendered the mic setup views in all three languages.
+Live sheet interaction, device switching and end-to-end capture still
+need a Mac with OBS. Run `Scripts/test.sh` with OBS and FFmpeg installed.
+Use a temporary OBS scene collection and an isolated mic source. Compare
+**Speech Preset** and **Bypass Effects**, switch devices, and check both
 the mixer and saved channels. Temporarily deselect all recording tracks
 fed by one source to verify that the warning appears. Check the narrow
 recording tools and microphone sheet in all three languages.
@@ -191,3 +220,19 @@ Start an OBS test recording with a microphone and routed iPad audio.
 Measure tap alignment before and after an hour. Check the actual file for
 the four borders, chapters and any gaps around a cable pull. Capture CPU,
 GPU, memory and drop counts under the same workload on each receiver.
+
+## Local interface integration on 2026-12-26
+
+The interface branch at d46dd3d predates the v0.2.5 recording and updater
+work. This local 0.2.5 build 10 combines it with 296a783. Preserve the shared
+RecordingFeed, LocalRecorder, installer verification and recording guards
+in both the mirror and the SwiftUI Settings scene. The recording inspector
+opens on iPad video and also offers Audio only and OBS & Timer. The display
+name and build number identify a local build, not a new public version.
+
+Run Scripts/test.sh and python3 Tests/App/review.py with a current SDK.
+The latter includes simulated updater states and a separate preferences
+suite. AppKit cacheDisplay can return a false-color rectangle for live glass
+on macOS 26. Check the inspector in the running app. On this Mac the native
+panel and keyboard focus rendered correctly. The test suite passed, including
+synthetic recordings and the OBS plugin probe. Live inputs remain untested.

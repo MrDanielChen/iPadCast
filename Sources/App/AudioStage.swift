@@ -13,6 +13,10 @@ struct AudioStage: View {
         return max(recorder.mic.db ?? -100, recorder.iPad.db ?? -100)
     }
 
+    private var levelText: String {
+        level > -100 ? String(format: "%.1f dBFS", level) : "−∞ dBFS"
+    }
+
     var body: some View {
         VStack(spacing: 18) {
             if let step = recorder.step {
@@ -24,9 +28,10 @@ struct AudioStage: View {
             } else {
                 Label(recorder.paused ? loc("Paused") : loc("Audio only"),
                       systemImage: recorder.paused ? "pause.circle" : "waveform")
-                    .font(.headline).foregroundStyle(.secondary)
+                    .font(.headline).foregroundStyle(.supportingLabel)
                 Text(recorder.time).font(.system(size: 50, weight: .medium, design: .rounded))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityLabel(loc("Elapsed time")).accessibilityValue(recorder.time)
             }
             if !reduceMotion {
                 Canvas { context, size in
@@ -46,10 +51,10 @@ struct AudioStage: View {
                 .frame(maxWidth: 380, maxHeight: 86)
                 .accessibilityHidden(true)
             }
-            Text(level > -100 ? String(format: "%.1f dBFS", level) : "−∞ dBFS")
-                .monospacedDigit().foregroundStyle(.secondary)
+            Text(verbatim: levelText)
+                .monospacedDigit().foregroundStyle(.supportingLabel)
                 .accessibilityLabel(loc("Input level"))
-                .accessibilityValue(String(format: "%.1f dBFS", level))
+                .accessibilityValue(levelText)
         }
         .padding(24)
         .onChange(of: recorder.elapsed) { _, _ in

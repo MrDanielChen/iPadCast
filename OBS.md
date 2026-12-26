@@ -1,6 +1,6 @@
 # Recording with OBS
 
-For direct recording, see [Recording inside iPadCast](AUDIO.md). This page covers the optional **Use OBS tools** mode, where OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
+For direct recording, see [Recording inside iPadCast](AUDIO.md). This page covers the optional **OBS & Timer** mode, where OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
 
 ## Set up the scene once
 
@@ -8,12 +8,12 @@ For direct recording, see [Recording inside iPadCast](AUDIO.md). This page cover
 2. For your voice, use an existing Mac microphone source or add **Audio Input Capture**. Give OBS microphone permission. Avoid capturing the same device through both this source and the global Mic/Aux setting.
 3. For iPad sound, add **macOS Audio Capture** in OBS 30 or newer. Choose application audio and select **iPadCast**. Grant OBS the requested macOS capture permission. Keep iPadCast unmuted and wear headphones. Check that a second desktop or screen source isn't capturing the same audio.
 4. Set the OBS audio sample rate to **48 kHz**. For easy playback and editing, include both sources on track 1, the mic alone on track 2 and iPad alone on track 3 in **Advanced Audio Properties**. In **Settings → Output → Recording** select all three tracks. Use Advanced output mode if needed. Choose the recording drive, format and encoder. Hybrid MP4 and Hybrid MOV support chapters on compatible versions of OBS.
-5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **Use OBS tools**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
+5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **OBS & Timer**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
 
 ## Set up the mic before recording
 
-1. Under **Sound → Mic setup…** choose your OBS microphone source, then select the physical **Input device** or the system default. If you plugged in a new mic, choose **Reload from OBS**. Other OBS audio sources can be metered from the main panel. Only macOS Audio Input Capture sources support device and filter edits.
-2. Try **Speech preset** or enable the effects individually. These run in OBS on the microphone in the following order.
+1. Under **Sound → Mic Setup…** choose your OBS microphone source, then select the physical **Input device** or the system default. If you plugged in a new mic, choose **Reload from OBS**. Other OBS audio sources can be metered from the main panel. Only macOS Audio Input Capture sources support device and filter edits.
+2. Try **Speech Preset** or enable the effects individually. These run in OBS on the microphone in the following order.
 
 | Effect | Starting point | Adjustment |
 | --- | --- | --- |
@@ -21,10 +21,10 @@ For direct recording, see [Recording inside iPadCast](AUDIO.md). This page cover
 | Three-band EQ | Low −2 dB, mid +1 dB, high +1 dB | Use small changes. Reduce low for rumble or high for harshness. |
 | Compressor | Threshold −18 dB, ratio 3∶1 | Lower the threshold to compress more of the voice. Attack is 6 ms, release 120 ms and output trim −1 dB. |
 
-3. Click **Apply and check**. This writes the device and the enabled effects to OBS and reads back the settings, including filter order. Stay quiet for two seconds, then speak normally for five seconds. Use **Test mic** to repeat the check without changing the settings.
+3. Click **Apply and Check**. This writes the device and the enabled effects to OBS and reads back the settings, including filter order. Stay quiet for two seconds, then speak normally for five seconds. Use **Test Mic** to repeat the check without changing the settings.
 4. Watch the measured room level and peak. Aim for voice peaks from **−12 to −6 dBFS**. If the voice barely rises above the room, move closer to the mic and repeat the test. If the input reaches full scale, lower the mic gain. The OBS meter samples audio after filters, so it can miss distortion earlier in the signal path.
 
-Changes persist in OBS and affect every scene that shares the source. iPadCast manages filters named `iPadCast · Noise reduction`, `iPadCast · EQ` and `iPadCast · Compressor`. **Managed in OBS** means another enabled filter of that kind is present. iPadCast avoids adding a second copy. **Bypass effects** followed by **Apply and check** disables the iPadCast filters without deleting them. If an apply fails halfway through, some changes can already be active. Reload and inspect OBS.
+Changes persist in OBS and affect every scene that shares the source. iPadCast manages filters named `iPadCast · Noise reduction`, `iPadCast · EQ` and `iPadCast · Compressor`. **Managed in OBS** means another enabled filter of that kind is present. iPadCast avoids adding a second copy. **Bypass Effects** followed by **Apply and Check** disables the iPadCast filters without deleting them. If an apply fails halfway through, some changes can already be active. Reload and inspect OBS.
 
 ## Check both sources
 
@@ -37,11 +37,11 @@ If Wi-Fi playback is uneven, enable **Buffer iPad audio for recording** before t
 
 ## Verify a test take
 
-Start a short recording in OBS or iPadCast. Speak, play an iPad clip and make a visible tap with an audible click in the first 30 seconds. Stop the recording and wait for OBS to finish writing the file. Choose **Verify recording…** and select the file. This also works offline. If macOS cannot read an MKV, use **File → Remux Recordings** in OBS to make an MP4.
+Start a short recording in OBS or iPadCast. Speak, play an iPad clip and make a visible tap with an audible click in the first 30 seconds. Stop the recording and wait for OBS to finish writing the file. Choose **Verify Recording…** and select the file. Track results appear below the button. Use **Clear** to remove them. This also works offline. If macOS cannot read an MKV, use **File → Remux Recordings** in OBS to make an MP4.
 
 iPadCast decodes the first 30 seconds of each audio track locally. It shows sample peak and RMS across channels, including pauses. It flags missing samples, silence below −55 dBFS, very brief sound, low peaks below −24 dBFS and peaks at or above −1 dBFS. Track numbers follow the order in the file. **Signal present** confirms measurable audio in that interval. Listen to the individual tracks to check the source, clarity, echo and sync. A mixed track can hide a missing mic.
 
-To adjust sync, compare several visible taps with their audio transients in an editor. Open **Sync…** on the relevant source. If sound leads by three frames at 30 fps, add 100 ms to its current offset. If it lags by 180 ms, subtract 180 ms. Record the original setting first. OBS accepts −950 through 20000 ms. **Apply to OBS** affects all scenes that use the source. Record and measure again.
+To adjust sync, compare several visible taps with their audio transients in an editor. Click **Sync** on the relevant source to edit its offset in milliseconds. If sound leads by three frames at 30 fps, add 100 ms to its current offset. If it lags by 180 ms, subtract 180 ms. Record the original setting first. OBS accepts −950 through 20000 ms. **Apply to OBS** affects all scenes that use the source. Wait for iPadCast to verify the offset with OBS, then record and measure again.
 
 ## During a recording
 
@@ -57,7 +57,7 @@ The free space reading comes from the recording volume reported by OBS. iPadCast
 | ⌥⌘2 | Retake |
 | ⌥⌘3 | Slip |
 
-Each mark saves the current session as a UTF-8 CSV under `~/Movies/iPadCast/Markers/`. A successful write atomically replaces the previous version. An error leaves the marks in memory for the next attempt in the same session. Resolve any write error and add another mark before exiting or starting a new session.
+Click a marker to copy its timecode. **Show CSV** reveals the file in Finder. Each mark saves the current session as a UTF-8 CSV under `~/Movies/iPadCast/Markers/`. A successful write atomically replaces the previous version. An error leaves the marks in memory for the next attempt in the same session. Resolve any write error and add another mark before exiting or starting a new session.
 
 The CSV has columns `Timecode` (hours, minutes, seconds and milliseconds), `Milliseconds`, `Marker` and `Clock`. With an active OBS recording, iPadCast also requests a chapter. OBS finalizes chapters when recording ends. Check the actual recording before relying on chapter support. An unsupported format or rejected chapter leaves the CSV available.
 

@@ -26,13 +26,13 @@ The recorder writes 48 kHz, 24-bit PCM. Each stereo stream uses about 1.04 GB pe
 
 The recorder samples the current decoded picture and aligns both audio inputs to a monotonic sample timeline. It commits audio about 200 ms behind the live edge to absorb short bursts without moving the saved audio timestamps. RTP gaps preserve missing time. A new segment on resume excludes paused time. The MOV keeps its initial canvas if the iPad rotates. A source disconnect ends the take. Stop normally so the writer can finish its header.
 
-After saving, iPadCast checks up to the first 30 seconds of the mix for silent, clipped, low or unusually brief signals. It separately flags an enabled input that never registered sound during capture. **Verify recording…** also checks a file you choose. A successful signal check does not establish intelligibility, sync or absence of room echo. Listen to confirm those.
+After saving, iPadCast checks up to the first 30 seconds of the mix for silent, clipped, low or unusually brief signals. It separately flags an enabled input that never registered sound during capture. **Verify Recording…** also checks a file you choose. A successful signal check does not establish intelligibility, sync or absence of room echo. Listen to confirm those.
 
 ## Optional OBS routing
 
 iPadCast plays supported iPad audio on the Mac’s current output device. The local mute control clears pending audio and leaves system volume unchanged. No microphone access is needed for this playback path.
 
-Syphon sends video. In OBS 30 or newer, add **macOS Audio Capture** and select the iPadCast application. Use headphones to keep speaker sound out of the mic. Keep iPadCast unmuted so the app capture receives audio. For a microphone, add **Audio Input Capture** in OBS, choose **⇧⌘R → Use OBS tools** and connect, then open **Sound → Mic setup…**. See [OBS setup and sound checks](OBS.md) for device selection, noise reduction, EQ, compression and file verification.
+Syphon sends video. In OBS 30 or newer, add **macOS Audio Capture** and select the iPadCast application. Use headphones to keep speaker sound out of the mic. Keep iPadCast unmuted so the app capture receives audio. For a microphone, add **Audio Input Capture** in OBS, choose **⇧⌘R → OBS & Timer** and connect, then open **Sound → Mic Setup…**. See [OBS setup and sound checks](OBS.md) for device selection, noise reduction, EQ, compression and file verification.
 
 ## Audio path
 
@@ -53,7 +53,7 @@ The AAC decoder uses a complete MPEG-4 elementary stream descriptor. Passing raw
 | Normal playback | 8 | 960 frames (22 ms) | 4608 frames (104 ms) |
 | Buffer iPad audio for recording | 52 | 8820 frames (200 ms) | 17640 frames (400 ms) |
 
-Normal playback is the default. Toggle **Buffer iPad audio for recording** in the OBS tools before a take to absorb short network stalls. Changing the setting clears queued sound. It stays in effect for the session, including an OBS reconnect. Starting and stopping recording does not change the delay. Use **Sync…** on the iPad source to correct any measured offset. A short sound can start at the startup deadline even if the buffer never fills.
+Normal playback is the default. Toggle **Buffer iPad audio for recording** in the OBS tools before a take to absorb short network stalls. Changing the setting clears queued sound. It stays in effect for the session, including an OBS reconnect. Starting and stopping recording does not change the delay. Use **Sync** on the iPad source to correct any measured offset. A short sound can start at the startup deadline even if the buffer never fills.
 
 The receiver passes RTP timestamps through to playback. After a missing packet, it waits for retransmission while less than 150 ms of later media has accumulated, with a fallback limit of 24 sequence slots. This measures buffered media, so it cannot make sound arrive during a network outage. Without a resend channel it proceeds to the next available packet.
 

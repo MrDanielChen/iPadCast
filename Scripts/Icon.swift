@@ -14,9 +14,9 @@ func bitmap(_ pixels: Int) -> CGContext {
 }
 
 // Two cubic segments per quarter ease the corners into the straight sides.
-func tile(_ inset: CGFloat = 0) -> CGPath {
+func tile() -> CGPath {
     let path = CGMutablePath()
-    let r = 412 - inset
+    let r: CGFloat = 412
     path.move(to: CGPoint(x: 512 + r, y: 512))
     for i in 0..<4 {
         let transform = CGAffineTransform(translationX: 512, y: 512)
@@ -36,61 +36,15 @@ func artwork(_ size: Int) -> CGImage {
     let c = bitmap(pixels)
     let scale = CGFloat(pixels) / 1024
     c.scaleBy(x: scale, y: scale)
-    func clipped(_ path: CGPath, _ draw: () -> Void) {
-        c.saveGState()
-        c.addPath(path)
-        c.clip()
-        draw()
-        c.restoreGState()
-    }
-    func linear(_ colors: [CGColor], from: CGPoint, to: CGPoint) {
-        c.drawLinearGradient(CGGradient(colorsSpace: sRGB, colors: colors as CFArray, locations: nil)!,
-                             start: from, end: to, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-    }
-    func glow(_ hex: Int, alpha: CGFloat, x: CGFloat, y: CGFloat, radius: CGFloat) {
-        let ramp = [color(hex, alpha), color(hex, alpha * 0.42), color(hex, 0)]
-        let center = CGPoint(x: x, y: y)
-        c.drawRadialGradient(CGGradient(colorsSpace: sRGB, colors: ramp as CFArray, locations: nil)!,
-                             startCenter: center, startRadius: 0, endCenter: center, endRadius: radius, options: [])
-    }
-    func shadow(_ path: CGPath, offset: CGFloat, blur: CGFloat, tint: CGColor) {
-        c.saveGState()
-        c.setShadow(offset: CGSize(width: 0, height: -offset * scale), blur: blur * scale, color: tint)
-        c.setFillColor(color(0x164BBA))
-        c.addPath(path)
-        c.fillPath()
-        c.restoreGState()
-    }
-
-    let outline = tile()
-    shadow(outline, offset: 13, blur: 29, tint: color(0x001B50, 0.31))
-    let top = CGPoint(x: 440, y: 924), bottom = CGPoint(x: 560, y: 100)
-    clipped(outline) {
-        linear([color(0x53DDFE), color(0x087DFF), color(0x1745DE), color(0x122EAF)],
-               from: top, to: bottom)
-        glow(0x77FFFC, alpha: 0.80, x: 180, y: 960, radius: 495)
-        glow(0x584CFF, alpha: 0.66, x: 946, y: 332, radius: 596)
-        glow(0x00CFFF, alpha: 0.70, x: 284, y: 39, radius: 358)
-        // A broad, curved reflection runs across the lower part of the glass.
-        let light = CGMutablePath()
-        light.move(to: CGPoint(x: 58, y: 292))
-        light.addCurve(to: CGPoint(x: 960, y: 650), control1: CGPoint(x: 462, y: 284),
-                       control2: CGPoint(x: 767, y: 421))
-        light.addLine(to: CGPoint(x: 960, y: 50))
-        light.addLine(to: CGPoint(x: 58, y: 50))
-        light.closeSubpath()
-        clipped(light) {
-            linear([color(0x84FFFF, 0.32), color(0x83DFFF, 0.08), color(0x396BFF, 0)],
-                   from: CGPoint(x: 562, y: 580), to: CGPoint(x: 684, y: 252))
-        }
-        for (inset, width, strength) in [(4.0, 9.0, 0.66), (14.0, 14.0, 0.12)] {
-            let ring = tile(inset).copy(strokingWithWidth: width, lineCap: .round, lineJoin: .round, miterLimit: 2)
-            clipped(ring) {
-                linear([color(0xFFFFFF, strength), color(0xB2F6FF, strength * 0.18),
-                        color(0x5DEAFF, strength * 0.52)], from: top, to: bottom)
-            }
-        }
-    }
+    // A single blue tile and neutral contact shadow keep the glyph clear
+    // against both light and dark Dock backgrounds.
+    c.saveGState()
+    c.setShadow(offset: CGSize(width: 0, height: -12 * scale), blur: 22 * scale,
+                color: color(0x000000, 0.22))
+    c.setFillColor(color(0x1167DF))
+    c.addPath(tile())
+    c.fillPath()
+    c.restoreGState()
 
     // Interrupt the back outline at the overlap. The gap keeps both screens
     // distinct even at 16 px, without introducing a second symbol or a badge.
@@ -106,18 +60,17 @@ func artwork(_ size: Int) -> CGImage {
     back.addLine(to: CGPoint(x: 637, y: 581 + gap))
     let front = CGPath(roundedRect: CGRect(x: 387, y: 301, width: 396, height: 280),
                        cornerWidth: radius, cornerHeight: radius, transform: nil)
-    clipped(front) {
-        linear([color(0xFFFFFF, 0.26), color(0x8CEBFF, 0.03)], from: CGPoint(x: 427, y: 598),
-               to: CGPoint(x: 602, y: 329))
-    }
-    for path in [back as CGPath, front] {
-        let stroke = path.copy(strokingWithWidth: line, lineCap: .round, lineJoin: .round, miterLimit: 2)
-        shadow(stroke, offset: 9, blur: 17, tint: color(0x002180, 0.37))
-        clipped(stroke) {
-            linear([color(0xFFFFFF), color(0xF7FDFF), color(0xDCF4FF)],
-                   from: CGPoint(x: 390, y: 642), to: CGPoint(x: 420, y: 285))
-        }
-    }
+    c.setFillColor(color(0x3985F0))
+    c.addPath(front)
+    c.fillPath()
+    c.setStrokeColor(color(0xFFFFFF))
+    c.setLineWidth(line)
+    c.setLineCap(.round)
+    c.setLineJoin(.round)
+    c.addPath(back)
+    c.addPath(front)
+    c.strokePath()
+
     let image = c.makeImage()!
     guard size != pixels else { return image }
     let small = bitmap(size)
