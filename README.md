@@ -125,6 +125,19 @@ flags dropped frames. Click the readout for all measurements, including
 resolution, codec, frame rate, bitrate and Syphon status. Static pages can
 produce very few new frames.
 
+## Use the mirror as a camera
+
+The [camera-enabled Mac build](CAMERA.md) lets you select **iPadCast Camera**
+in a video call without installing OBS. The standard ad hoc downloads above
+do not include the signed camera extension.
+
+Open iPadCast from Applications. Choose **Mirror → Virtual Camera… →
+Enable Camera** and approve the extension in System Settings. Once you see
+the mirror or test card, choose **Start Virtual Camera**. In your call,
+select **iPadCast Camera** and a separate microphone. The camera fits the
+whole picture into 1080p at 30 fps. Use **Mirror → Stop Virtual Camera**
+to stop sharing. If the mirror disconnects, start sharing again manually.
+
 ## Recording in iPadCast
 
 1. Select **Audio recording…** on the welcome screen for a mic test, or use

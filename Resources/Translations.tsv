@@ -418,3 +418,24 @@ Updating microphone settings	正在更新咪高峰設定	正在更新麦克风�
 Checking the offset in OBS…	正在核對 OBS 的偏移量…	正在核对 OBS 偏移量…
 Offset verified in OBS	已核對 OBS 的偏移量	已核对 OBS 偏移量
 Offset not confirmed. Check the source in OBS.	未能核對偏移量。請在 OBS 檢查音訊來源。	未能确认偏移量。请在 OBS 中检查音频来源。
+Virtual Camera	虛擬攝影機	虚拟摄像头
+Virtual Camera…	虛擬攝影機…	虚拟摄像头…
+Enable Camera	啟用攝影機	启用摄像头
+Start Virtual Camera	啟動虛擬攝影機	启动虚拟摄像头
+Stop Virtual Camera	停止虛擬攝影機	停止虚拟摄像头
+Remove Camera…	移除攝影機…	移除摄像头…
+Remove Camera	移除攝影機	移除摄像头
+Remove iPadCast Camera from this Mac?	要從這部 Mac 移除 iPadCast Camera 嗎？	要从这台 Mac 移除 iPadCast Camera 吗？
+This build doesn’t include the signed camera extension. Install a camera-enabled build to use this feature.	此版本未包含已簽署的攝影機延伸功能。請安裝支援虛擬攝影機的版本。	此版本不含已签名的摄像头扩展。请安装支持虚拟摄像头的版本。
+Updating camera status…	正在更新攝影機狀態…	正在更新摄像头状态…
+Open iPadCast from Applications, then enable the camera extension. You’ll choose when to share your picture.	請從「應用程式」開啟 iPadCast，再啟用攝影機延伸功能。你可以自行選擇何時分享畫面。	请从“应用程序”打开 iPadCast，然后启用摄像头扩展。你可以自行选择何时共享画面。
+Allow the iPadCast camera extension in System Settings, then return here.	請在「系統設定」允許 iPadCast 攝影機延伸功能，然後返回此處。	请在“系统设置”中允许 iPadCast 摄像头扩展，然后返回此处。
+Open System Settings	開啟系統設定	打开系统设置
+Restart your Mac to finish updating the camera extension.	請重新啟動 Mac 以完成攝影機延伸功能的更新。	请重新启动 Mac 以完成摄像头扩展的更新。
+Share the mirror with apps that use iPadCast Camera. Only video is sent. Choose a microphone separately in your call.	與使用 iPadCast Camera 的 app 分享鏡像畫面。攝影機只傳送影像。請在通話中另選咪高峰。	向使用 iPadCast Camera 的应用共享投屏画面。摄像头仅发送视频。请在通话中另选麦克风。
+Mirror your iPad or show the test card before starting the camera.	啟動攝影機前，請先同步顯示 iPad 畫面或顯示測試圖。	启动摄像头前，请先将 iPad 投屏或显示测试图。
+Starting camera…	正在啟動攝影機…	正在启动摄像头…
+Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects.	正在分享畫面。請在通話中選擇 iPadCast Camera。鏡像輸出中斷時，分享會自動停止。	正在共享画面。请在通话中选择 iPadCast Camera。投屏断开时将自动停止共享。
+Camera output stopped. Check the extension in System Settings and try again.	攝影機輸出已停止。請在「系統設定」檢查延伸功能，然後再試。	摄像头输出已停止。请在“系统设置”中检查扩展，然后重试。
+Download Camera ZIP	下載攝影機版 ZIP	下载摄像头版 ZIP
+Use the camera-enabled ZIP to keep your virtual camera. The regular installer removes camera support.	請使用支援虛擬攝影機的 ZIP 版本。一般安裝程式會移除攝影機功能。	请使用支持虚拟摄像头的 ZIP 版本。普通安装程序会移除摄像头功能。

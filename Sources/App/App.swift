@@ -22,7 +22,7 @@ struct IPadCastApp: App {
     @StateObject private var recorder: LocalRecorder
     @StateObject private var obs = OBSController()
     @StateObject private var loc = Language()
-    @StateObject private var updates = UpdateChecker()
+    @StateObject private var updates = UpdateChecker(cameraEnabled: VirtualCamera.identifier != nil)
     @State private var presentation = MirrorPresentation()
     @State private var settingsVisible = false
 
@@ -78,6 +78,8 @@ struct IPadCastApp: App {
                     .keyboardShortcut("p", modifiers: [.command, .shift])
             }
             CommandMenu(loc("Mirror")) {
+                CameraMenu(camera: engine.camera, loc: loc, showingCamera: $presentation.showingCamera)
+                Divider()
                 Button(engine.enabled ? loc("Turn Receiver Off") : loc("Start Receiver")) { engine.toggle() }
                     .disabled(!engine.videoAvailable || engine.testing || recorder.usesMirror)
                 Button(loc("Restart Receiver")) { engine.restart() }.disabled(!engine.enabled || engine.testing || recorder.usesMirror)

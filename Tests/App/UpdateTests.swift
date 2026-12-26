@@ -10,6 +10,7 @@ import FoundationNetworking
         let latest = URL(string: "\(releases)/latest")!
         let pkg = "iPadCast-macOS-arm64.pkg"
         let zip = "iPadCast-macOS-arm64.zip"
+        let camera = "iPadCast-Camera-macOS-arm64.zip"
         let digest = String(repeating: "a1", count: 32)
         let target = UpdateChecker.Release(version: "0.2.5", page: URL(string: "\(releases)/tag/v0.2.5")!,
             download: URL(string: "\(releases)/download/v0.2.5/\(pkg)")!, sha256: digest)
@@ -27,8 +28,9 @@ import FoundationNetworking
             (Data(data.utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!)
         }
 
-        @MainActor func check(_ installed: String, _ json: String, _ expected: UpdateChecker.State) async {
-            let checker = UpdateChecker(installedVersion: installed)
+        @MainActor func check(_ installed: String, _ json: String, _ expected: UpdateChecker.State,
+                              cameraEnabled: Bool = false) async {
+            let checker = UpdateChecker(installedVersion: installed, cameraEnabled: cameraEnabled)
             precondition(checker.state == .idle)
             var calls = 0
             await checker.check { request in
@@ -68,6 +70,29 @@ import FoundationNetworking
         await check("1.0", "{}", .failed(.invalid))
         let json = response("v0.2.5", assets: [pkg], checksum: "sha256:" + digest.uppercased())
         await check("0.2.4", json, .available(target))
+
+        // Neither a successful API call nor a fallback may swap app editions.
+        let cameraRelease = UpdateChecker.Release(version: "0.2.5", page: target.page,
+            download: URL(string: "\(releases)/download/v0.2.5/\(camera)")!, sha256: digest)
+        let pageOnly = UpdateChecker.Release(version: "0.2.5", page: target.page, download: nil)
+        let both = response("v0.2.5", assets: [camera, pkg, zip], checksum: "sha256:" + digest)
+        await check("0.2.4", both, .available(target))
+        await check("0.2.4", both, .available(cameraRelease), cameraEnabled: true)
+        await check("0.2.4", json, .available(pageOnly), cameraEnabled: true)
+        await check("0.2.4", response("v0.2.5", assets: [camera]), .available(pageOnly))
+        precondition(!cameraRelease.hasInstaller)
+        let signed = UpdateChecker(installedVersion: "0.2.4", cameraEnabled: true)
+        for includeCamera in [true, false] {
+            await signed.check { req in
+                if req.url == endpoint { return reply(endpoint, 429) }
+                if req.url == latest { return reply(target.page) }
+                precondition(req.url?.absoluteString == "\(releases)/download/v0.2.5/SHA256SUMS")
+                let manifest = "\(digest)  \(pkg)\n\(digest)  \(zip)\n" + (includeCamera ? "\(digest)  \(camera)\n" : "")
+                return reply(req.url!, 200, manifest)
+            }
+            precondition(signed.state == .available(includeCamera ? cameraRelease : pageOnly))
+            await signed.download { _ in fatalError("Never install the regular PKG over a camera build") }
+        }
 
         let checker = UpdateChecker(installedVersion: "0.2.4")
         for code in [403, 429, 500, 502, 200, -1] {

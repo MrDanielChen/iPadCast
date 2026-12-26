@@ -9,6 +9,8 @@ func macName() -> String { "Studio Mac" }
 final class Engine: ObservableObject {
     let mirror = MirrorLayer(feed: RecordingFeed())
     let audio = CastAudio()
+    let camera = VirtualCamera(frames: nil)
+    var canSharePicture: Bool { false }
     var name = macName()
     var options = Options(customName: macName())
     let link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())

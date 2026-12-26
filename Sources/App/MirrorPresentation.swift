@@ -8,6 +8,7 @@ struct MirrorPresentation {
     private(set) var wantsInspector = false
     private var previouslyHidden = false
     var details = false
+    var showingCamera = false
     var pinned = false
 
     var showsInspector: Bool { wantsInspector && !hidesControls }

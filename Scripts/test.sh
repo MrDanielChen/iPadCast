@@ -2,13 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
+Tests/Camera/run.sh
 swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
 .build/test-updates
 swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
 .build/test-installer
 Scripts/build-denoiser.sh
 swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
-    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift
 swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
     Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
     Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
@@ -49,3 +50,4 @@ if [[ "${1:-}" != "--headless" ]]; then
 fi
 for plist in Resources/Info.plist Resources/*.lproj/InfoPlist.strings; do plutil -lint "$plist"; done
 Scripts/build.sh
+Scripts/build-camera.sh --check

@@ -26,7 +26,7 @@ async def review():
     # The production app target never links these fixtures.
     sources = [f for f in sorted((SOURCES / "App").glob("*.swift"))
                if f.name not in {"App.swift", "Engine.swift", "Pairing.swift"}]
-    for name in ("Audio", "OBS", "Recording"):
+    for name in ("Audio", "OBS", "Recording", "Camera"):
         sources.extend(sorted((SOURCES / name).glob("*.swift")))
     voice = ROOT / ".build/voice"
     if not (voice / "libVoice.a").exists():

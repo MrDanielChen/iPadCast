@@ -5,6 +5,7 @@ import AVFoundation
 // SwiftUI view tree never carries individual video frames.
 final class MirrorLayer: @unchecked Sendable {
     let layer = AVSampleBufferDisplayLayer()
+    let cameraFrames = VirtualCamera.identifier.map { _ in CameraFrames() }
     // During a Spaces transition NSApp.mainWindow can change or be nil.
     @MainActor weak var surface: NSView?
     private var format: CMVideoFormatDescription?
@@ -17,6 +18,7 @@ final class MirrorLayer: @unchecked Sendable {
 
     // Called on the serial video queue.
     func show(_ image: CVPixelBuffer) {
+        cameraFrames?.set(image)
         feed.show(image)
         let renderer = layer.sampleBufferRenderer
         if renderer.requiresFlushToResumeDecoding || renderer.status == .failed { renderer.flush() }
@@ -39,6 +41,7 @@ final class MirrorLayer: @unchecked Sendable {
     }
     // Called after LCVideoReset has drained the video queue.
     func clear() {
+        cameraFrames?.set(nil)
         feed.clear()
         layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
     }

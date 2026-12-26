@@ -100,6 +100,7 @@ struct MainView: View {
         .navigationTitle(engine.testing ? loc("Test Card") : loc("Screen Mirroring"))
         .navigationSubtitle(subtitle)
         .toolbar { tools }
+        .sheet(isPresented: $presentation.showingCamera) { CameraView(camera: engine.camera) }
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar(focus ? .hidden : .visible, for: .windowToolbar)
         .autoHideFullScreenToolbar()
@@ -257,6 +258,11 @@ struct MainView: View {
                 ToolbarSpacer(.fixed, placement: .primaryAction)
             }
             #endif
+        }
+        if VirtualCamera.identifier != nil {
+            ToolbarItem(placement: .primaryAction) {
+                CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera)
+            }
         }
         ToolbarItemGroup(placement: .primaryAction) {
             tool(loc("Stream Details"), "info.circle", active: presentation.details) { presentation.toggleDetails() }

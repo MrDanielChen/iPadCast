@@ -160,6 +160,9 @@ struct Preferences: View {
             }
         }
         guard case .available = updates.state else { return nil }
+        if updates.cameraEnabled {
+            return loc("Use the camera-enabled ZIP to keep your virtual camera. The regular installer removes camera support.")
+        }
         switch updates.transfer {
         case .ready:
             return canInstall ? loc("Installer verified. macOS will ask you to confirm installation.") :
@@ -205,6 +208,9 @@ struct Preferences: View {
                     .disabled(!canInstall)
                     .buttonStyle(.borderedProminent)
                 }
+            } else if updates.cameraEnabled, let archive = release.download, release.sha256 != nil {
+                Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
+                Button(loc("Download Camera ZIP")) { openURL(archive) }.buttonStyle(.borderedProminent)
             } else {
                 Button(loc("View Release on GitHub")) { openURL(release.page) }
                     .buttonStyle(.borderedProminent)

@@ -53,7 +53,8 @@ Use Apple's [macOS design guidance](https://developer.apple.com/design/human-int
 and [accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility).
 Keep the receiver and update preferences in the system Settings scene.
 The mirror has a single recording inspector. Audio sync, file results and
-stop confirmation stay inline. Only microphone setup needs a custom sheet.
+stop confirmation stay inline. Microphone and virtual camera setup use
+separate sheets.
 
 Run `python3 Tests/App/review.py` on a Mac with Xcode and aiohttp to render
 the actual views with a synthetic receiver and the loopback OBS fixture.

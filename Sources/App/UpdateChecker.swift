@@ -41,14 +41,21 @@ final class UpdateChecker: ObservableObject {
     private static let api = URL(string: "https://api.github.com/repos/MrDanielChen/iPadCast/releases/latest")!
     private static let base = URL(string: "https://github.com/MrDanielChen/iPadCast/releases/")!
     static let latestPage = base.appendingPathComponent("latest")
-    private static let packages = ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
+    // Installing the regular PKG over a camera build removes its system extension.
+    // Use the same selection for GitHub's API and its checksum manifest.
+    private var packages: [String] {
+        cameraEnabled ? ["iPadCast-Camera-macOS-arm64.zip"] : ["iPadCast-macOS-arm64.pkg", "iPadCast-macOS-arm64.zip"]
+    }
 
     let installedVersion: String
+    let cameraEnabled: Bool
     @Published private(set) var state = State.idle
     @Published private(set) var transfer = Transfer.idle
 
-    init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—") {
+    init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
+         cameraEnabled: Bool = false) {
         self.installedVersion = installedVersion
+        self.cameraEnabled = cameraEnabled
     }
 
     typealias Fetch = (URLRequest) async throws -> (Data, URLResponse)
@@ -66,7 +73,7 @@ final class UpdateChecker: ObservableObject {
             guard response.url == Self.api else { throw Problem.invalid }
             let release = try JSONDecoder().decode(GitHubRelease.self, from: data)
             guard !release.draft, !release.prerelease else { throw Problem.invalid }
-            let asset = Self.packages.lazy.compactMap { name in
+            let asset = packages.lazy.compactMap { name in
                 release.assets?.first { $0.name == name && $0.state == "uploaded" }
             }.first
             let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? Self.hash(String($0.dropFirst(7))) : nil }
@@ -133,7 +140,7 @@ final class UpdateChecker: ObservableObject {
         guard let (data, response) = try? await fetch(Self.request(sums)),
               (response as? HTTPURLResponse)?.statusCode == 200, Self.isAssetResponse(response.url),
               data.count <= 16_384, let text = String(data: data, encoding: .utf8) else { return result }
-        let file = Self.packages[0]
+        let file = packages[0]
         let rows = text.split(whereSeparator: \.isNewline).map { $0.split(whereSeparator: \.isWhitespace) }
             .filter { $0.count == 2 && $0[1] == file }
         guard rows.count == 1, let digest = Self.hash(String(rows[0][0])) else { return result }
