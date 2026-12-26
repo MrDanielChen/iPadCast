@@ -66,3 +66,14 @@ jobs:
           path: ${{ env.OUTPUT }}/
           if-no-files-found: error
           compression-level: 0
+      - name: Render the SwiftUI review fixtures
+        if: ${{ !cancelled() && github.ref == 'refs/heads/release/macos-interface-20261226' }}
+        run: python3 Tests/App/review.py
+      - name: Upload synthetic views for temporary review
+        if: ${{ !cancelled() && github.ref == 'refs/heads/release/macos-interface-20261226' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: interface-review
+          path: .build/interface-review/*.png
+          retention-days: 1
+          if-no-files-found: error
