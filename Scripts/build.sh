@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p .build
 Scripts/build-receiver.sh
 Scripts/build-video.sh
+Scripts/build-denoiser.sh
 app=".build/iPadCast.app"
 base="$app/Contents"
 mkdir -p "$base/MacOS" "$base/Resources" "$base/Frameworks"
@@ -12,8 +13,8 @@ while IFS= read -r line; do
   if [ -n "$line" ]; then flags+=("$line"); fi
 done < <(cat .build/receiver-link.txt .build/video-link.txt)
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$(uname -m)-apple-macos14.0" \
-    -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS}/*.swift \
-    .build/libReceiver.a .build/libVideo.a "${flags[@]}" \
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift \
+    .build/libReceiver.a .build/libVideo.a .build/voice/libVoice.a "${flags[@]}" \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$base/MacOS/iPadCast"
 cp Resources/Info.plist "$base/"
 cp Resources/Translations.tsv THIRD-PARTY-*.md "$base/Resources/"

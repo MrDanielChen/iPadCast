@@ -2,6 +2,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
+Scripts/build-denoiser.sh
+swiftc -swift-version 5 -import-objc-header .build/voice/include/rnnoise.h \
+    Sources/Recording/{VoiceStrip,CaptureMixer}.swift Sources/OBS/SoundCheck.swift \
+    Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
+.build/test-capture
+swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
+    -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
+    Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/SoundCheck.swift \
+    Tests/Recording/TakeTests.swift .build/voice/libVoice.a -o .build/test-takes
+.build/test-takes
 swiftc -swift-version 5 Sources/App/Route.swift Tests/App/RouteTests.swift -o .build/test-route
 .build/test-route
 swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pairing

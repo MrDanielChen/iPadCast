@@ -130,8 +130,13 @@ private final class Worker: @unchecked Sendable {
 
 @MainActor
 final class Engine: ObservableObject {
-    let mirror = MirrorLayer()
-    let audio = CastAudio()
+    let mirror: MirrorLayer
+    let audio: CastAudio
+
+    init(feed: RecordingFeed = RecordingFeed()) {
+        mirror = MirrorLayer(feed: feed)
+        audio = CastAudio(feed: feed)
+    }
     @Published private(set) var name = macName()
     @Published private(set) var options = Options.load()
     @Published private(set) var link: Link?

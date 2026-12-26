@@ -1,0 +1,78 @@
+import Foundation
+
+@main enum MixTests {
+    static func main() throws {
+        var bypass = VoiceSettings()
+        bypass.bypass()
+        let tone: [Float] = (0..<480).map { 0.5 * sin(Float($0) * .pi / 24) }
+        let dry = VoiceStrip(bypass)
+        precondition(dry.render(tone, next: tone) == tone)
+
+        func rms(_ x: [Float]) -> Double {
+            sqrt(x.reduce(0.0) { $0 + Double($1 * $1) } / Double(x.count))
+        }
+        func response(_ hz: Double, _ settings: VoiceSettings) -> Double {
+            let signal = (0..<480).map { Float(0.6 * sin(2 * Double.pi * hz * Double($0) / 48_000)) }
+            let strip = VoiceStrip(settings)
+            var filtered = [Float]()
+            for _ in 0..<100 { filtered = strip.render(signal, next: signal) }
+            return 20 * log10(rms(filtered) / rms(signal))
+        }
+        var eq = bypass
+        eq.equalize = true
+        (eq.low, eq.mid, eq.high) = (-6, 5, -4)
+        precondition(response(100, eq) < -4 && response(2_200, eq) > 4 && response(12_000, eq) < -3)
+        var comp = bypass
+        comp.compress = true
+        precondition(response(1_000, comp) < -5)
+        var noise = bypass
+        noise.denoise = true
+        noise.isolation = 1
+        let clean = VoiceStrip(noise)
+        var seed: UInt32 = 0
+        var processed = [Float]()
+        var original = [Float](repeating: 0, count: 480)
+        for _ in 0..<600 {
+            let next = (0..<480).map { _ in
+                seed = seed &* 1_664_525 &+ 1_013_904_223
+                return 0.02 * Float(Int32(bitPattern: seed)) / Float(Int32.max)
+            }
+            processed = clean.render(original, next: next)
+            original = next
+        }
+        let attenuation = 20 * log10(rms(processed) / rms(original))
+        precondition(attenuation < -8, "RNNoise change \(attenuation)")
+        print("Voice strip bypass, 3 EQ bands, compressor and RNNoise passed. Noise change \(attenuation) dB.")
+
+        let mixer = CaptureMixer(mic: bypass, iPadDB: 0)
+        mixer.mic?.add(tone, at: 0)
+        mixer.iPad?.add(Array(repeating: [Float(0.1), -0.1], count: 480).flatMap { $0 }, at: 0.01)
+        let a = mixer.render()
+        for i in 0..<480 { precondition(a[2*i] == tone[i] && a[2*i+1] == tone[i]) }
+        let b = mixer.render()
+        precondition(b[0] == 0.1 && b[1] == -0.1)
+        let meter = mixer.reading()
+        precondition(meter.mic!.peak > -7 && abs(meter.iPad!.peak + 20) < 0.1)
+        mixer.mic?.add(Array(repeating: 2, count: 480), at: 0.02)
+        let limited = mixer.render()
+        precondition(limited.max()! < 0.795 && limited.min()! > 0.79)
+        precondition(mixer.reading().mic!.inputPeak! >= 0)
+        precondition(mixer.render(until: 1500).count == 120)
+
+        let track = CaptureTrack(channels: 1)
+        for packet in 0..<500 where packet != 20 {
+            let timestamp = (UInt32.max - 880) &+ UInt32(packet * 441)
+            // A 150 ms Wi-Fi stall. Buffered samples should remain continuous
+            // except for the one intentionally missing packet.
+            let at = Double(packet >= 40 && packet < 55 ? 55 : packet) / 100
+            track.add(tone, at: at, rtp: timestamp, sourceFrames: 441)
+            if packet >= 22 {
+                let expected = packet == 42 ? [Float](repeating: 0, count: 480) : tone
+                precondition(track.block() == expected, "Packet \(packet - 22)")
+                track.advance()
+            }
+        }
+        precondition(track.dropped)
+        print("Stereo mix, meters, limiter, last block, RTP wrap, jitter, loss and ring reuse passed.")
+    }
+}

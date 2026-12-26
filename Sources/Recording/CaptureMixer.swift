@@ -1,0 +1,176 @@
+import Foundation
+
+/// A bounded window in 48 kHz sample time. The video clock and both inputs
+/// share a segment origin. A new window is used after each pause.
+final class CaptureTrack {
+    private static let capacity = 3 * 48_000
+    private let channels: Int
+    private var data: [Float]
+    private var cursor = 0
+    private var end: Int?
+    private var nextRTP: UInt32?
+    private var averageError = 0.0
+    private var correction = 0.0
+    private(set) var dropped = false
+
+    init(channels: Int) {
+        self.channels = channels
+        data = .init(repeating: 0, count: Self.capacity * channels)
+    }
+
+    /// Host timestamps set the origin, then sample counts preserve continuity.
+    /// The receiver's 44.1 kHz RTP clock distinguishes packet loss from jitter.
+    func add(_ samples: [Float], at seconds: Double, rtp: UInt32? = nil, sourceFrames: Int = 0) {
+        let count = samples.count / channels
+        guard count > 0, count <= Self.capacity, seconds.isFinite, abs(seconds) < 1e9 else { return }
+        let observed = Int((seconds * 48_000).rounded())
+        var start = end ?? observed
+        if let rtp, let expected = nextRTP {
+            let missing = Int(Int32(bitPattern: rtp &- expected))
+            if missing > 0 && missing <= 44_100 {
+                start += Int((Double(missing) * 48_000 / 44_100).rounded())
+                dropped = true
+            } else if missing != 0 {
+                // Some senders reset or omit timestamps between clips.
+                if missing != -sourceFrames { start = observed }
+            }
+        }
+        nextRTP = rtp.map { $0 &+ UInt32(clamping: sourceFrames) }
+
+        var length = count
+        let error = observed - start
+        if abs(error) > 12_000 || start + count <= cursor {
+            if end != nil { dropped = true }
+            start = observed
+            averageError = 0
+            correction = 0
+        } else {
+            // Follow slowly differing device clocks. Smooth over 2 seconds
+            // and correct at most 250 ppm with single-frame interpolation.
+            let trend = min(960, max(-960, Double(error)))
+            averageError += (trend - averageError) * min(1, Double(count) / 96_000)
+            if abs(averageError) > 240 {
+                correction += min(0.00025, max(-0.00025, averageError / 1_920_000)) * Double(count)
+                let adjustment = Int(correction)
+                if count > 2 && adjustment != 0 {
+                    length += adjustment
+                    correction -= Double(adjustment)
+                }
+            }
+        }
+        guard start + length <= cursor + Self.capacity else { dropped = true; return }
+        end = start + length
+        if start < cursor && cursor > 0 { dropped = true }
+        guard start + length > cursor else { return }
+        for i in max(0, cursor - start)..<length {
+            let index = ((start + i) % Self.capacity) * channels
+            if length == count {
+                for c in 0..<channels {
+                    let sample = samples[i * channels + c]
+                    data[index + c] = sample.isFinite ? sample : 0
+                }
+            } else {
+                let position = Double(i) * Double(count - 1) / Double(length - 1)
+                let a = Int(position), b = min(count - 1, a + 1)
+                for c in 0..<channels {
+                    let x = samples[a * channels + c], y = samples[b * channels + c]
+                    let sample = x + Float(position - Double(a)) * (y - x)
+                    data[index + c] = sample.isFinite ? sample : 0
+                }
+            }
+        }
+    }
+
+    func block(offset: Int = 0, until limit: Int = .max) -> [Float] {
+        let size = VoiceStrip.frames
+        var result = [Float](repeating: 0, count: size * channels)
+        let start = cursor + offset
+        guard start < limit else { return result }
+        for i in 0..<min(size, limit - start) {
+            let index = ((start + i) % Self.capacity) * channels
+            for c in 0..<channels { result[i * channels + c] = data[index + c] }
+        }
+        return result
+    }
+
+    func advance() {
+        for i in 0..<VoiceStrip.frames {
+            let index = ((cursor + i) % Self.capacity) * channels
+            for c in 0..<channels { data[index + c] = 0 }
+        }
+        cursor += VoiceStrip.frames
+    }
+}
+
+private struct BlockLevels {
+    var count = 0
+    var energy = 0.0
+    var peak = 0.0
+    var input = 0.0
+    mutating func add(_ sample: Float, raw: Float) {
+        let x = Double(sample)
+        count += 1
+        energy += x * x
+        peak = max(peak, abs(x))
+        input = max(input, abs(Double(raw)))
+    }
+    mutating func take() -> SoundLevel? {
+        guard count > 0 else { return nil }
+        defer { self = BlockLevels() }
+        return SoundLevel([[sqrt(energy / Double(count)), peak, input]])
+    }
+}
+
+struct CaptureReading {
+    let mic: SoundLevel?
+    let iPad: SoundLevel?
+    let dropped: Bool
+}
+
+final class CaptureMixer {
+    let mic: CaptureTrack?
+    let iPad: CaptureTrack?
+    private let voice: VoiceStrip?
+    private let iPadGain: Float
+    private var limiter = MixLimiter()
+    private var micLevel = BlockLevels(), iPadLevel = BlockLevels()
+    private(set) var frame = 0
+
+    init(mic settings: VoiceSettings?, iPadDB: Double?) {
+        voice = settings.map(VoiceStrip.init)
+        mic = settings == nil ? nil : CaptureTrack(channels: 1)
+        iPad = iPadDB == nil ? nil : CaptureTrack(channels: 2)
+        iPadGain = Float(pow(10, min(6, max(-36, iPadDB ?? 0)) / 20))
+    }
+
+    /// Produce one block of interleaved stereo. Only the final block in a
+    /// segment can be shorter than 10 ms. A missing input contributes silence.
+    func render(until limit: Int = .max) -> [Float] {
+        let count = min(VoiceStrip.frames, max(0, limit - frame))
+        guard count > 0 else { return [] }
+        let raw = mic?.block(until: limit) ?? []
+        let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [])
+        let stereo = iPad?.block(until: limit)
+        var mix = [Float](repeating: 0, count: count * 2)
+        for i in 0..<count {
+            let mono = speech?[i] ?? 0
+            if speech != nil { micLevel.add(mono, raw: raw[i]) }
+            for c in 0..<2 {
+                let index = i * 2 + c
+                let original = stereo?[index] ?? 0
+                let sample = original * iPadGain
+                if stereo != nil { iPadLevel.add(sample, raw: original) }
+                mix[index] = sample + mono
+            }
+        }
+        limiter.process(&mix)
+        mic?.advance()
+        iPad?.advance()
+        frame += count
+        return mix
+    }
+
+    func reading() -> CaptureReading {
+        CaptureReading(mic: micLevel.take(), iPad: iPadLevel.take(), dropped: iPad?.dropped == true || mic?.dropped == true)
+    }
+}
