@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   package:
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 35
@@ -66,31 +66,3 @@ jobs:
           path: ${{ env.OUTPUT }}/
           if-no-files-found: error
           compression-level: 0
-
-  review:
-    if: github.ref == 'refs/heads/release/macos-interface-20261226'
-    runs-on: macos-26
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Render synthetic SwiftUI and AppKit views
-        run: |
-          set -euo pipefail
-          sw_vers -productVersion
-          xcrun swiftc --version
-          xcrun --show-sdk-version
-          python3 -m venv .build/venv
-          .build/venv/bin/pip install aiohttp
-          .build/venv/bin/python3 Tests/App/review.py
-      - name: Upload synthetic views for temporary review
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: interface-review
-          path: .build/interface-review/*.png
-          retention-days: 1
-          if-no-files-found: error
