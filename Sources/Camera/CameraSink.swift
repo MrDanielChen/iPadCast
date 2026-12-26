@@ -1,9 +1,16 @@
 import CoreMediaIO
 import Foundation
 
+protocol CameraDestination: AnyObject {
+    func open() -> Bool
+    var hasSpace: Bool { get }
+    func send(_ sample: CMSampleBuffer) -> Bool
+    func close()
+}
+
 /// Open only our extension's output stream. CMIO's direction here is from
 /// the app's perspective (0 = output), the opposite of a camera reader.
-final class CameraSink {
+final class CameraSink: CameraDestination {
     private var device = CMIODeviceID(0)
     private var stream = CMIOStreamID(0)
     private var buffers: CMSimpleQueue?

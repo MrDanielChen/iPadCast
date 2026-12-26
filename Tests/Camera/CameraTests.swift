@@ -1,5 +1,6 @@
 import CoreMediaIO
 import Foundation
+import SystemExtensions
 
 private func pattern(_ width: Int, _ height: Int) -> CVPixelBuffer {
     var result: CVPixelBuffer?
@@ -42,7 +43,7 @@ private func checkCorners(_ image: CVPixelBuffer, x: Int, y: Int, width: Int, he
 }
 
 @main struct CameraTests {
-    static func main() throws {
+    @MainActor static func main() async throws {
         let frames = CameraFrames()
         let renderer = try CameraRenderer()
         let relay = try CameraRelay()
@@ -96,5 +97,90 @@ private func checkCorners(_ image: CVPixelBuffer, x: Int, y: Int, width: Int, he
             }
         }
         print("Camera format, scaling, orientation, frame timing, reset, timeout and stream checks passed.")
+        try await checkControls()
     }
+}
+
+// A camera that can exert backpressure without registering a real device.
+private final class Preview: CameraDestination {
+    private let lock = NSLock()
+    private var blocked = false
+    private var pictures = [UInt32]()
+    private var times = [CMTime]()
+    private var started = false
+
+    func open() -> Bool { lock.withLock { precondition(!started); started = true; return true } }
+    var hasSpace: Bool { lock.withLock { !blocked } }
+    func block(_ value: Bool) { lock.withLock { blocked = value } }
+    var colors: [UInt32] { lock.withLock { pictures } }
+    var running: Bool { lock.withLock { started } }
+    func send(_ sample: CMSampleBuffer) -> Bool {
+        lock.withLock {
+            precondition(started)
+            let timestamp = CMSampleBufferGetPresentationTimeStamp(sample)
+            if let previous = times.last { precondition(timestamp > previous) }
+            times.append(timestamp)
+            pictures.append(pixel(CMSampleBufferGetImageBuffer(sample)!, 0, 0))
+            return true
+        }
+    }
+    func close() { lock.withLock { started = false } }
+}
+
+@MainActor private func checkControls() async throws {
+    func eventually(_ condition: () -> Bool) async throws {
+        let limit = DispatchTime.now() + .seconds(5)
+        while !condition() {
+            precondition(DispatchTime.now() < limit, "Camera control timed out")
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+    let basic = VirtualCamera(frames: nil, extensionID: nil) { _ in preconditionFailure() }
+    basic.check()
+    basic.enable()
+    basic.start()
+    precondition(basic.state == .unavailable)
+
+    let frames = CameraFrames()
+    let preview = Preview()
+    var submitted = [OSSystemExtensionRequest]()
+    let camera = VirtualCamera(frames: frames, writer: CameraWriter(sink: preview),
+                               extensionID: "test.iPadCast.Camera") { submitted.append($0) }
+    frames.set(pattern(1920, 1080))
+    camera.enable()
+    camera.enable()
+    precondition(submitted.count == 1)
+    camera.requestNeedsUserApproval(submitted[0])
+    camera.start()
+    precondition(camera.state == .approval)
+    camera.request(submitted[0], didFinishWithResult: .completed)
+    precondition(camera.state == .ready && !preview.running)
+
+    // Stop during startup, then retry on the same static frame.
+    camera.start()
+    camera.stop()
+    precondition(camera.state == .ready)
+    camera.start()
+    camera.start()
+    try await eventually { camera.state == .live && preview.colors.count >= 3 }
+    precondition(preview.colors.allSatisfy { $0 == 0xffff0000 })
+    preview.block(true)
+    frames.set(pattern(800, 600))
+    frames.set(pattern(1920, 1080))
+    frames.set(pattern(600, 800))
+    preview.block(false)
+    try await eventually { preview.colors.last == 0xff000000 }
+    camera.sourceEnded()
+    try await eventually { !preview.running }
+    camera.start()
+    precondition(camera.state == .ready && frames.read() == nil)
+    frames.set(pattern(1280, 720))
+    precondition(!preview.running && camera.state == .ready, "Reconnection must not share a new device")
+    camera.remove()
+    precondition(submitted.count == 2 && camera.state == .removing)
+    camera.request(submitted[0], didFinishWithResult: .completed)
+    precondition(camera.state == .removing, "Ignore stale activation callbacks")
+    camera.request(submitted[1], didFinishWithResult: .willCompleteAfterReboot)
+    precondition(camera.state == .reboot)
+    print("Camera approval, explicit start, static pages, backpressure, shutdown and removal checks passed.")
 }

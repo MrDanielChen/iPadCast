@@ -25,29 +25,35 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     private var request: OSSystemExtensionRequest?
     private var generation = 0
     private let frames: CameraFrames?
-    private let writer = CameraWriter()
+    private let writer: CameraWriter
+    private let extensionID: String?
+    private let submitRequest: (OSSystemExtensionRequest) -> Void
 
-    init(frames: CameraFrames?) {
+    init(frames: CameraFrames?, writer: CameraWriter = CameraWriter(), extensionID: String? = VirtualCamera.identifier,
+         submitRequest: @escaping (OSSystemExtensionRequest) -> Void = { OSSystemExtensionManager.shared.submitRequest($0) }) {
+        self.writer = writer
+        self.extensionID = extensionID
+        self.submitRequest = submitRequest
         self.frames = frames
         state = frames == nil ? .unavailable : .disabled
         super.init()
     }
 
     func check() {
-        guard let id = Self.identifier, state == .ready || state == .disabled else { return }
+        guard let id = extensionID, state == .ready || state == .disabled else { return }
         state = .checking
         submit(.propertiesRequest(forExtensionWithIdentifier: id, queue: .main))
     }
 
     func enable() {
-        guard let id = Self.identifier, state == .disabled else { return }
+        guard let id = extensionID, state == .disabled else { return }
         failure = nil
         state = .enabling
         submit(.activationRequest(forExtensionWithIdentifier: id, queue: .main))
     }
 
     func remove() {
-        guard let id = Self.identifier, state == .ready else { return }
+        guard let id = extensionID, state == .ready else { return }
         failure = nil
         state = .removing
         submit(.deactivationRequest(forExtensionWithIdentifier: id, queue: .main))
@@ -56,7 +62,7 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     private func submit(_ next: OSSystemExtensionRequest) {
         request = next
         next.delegate = self
-        OSSystemExtensionManager.shared.submitRequest(next)
+        submitRequest(next)
     }
 
     func request(_ request: OSSystemExtensionRequest, foundProperties properties: [OSSystemExtensionProperties]) {

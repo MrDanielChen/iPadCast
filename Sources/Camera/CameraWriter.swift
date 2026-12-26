@@ -5,13 +5,15 @@ import Foundation
 /// pending work list: every tick samples the newest frame, or skips if full.
 final class CameraWriter: @unchecked Sendable {
     private let queue = DispatchQueue(label: "iPadCast.camera", qos: .userInitiated)
-    private let sink = CameraSink()
+    private let sink: CameraDestination
     private var timer: DispatchSourceTimer?
     private var connected = false
     private var sending = false
     private var deadline = DispatchTime.now()
     private var source: CVPixelBuffer?
     private var output: CVPixelBuffer?
+
+    init(sink: CameraDestination = CameraSink()) { self.sink = sink }
 
     func start(frames: CameraFrames, report: @escaping (Bool) -> Void) {
         queue.async {
