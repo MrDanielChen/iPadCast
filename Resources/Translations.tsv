@@ -324,12 +324,16 @@ Volume	音量	音量
 iPad disconnected. Recording stopped.	iPad 已斷線，已停止錄製。	iPad 已断开，已停止录制。
 iPad video	iPad 畫面	iPad 画面
 Recording interrupted. Check the saved portion and available disk space.	錄製中斷。請檢查已儲存的部分和磁碟空間。	录制中断。请检查已保存的部分和磁盘空间。
+Normalize mix to −16 LUFS	將混音響度調至 −16 LUFS	将混音响度调整至 −16 LUFS
+Limits true peaks to −1 dBTP. Separate WAVs keep their original levels.	真峰值上限為 −1 dBTP。另存的 WAV 檔案會保留原有電平。	真峰值上限为 −1 dBTP。单独保存的 WAV 文件保留原始电平。
+Saved the original mix. Loudness adjustment could not finish.	已儲存原來的混音。未能完成響度調整。	已保存原始混音。未能完成响度调整。
+Full mix	完整混音	完整混音
 Save separate WAVs	另存各音源的 WAV	另存各音源的 WAV
 Also saves each selected input before effects and volume changes.	另存各個已選音源的原音，保留音效和音量調校前的聲音。	另存每个所选音源应用效果和音量调整前的原声。
 Original WAVs saved beside the mix.	原音 WAV 已儲存到混音所在的資料夾。	原声 WAV 已保存到混音所在的文件夹。
 Adjusted	調整後	调整后
 Match playback volume	比較時配對音量	对比时匹配音量
-Only affects the comparison. Your recording keeps the selected gain.	只影響比較時的播放音量。錄音會保留所選增益。	仅影响对比时的播放音量。录音会保留所选增益。
+Only affects playback during the comparison.	只影響比較時的播放音量。	仅影响对比时的播放音量。
 Audio recording…	錄音⋯	录音…
 Always on Top	視窗置頂	窗口置顶
 Apply and Check	套用並測試	应用并测试

@@ -8,12 +8,12 @@ struct VoiceSettings: Equatable, Codable {
     var expansionFloor = -42.0
     var lowCut = true
     var equalize = true
-    var low = -1.5
-    var mid = 2.0
-    var high = 1.5
+    var low = 0.5
+    var mid = 0.5
+    var high = 0.0
     var compress = true
     var threshold = -24.0
-    var ratio = 2.5
+    var ratio = 2.0
     var gain = 9.0
     var roomSpectrum: [Float]?
 
@@ -103,8 +103,9 @@ final class VoiceStrip {
     private var low, mid, high: Biquad
     private let settings: VoiceSettings
     private var envelope: Float = 0
-    private let attack = Float(exp(-1.0 / (0.00025 * 48_000)))
-    private let release = Float(exp(-1.0 / (0.080 * 48_000)))
+    // Follow the syllable rather than each vocal cycle.
+    private let attack = Float(exp(-1.0 / (0.003 * 48_000)))
+    private let release = Float(exp(-1.0 / (0.140 * 48_000)))
     private let threshold, exponent, volume: Float
 
     init(_ settings: VoiceSettings) {
@@ -181,7 +182,14 @@ final class VoiceStrip {
                 let level = abs(sample)
                 let coefficient = level > envelope ? attack : release
                 envelope = level + coefficient * (envelope - level)
-                if envelope > threshold { sample *= pow(envelope / threshold, exponent) }
+                // Interpolate the gain in dB across a six dB soft knee.
+                let over = envelope / threshold
+                if over >= 1.4125375 {
+                    sample *= pow(over, exponent)
+                } else if over > 0.7079458 {
+                    let offset = 20 * log10(over) + 3
+                    sample *= pow(10, exponent * offset * offset / 240)
+                }
             }
             output[i] = sample * volume
         }

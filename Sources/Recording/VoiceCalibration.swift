@@ -141,8 +141,8 @@ struct VoiceCalibration {
 
         // The peak-to-typical level determines how much control is needed.
         let crest = db(original.peak) - original.level(0.7)
-        settings.ratio = singing ? (crest > 17 ? 2.5 : 2) : (crest > 16 ? 3 : 2.5)
-        settings.threshold = bound((original.level(0.8) + (singing ? 3 : 1)).rounded(), -30, -14)
+        settings.ratio = crest > (singing ? 17 : 21) ? 2.5 : 2
+        settings.threshold = bound((original.level(0.8) + (singing ? 3 : 8)).rounded(), singing ? -30 : -25, -14)
         settings.gain = 0
         let first = Statistics(process(samples, with: settings), raw: samples)
         let target = (singing ? -20.0 : -21.0) - first.level(0.8)

@@ -248,3 +248,31 @@ Scripts/test.sh covers voiced noise, consonants, first word, bypass,
 persistence, raw tracks and sample parity between calibration and recording.
 The full suite passed on macOS 26. Compare matched speech in addition to
 the room reading. The system playback test excludes live capture.
+
+## Natural speech and final mix levels in local build 12
+
+The earlier Speech preset boosted presence and highs, cut bass and reacted
+too quickly to peaks. Use the smaller presence lift, mild bass shelf and
+soft-knee compressor. Keep build 11's room spectrum and denoiser. The gain
+slider controls headroom before mixing. Check the sound at matched levels.
+
+A mic check cannot predict the integrated level of a whole take. With
+Normalize mix enabled, TakeSession meters the stereo sum across pauses
+and MixLoudness targets −16 LUFS with a −1 dBTP ceiling. The 8× detector
+and the measured 24-bit copy leave a small peak margin. Tune applies the
+same treatment to its dual-mono preview before matching playback levels.
+The app preserves the separate WAVs and only changes validated PCM ranges
+in the temporary copy. Low disk space or an unsupported audio layout leaves
+the original mix in place with a warning. A job needs room for the copy.
+Short clips with no complete 400 ms block and levels at or below −50 LUFS
+are protected from automatic boosts. Full mix and input peaks refer to
+different stages.
+
+Scripts/test.sh includes WAV and MOV normalization, short tails, silence,
+intersample peaks, failed validation, manual levels, mic switches and pause.
+Give fixtures with separate tracks distinct stems even across extensions
+to avoid triggering the original-file overwrite protection. Compare with
+FFmpeg ebur128 at 48 kHz and check video packet hashes and timestamps.
+A 210 s synthetic stereo take added about 0.10 percentage point of one
+CPU core for live metering and 0.32 s of final processing on this test Mac.
+Long lessons, live mic capture and live iPad sync still need device tests.

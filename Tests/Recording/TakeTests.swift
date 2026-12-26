@@ -180,6 +180,65 @@ import AVFoundation
         }
     }
 
+    static func mastering(_ folder: URL) throws {
+        let empty = ProgramMeter()
+        empty.add([Float](repeating: 0, count: 96_000))
+        empty.finish()
+        precondition(empty.integrated == nil && empty.peaks.max() == 0)
+        let samples = (0..<48_000).map { i in Float(0.1 * sin(2 * Double.pi * Double(i) / 48)) }
+        let reference = ProgramMeter()
+        reference.add(samples.flatMap { [$0, $0] })
+        reference.finish()
+        precondition(abs(reference.integrated! + 20) < 0.05)
+        // The 12 kHz burst has about 3 dB of intersample overshoot.
+        var burst = [Float]()
+        for i in 0..<4_817 {
+            let a: Float = (1_001...2_000).contains(i) ? (i % 4 < 2 ? 0.73 : -0.73) : 0
+            burst += [a, -a]
+        }
+        let fast = ProgramMeter()
+        for i in stride(from: 0, to: burst.count, by: 451) {
+            fast.add(Array(burst[i..<min(i + 451, burst.count)]))
+        }
+        fast.finish()
+        precondition(fast.integrated == nil && fast.peaks.count == 21 && fast.peaks.max()! > 1)
+        var voice = samples + samples
+        voice[43_210] = 0.78
+        let playback = MixLoudness.preview(voice)
+        let preview = ProgramMeter()
+        preview.add(playback.flatMap { [$0, $0] })
+        preview.finish()
+        precondition(abs(preview.integrated! + 16) < 0.1 && preview.peaks.max()! <= 0.891251)
+
+        for video in [false, true] {
+            let url = folder.appendingPathComponent(video ? "video-program.mov" : "audio-program.wav")
+            var dry = VoiceSettings()
+            dry.bypass()
+            let result = try capture(TakePlan(mode: video ? .movie : .wave, url: url, voice: dry,
+                                              iPadDB: video ? 0 : nil, keepSources: true, normalize: true))
+            precondition(!result.normalizationFailed && result.loudness != nil)
+            let file = ProgramMeter()
+            try TakeMaster.read(url, consume: file.add)
+            file.finish()
+            let level = MixLoudness(file)
+            print("Normalized \(url.pathExtension)", level.integrated!, "LUFS", level.truePeak!, "dBTP")
+            precondition(abs(level.integrated! + 16) < 0.1 && level.truePeak! <= -1)
+            let mic = try AVAudioFile(forReading: result.originals[0])
+            let original = try Data(contentsOf: url)
+            var attempted = false
+            do {
+                try TakeMaster.process(url, frames: Int(mic.length), validate: { _ in
+                    attempted = true
+                    throw TakeError.saving
+                }) { _ in 0.25 }
+                fatalError("A failed validation replaced the mix")
+            } catch TakeError.saving {}
+            let unchanged = try Data(contentsOf: url)
+            precondition(attempted && original == unchanged)
+        }
+        print("Integrated level, intersample peaks, short tail, silence, preview, save and rollback passed.")
+    }
+
     @MainActor static func controller(_ folder: URL) async throws {
         let name = "iPadCast.RecordingTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
@@ -207,9 +266,12 @@ import AVFoundation
         controls.includePad = true
         // The test tone peaks at -18.42 dBFS. Use an explicit fader value
         // well clear of the -24 dBFS warning boundary and verify both sides.
+        precondition(controls.normalize)
+        controls.normalize = false // Exercise the unchanged manual fader path.
         controls.iPadDB = 0
         controls.select(.singing)
         let saved = LocalRecorder(feed: feed, defaults: defaults)
+        precondition(!saved.normalize)
         precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic && saved.iPadDB == 0)
         controls.start()
         try await waitFor { controls.state == .recording }
@@ -280,6 +342,7 @@ import AVFoundation
         let check = try capture(TakePlan(mode: .checkMic, voice: original))
         precondition(check.rawMic.count == 336_000 && check.url == nil && check.report?.advice == .low)
         print("Seven-second in-memory microphone check passed without a device.")
+        try mastering(folder)
         try await controller(folder)
     }
 }

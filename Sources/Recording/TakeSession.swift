@@ -9,6 +9,7 @@ struct TakePlan {
     var deviceID: String?
     var iPadDB: Double?
     var keepSources = false
+    var normalize = false
 
     var check: SoundSource? {
         switch mode {
@@ -39,6 +40,8 @@ struct TakeResult {
     var rawMic: [Float] = []
     var report: SoundCheck.Report?
     var originals = [URL]()
+    var loudness: (integrated: Double, peak: Double)?
+    var normalizationFailed = false
     var silent = [SoundSource]()
 }
 
@@ -65,6 +68,7 @@ final class TakeSession: @unchecked Sendable {
     private var iPadBridge = PCMBridge(channels: 2)
     private var mixer: CaptureMixer
     private var check: SoundCheck?
+    private let program: ProgramMeter?
     private var result = TakeResult()
     private var micHeard = false
     private var padHeard = false
@@ -89,6 +93,7 @@ final class TakeSession: @unchecked Sendable {
         self.plan = plan
         self.feed = feed
         notify = event
+        program = plan.normalize && plan.url != nil ? ProgramMeter() : nil
         cadence = VideoCadence(fps: plan.fps)
         mixer = CaptureMixer(mic: plan.voice, iPadDB: plan.iPadDB)
         check = plan.check.map { SoundCheck(source: $0, start: 0) }
@@ -272,6 +277,7 @@ final class TakeSession: @unchecked Sendable {
             let count = samples.count / 2
             if plan.mode == .checkMic { result.rawMic.append(contentsOf: mixer.rawMic.prefix(count)) }
             try writer?.write(samples)
+            program?.add(samples)
             try micFile?.write(mixer.rawMic, frames: count)
             try padFile?.write(mixer.rawPad, frames: count)
             if mixer.frame - meterFrame >= 2_400 {
@@ -317,12 +323,29 @@ final class TakeSession: @unchecked Sendable {
         if let writer {
             if plan.voice != nil && !micHeard { result.silent.append(.microphone) }
             if plan.iPadDB != nil && !padHeard { result.silent.append(.iPad) }
-            writer.finish { [notify, result] saved in
-                notify(.complete(saved.map { url in
-                    var copy = result
-                    copy.url = url
-                    return copy
-                }))
+            let frames = writer.frames
+            writer.finish { [notify, result, program, queue] saved in
+                // The WAV writer calls back inline. Let it close the file and
+                // keep AVFoundation completion callbacks free of disk work.
+                queue.async {
+                    notify(.complete(saved.map { url in
+                        var copy = result
+                        copy.url = url
+                        if let program {
+                            program.finish()
+                            do {
+                                let output = try MixLoudness(program).save(url, frames: frames)
+                                if let level = output.integrated, let peak = output.truePeak {
+                                    copy.loudness = (level, peak)
+                                }
+                            } catch {
+                                // The verified replacement is atomic. Keep the playable original.
+                                copy.normalizationFailed = true
+                            }
+                        }
+                        return copy
+                    }))
+                }
             }
         } else { notify(.complete(.success(result))) }
         writer = nil

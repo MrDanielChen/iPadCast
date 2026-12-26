@@ -193,7 +193,7 @@ struct LocalRecordingView: View {
                         }.buttonStyle(.link)
                         Toggle(loc("Match playback volume"), isOn: $recorder.matchVolume)
                             .toggleStyle(.switch).controlSize(.small)
-                            .help(loc("Only affects the comparison. Your recording keeps the selected gain."))
+                            .help(loc("Only affects playback during the comparison."))
                     }
                 } else {
                     caption(loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically."))
@@ -272,6 +272,9 @@ struct LocalRecordingView: View {
                 .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
             }
             caption(format)
+            Toggle(loc("Normalize mix to −16 LUFS"), isOn: $recorder.normalize)
+                .toggleStyle(.switch).controlSize(.small)
+                .help(loc("Limits true peaks to −1 dBTP. Separate WAVs keep their original levels."))
             Toggle(loc("Save separate WAVs"), isOn: $recorder.keepSources)
                 .toggleStyle(.switch).controlSize(.small)
             if recorder.keepSources {
@@ -286,6 +289,12 @@ struct LocalRecordingView: View {
             Label(loc("Recording saved"), systemImage: "checkmark.circle").sectionHeading()
             Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 .privacySensitive().help(url.path)
+            if let levels = recorder.loudness {
+                Text(loc("Full mix") + String(format: "  %.1f LUFS  ·  %.1f dBTP", levels.integrated, levels.peak))
+                    .font(.callout.monospacedDigit()).fixedSize(horizontal: false, vertical: true)
+            } else if recorder.normalizationFailed {
+                caption(loc("Saved the original mix. Loudness adjustment could not finish."))
+            }
             if recorder.verifying {
                 ProgressView(loc("Checking audio…")).controlSize(.small)
             } else if let checked = recorder.verified {

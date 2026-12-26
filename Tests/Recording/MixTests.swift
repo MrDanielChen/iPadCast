@@ -216,7 +216,9 @@ import Foundation
         precondition(speech.adjusted && singing.adjusted && speech.output.count == voice.count)
         precondition(speech.settings.isolation > singing.settings.isolation && !singing.settings.lowCut)
         precondition(speech.settings.gain > 0 && speech.settings.gain <= 15 && speech.report.peak! <= -5.99)
-        precondition(speech.settings.mid > 2 && speech.settings.threshold < -24, "\(speech.settings)")
+        // The dark voiced tone needs some presence, with gentler speech compression.
+        precondition(speech.settings.mid == 2 && speech.settings.threshold == -19 &&
+                     speech.settings.ratio == 2, "\(speech.settings)")
         precondition(speech.output.allSatisfy { $0.isFinite })
         let matched = VoiceCalibration.match(speech.output, to: voice)
         func power(_ x: [Float]) -> Double {

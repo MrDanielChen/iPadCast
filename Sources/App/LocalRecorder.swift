@@ -44,6 +44,8 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
     @Published private(set) var verified: RecordingLevels?
+    @Published private(set) var loudness: (integrated: Double, peak: Double)?
+    @Published private(set) var normalizationFailed = false
     @Published private(set) var verifying = false
     @Published private(set) var markers: [OBSMarker] = []
     @Published private(set) var markerFile: URL?
@@ -54,6 +56,12 @@ final class LocalRecorder: ObservableObject {
     @Published var movieSound = true
     @Published var waveSound = false
     @Published var keepSources = false
+    @Published var normalize = true {
+        didSet {
+            defaults.set(normalize, forKey: "normalizeMix")
+            if canListen && !active { updateSample() }
+        }
+    }
     @Published var iPadDB = -6.0 {
         didSet {
             defaults.set(iPadDB, forKey: "localPadDB")
@@ -88,6 +96,7 @@ final class LocalRecorder: ObservableObject {
         voice = defaults.data(forKey: "localVoice").flatMap {
             try? JSONDecoder().decode(VoiceSettings.self, from: $0)
         } ?? current.preset
+        normalize = defaults.object(forKey: "normalizeMix") as? Bool ?? true
         if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = min(6, max(-36, level)) }
         folder = defaults.url(forKey: "localRecordingDirectory") ??
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/iPadCast", isDirectory: true)
@@ -165,7 +174,7 @@ final class LocalRecorder: ObservableObject {
         if check == .microphone { settings.bypass() } // measure the room before applying effects
         let plan = TakePlan(mode: mode, url: target, fps: fps, voice: needMic ? settings : nil,
                             deviceID: needMic ? deviceID : nil, iPadDB: needPad ? iPadDB : nil,
-                            keepSources: check == nil && keepSources)
+                            keepSources: check == nil && keepSources, normalize: check == nil && normalize)
         Task {
             if needMic {
                 let access = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -291,6 +300,8 @@ final class LocalRecorder: ObservableObject {
                 }
             }
             if let url = take.url {
+                loudness = take.loudness
+                normalizationFailed = take.normalizationFailed
                 originals = take.originals
                 silent = take.silent
                 verify(url)
@@ -334,9 +345,12 @@ final class LocalRecorder: ObservableObject {
         let current = token
         let original = voice
         let mode = style
+        let normalize = self.normalize
         Task {
-            let calibration = await Task.detached(priority: .userInitiated) {
-                VoiceCalibration.run(samples, style: mode, existing: original)
+            let (calibration, playback) = await Task.detached(priority: .userInitiated) {
+                let result = VoiceCalibration.run(samples, style: mode, existing: original)
+                let audio = normalize && result.adjusted ? MixLoudness.preview(result.output) : result.output
+                return (result, audio)
             }.value
             guard current == token else { return }
             if !cancelCheck {
@@ -344,7 +358,7 @@ final class LocalRecorder: ObservableObject {
                     previous = original
                     voice = calibration.settings
                     raw = samples
-                    processed = calibration.output
+                    processed = playback
                     tuned = true
                 }
                 report = calibration.report
@@ -374,16 +388,18 @@ final class LocalRecorder: ObservableObject {
         guard !raw.isEmpty else { clearCheck(); return }
         let sample = raw
         let settings = voice
+        let normalize = self.normalize
         tuned = false
         rendering = true
         renderTask = Task {
             try? await Task.sleep(nanoseconds: 170_000_000)
             guard !Task.isCancelled else { return }
-            let preview = await Task.detached(priority: .userInitiated) {
-                VoiceCalibration.preview(sample, with: settings)
+            let (preview, playback) = await Task.detached(priority: .userInitiated) {
+                let result = VoiceCalibration.preview(sample, with: settings)
+                return (result, normalize ? MixLoudness.preview(result.output) : result.output)
             }.value
             guard !Task.isCancelled else { return }
-            processed = preview.output
+            processed = playback
             report = preview.report
             rendering = false
         }
