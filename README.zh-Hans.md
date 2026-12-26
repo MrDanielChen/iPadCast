@@ -4,7 +4,7 @@
 
 ![iPadCast 将 iPad 上的蓝色波浪图案投到 MacBook](Docs/Images/iPadCast.png)
 
-用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。Mac 通过 AirPlay 接收画面，播放受支持的 iPad 音频。需要录课时，iPadCast 可以通过 Syphon 把解码后的完整画面交给 OBS，也可以直接控制 OBS 录制。
+用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。这个测试版可以直接录制 iPad 画面、声音和 Mac 麦克风，也可以在没有连接 iPad 时单独录音。
 
 <details>
 <summary><strong>观看 48 秒 iPadCast 演示视频</strong></summary>
@@ -13,11 +13,13 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 [下载 4K 演示视频](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-Hans.mp4) (MP4, 147 MB)
 
-片中的课件和标记时间均为示例。录制文件由 OBS 保存。
+片中的课件和标记时间均为示例。演示视频使用较早的版本，通过 OBS 保存录制文件。
 
 </details>
 
 ## 下载 Mac 版
+
+以下链接指向已发布的版本。要测试内置录制功能，请使用这个测试分支的 macOS 构建产物。
 
 **[下载 Mac 版安装包（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下载 ZIP 压缩包](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [发行说明与 SHA-256 校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
@@ -28,7 +30,7 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。你也可以选择“iPadCast”→“检查更新…”。如有新版本，在等待投屏时点按“更新…”，或打开“设置”。先点按“发行说明”查看更新内容和校验值，再点按“下载更新”，通过浏览器下载安装包。安装前请先退出 iPadCast。
 
-只用来投屏时，无需安装 OBS 或开发工具。
+使用安装版投屏或录制时，无需安装 OBS 或开发工具。
 
 安装包未经签名，两种下载方式提供的应用均采用临时签名（ad hoc）。两者均未通过 Apple 公证，macOS 可能会阻止安装或打开。请先确认来源可信，核对发行说明中的 SHA-256 校验值，并参阅 [Apple 的首次打开指南](https://support.apple.com/zh-cn/102445)。
 
@@ -51,7 +53,7 @@ iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。
 
 ![iPadCast 左侧显示切线斜率示意图，右侧是计时器和三个标记](Docs/Images/Lesson-zh-Hans.png)
 
-先启动标记计时器。讲到例题时按 **⌥⌘1**，需要重讲时按 **⌥⌘2**。即使没有连接 OBS，标记计时器也会把时间戳保存为 CSV 文件。如需视频，请另外在 OBS 中开始录制。
+在 iPadCast 中开始录制。讲到例题时按 **⌥⌘1**，需要重讲时按 **⌥⌘2**，出现口误时按 **⌥⌘3**。标记会保存到录制文件夹里的 CSV 文件中。只需标记时间时，可以在没有连接 OBS 时选择“使用 OBS 工具”→“开始标记计时”。
 
 *图为 macOS 上的 iPadCast 0.2，课件、视频流数据和标记时间均为示例。面板外观会随 macOS 版本而变化。*
 
@@ -76,17 +78,14 @@ iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。
 
 接收器默认请求 2560 × 1440、最高 30 fps，并允许使用 HEVC。还可选择 1080p、4K、60 fps 和 H.264。实际传输规格由发送端决定。状态栏显示收到的画面尺寸、编解码器、帧率、视频码率、解码丢帧数和 Syphon 客户端连接状态。页面静止时，iPad 可能只发送很少的新帧。
 
-## 录制
+## 在 iPadCast 中录制
 
-在 OBS 中添加“Syphon 客户端”来源，然后选择 **iPadCast**。OBS 接收的画面不含 Mac 窗口边框、控件或警告提示。录制文件由 OBS 保存。已测试的视频配置为 OBS 33.0.3 搭配 OpenGL 渲染器。
+1. 按 **⇧⌘R** 打开“录制工具”。选择“iPad 画面”录制 MOV，或选择“仅录音”保存 WAV。只测试麦克风时无需连接 iPad。
+2. 选择麦克风和“讲话”或“演唱”。点击“检测并调校麦克风”并允许访问麦克风。先安静 2 秒，再正常说话或唱歌 5 秒。对比“原声”和“调校后”，点击“撤销”即可恢复之前的设置。“人声处理”可以调整降噪、低频切除、三段均衡器、压缩器和增益。
+3. 如果要录制 iPad 声音，请打开“iPad 音频”，点击“测试 iPad”并播放片段。将扬声器静音后仍会录制 iPad 音频。只需 iPad 声音时请选择“关闭麦克风”。
+4. 确认保存位置，点击“开始录制”。使用 **⌥⌘P** 暂停或继续，点击“停止并保存”或按 **⇧⌘S** 结束录制。程序会检查前 30 秒的声音，点击“播放”即可回放。默认文件夹为 `~/Movies/iPadCast`。
 
-**使用当前源码构建的版本设置声音**
-
-1. 在 OBS 中使用“音频输入采集”录制麦克风声音，并在“macOS 音频采集”中选择 iPadCast。戴上耳机，确保 iPadCast 没有静音。
-2. 按 **⇧⌘R** 打开“录制工具”，通过 OBS WebSocket 连接同一台 Mac 上的 OBS。在“声音”中打开“麦克风设置…”，选择 OBS 来源和输入设备。可以试用“讲解预设”，也可以分别调整降噪、三段均衡器和压缩器。
-3. 点按“应用并测试”，先保持安静 2 秒，再说话 5 秒。另点“测试 iPad”检查 iPad 声音。试录一小段后，点按“检查录制文件…”分析每条音轨的前 30 秒，再播放片段确认声音清晰、音画同步。
-
-“录制工具”还提供录制计时、音频和磁盘空间提醒、各来源的音画同步调整、录制前检查和章节标记。标记会另存为 CSV 文件。即使不使用 OBS，也可单独启动标记计时器。详见 [OBS 设置](OBS.md)和[音频路由](AUDIO.md)。
+MOV 只包含 iPad 画面，使用 H.264 编码。MOV 和 WAV 均使用 48 kHz、24 位 PCM 立体声混音。详见[音频说明](AUDIO.md)。如需控制 OBS，另选“使用 OBS 工具”，参阅 [OBS 设置](OBS.md)。
 
 ## 在 iPad 上绘画
 

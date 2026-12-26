@@ -37,6 +37,8 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var previous: VoiceSettings?
     @Published private(set) var listening: Listen?
     @Published private(set) var lastFile: URL?
+    @Published private(set) var originals: [URL] = []
+    @Published private(set) var silent: [SoundSource] = []
     @Published private(set) var verified: RecordingLevels?
     @Published private(set) var verifying = false
     @Published private(set) var markers: [OBSMarker] = []
@@ -47,6 +49,7 @@ final class LocalRecorder: ObservableObject {
     @Published var movie = true
     @Published var movieSound = true
     @Published var waveSound = false
+    @Published var keepSources = false
     @Published var iPadDB = -6.0 {
         didSet {
             defaults.set(iPadDB, forKey: "localPadDB")
@@ -154,7 +157,8 @@ final class LocalRecorder: ObservableObject {
         var settings = voice
         if check == .microphone { settings.bypass() } // measure the room before applying effects
         let plan = TakePlan(mode: mode, url: target, fps: fps, voice: needMic ? settings : nil,
-                            deviceID: needMic ? deviceID : nil, iPadDB: needPad ? iPadDB : nil)
+                            deviceID: needMic ? deviceID : nil, iPadDB: needPad ? iPadDB : nil,
+                            keepSources: check == nil && keepSources)
         Task {
             if needMic {
                 let access = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -276,9 +280,12 @@ final class LocalRecorder: ObservableObject {
                 case .microphone: notice = "Microphone disconnected. Capture stopped."
                 case .storage: notice = "Low disk space. Recording stopped."
                 case .audio: notice = "Couldn’t read audio from this device."
+                case .incomplete: notice = "Recording interrupted. Check the saved portion and available disk space."
                 }
             }
             if let url = take.url {
+                originals = take.originals
+                silent = take.silent
                 verify(url)
             } else if !cancelCheck && take.interruption == nil {
                 checkedSource = checking

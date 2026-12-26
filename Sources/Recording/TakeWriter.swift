@@ -5,11 +5,46 @@ enum TakeError: Error {
     case noPicture, microphone, permission, inputFormat, audioOutput, videoOutput, saving, storage, timeout
 }
 
+/// Original tracks for editors are opt-in, unprocessed and frame-aligned
+/// with the mix. The mic is mono, preserving stereo for the iPad.
+final class WaveTrack {
+    let url: URL
+    private let channels: Int
+    private let file: AVAudioFile
+    private let buffer: AVAudioPCMBuffer
+
+    static func format(_ channels: Int) -> [String: Any] {
+        [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: channels,
+         AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false,
+         AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false]
+    }
+
+    init(url: URL, channels: Int) throws {
+        guard !FileManager.default.fileExists(atPath: url.path) else { throw TakeError.saving }
+        self.url = url
+        self.channels = channels
+        file = try AVAudioFile(forWriting: url, settings: Self.format(channels),
+                               commonFormat: .pcmFormatFloat32, interleaved: true)
+        guard let storage = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
+                                             frameCapacity: UInt32(VoiceStrip.frames)) else { throw TakeError.audioOutput }
+        buffer = storage
+    }
+
+    func write(_ samples: [Float], frames: Int) throws {
+        let n = frames * channels
+        guard frames > 0, frames <= buffer.frameCapacity, n <= samples.count,
+              let data = buffer.floatChannelData else { throw TakeError.audioOutput }
+        buffer.frameLength = UInt32(frames)
+        samples.withUnsafeBufferPointer { data[0].update(from: $0.baseAddress!, count: n) }
+        try file.write(from: buffer)
+    }
+}
+
 /// A single, immediately playable stereo mix. The mixer works in float, and
 /// the file retains uncompressed 24-bit PCM at the same rate as Resolve.
 final class TakeWriter {
     private let movie: AVAssetWriter?
-    private var wave: AVAudioFile?
+    private var wave: WaveTrack?
     private let audio: AVAssetWriterInput?
     private let video: AVAssetWriterInput?
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor?
@@ -24,11 +59,6 @@ final class TakeWriter {
     init(url: URL, first: CVPixelBuffer?, fps: Int32) throws {
         self.url = url
         guard !FileManager.default.fileExists(atPath: url.path) else { throw TakeError.saving }
-        let settings: [String: Any] = [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 2,
-            AVLinearPCMBitDepthKey: 24, AVLinearPCMIsFloatKey: false,
-            AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false
-        ]
         guard let first else {
             width = 0
             height = 0
@@ -36,15 +66,14 @@ final class TakeWriter {
             audio = nil
             video = nil
             adaptor = nil
-            wave = try AVAudioFile(forWriting: url, settings: settings,
-                                   commonFormat: .pcmFormatFloat32, interleaved: true)
+            wave = try WaveTrack(url: url, channels: 2)
             return
         }
 
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         movie = writer
         writer.movieFragmentInterval = CMTime(value: 5, timescale: 1)
-        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: settings,
+        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: WaveTrack.format(2),
                                        sourceFormatHint: stereo.formatDescription)
         sound.expectsMediaDataInRealTime = true
         guard writer.canAdd(sound) else { throw TakeError.audioOutput }
@@ -125,11 +154,7 @@ final class TakeWriter {
         let count = samples.count / 2
         guard count > 0 else { return }
         if let wave {
-            guard let pcm = AVAudioPCMBuffer(pcmFormat: wave.processingFormat, frameCapacity: UInt32(count)),
-                  let data = pcm.floatChannelData else { throw TakeError.audioOutput }
-            pcm.frameLength = UInt32(count)
-            samples.withUnsafeBufferPointer { data[0].update(from: $0.baseAddress!, count: samples.count) }
-            try wave.write(from: pcm)
+            try wave.write(samples, frames: count)
         } else if let movie, let audio {
             let bytes = samples.count * MemoryLayout<Float>.size
             var storage: CMBlockBuffer?
@@ -158,6 +183,7 @@ final class TakeWriter {
     func finish(_ completion: @escaping (Result<URL, Error>) -> Void) {
         wave = nil // Close the WAV and patch its header before opening it for verification.
         guard let movie else { completion(.success(url)); return }
+        guard movie.status == .writing else { completion(.failure(movie.error ?? TakeError.saving)); return }
         movie.endSession(atSourceTime: CMTime(value: Int64(frames), timescale: 48_000))
         audio?.markAsFinished()
         video?.markAsFinished()

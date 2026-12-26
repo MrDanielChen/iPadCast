@@ -29,7 +29,8 @@ struct OfflineAudio {
             monitor.muted = true
             feed.listen { pcm, timestamp, _ in
                 precondition(pcm.frameLength > 0 && timestamp != nil)
-                delivered.signal()
+                let left = UnsafeBufferPointer(start: pcm.floatChannelData![0], count: Int(pcm.frameLength))
+                if left.contains(where: { abs($0) > 0.15 }) { delivered.signal() }
             }
             var compressed = [UInt8](repeating: 0, count: 8_192)
             var packet: Int64 = 0
@@ -44,9 +45,12 @@ struct OfflineAudio {
                 if packets == 0 { break }
                 precondition(err == noErr)
                 let chunk = Data(compressed.prefix(Int(bytes)))
-                if packet < 4 { monitor.push(compressed, length: Int(bytes), ct: ct, timestamp: UInt32(packet)) }
+                if packet < 12 { monitor.push(compressed, length: Int(bytes), ct: ct, timestamp: UInt32(packet)) }
                 guard let pcm = decoder.decode(chunk) else { fatalError("Decode failed \(ct) packet \(packet)") }
-                if buffers.count < 4 { buffers.append(pcm) }
+                // AAC encoders insert a variable number of priming samples.
+                // Verify onset separately and exercise the mixer with four
+                // consecutive packets from the steady portion of the tone.
+                if packet >= 12 && buffers.count < 4 { buffers.append(pcm) }
                 for ch in 0..<2 {
                     samples[ch] += UnsafeBufferPointer(start: pcm.floatChannelData![ch], count: Int(pcm.frameLength))
                 }
@@ -59,6 +63,8 @@ struct OfflineAudio {
             print("Muted speakers preserved the native recording feed for \(decoder.label).")
             print("\(decoder.label): \(packet) packets, \(samples[0].count) frames, \(String(format: "%.1f", ms)) ms")
             precondition(abs(samples[0].count - 88_200) < 4_096)
+            precondition(samples[0].prefix(8_192).contains { abs($0) > 0.15 })
+            precondition(buffers.count == 4)
             let format = buffers[0].format
             let worker = DispatchQueue(label: "iPadCast.offline")
             let player = CastPlayback(format: format, mode: .live, worker: worker)!

@@ -317,3 +317,7 @@ Use OBS tools	使用 OBS 工具	使用 OBS 工具
 Volume	音量	音量
 iPad disconnected. Recording stopped.	iPad 已斷線，已停止錄製。	iPad 已断开，已停止录制。
 iPad video	iPad 畫面	iPad 画面
+Recording interrupted. Check the saved portion and available disk space.	錄製中斷。請檢查已儲存的部分和磁碟空間。	录制中断。请检查已保存的部分和磁盘空间。
+Save separate WAVs	另存各音源的 WAV	另存各音源的 WAV
+Also saves each selected input before effects and volume changes.	另存各個已選音源的原音，保留音效和音量調校前的聲音。	另存每个所选音源应用效果和音量调整前的原声。
+Original WAVs saved beside the mix.	原音 WAV 已儲存到混音所在的資料夾。	原声 WAV 已保存到混音所在的文件夹。

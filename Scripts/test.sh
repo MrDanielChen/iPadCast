@@ -3,13 +3,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
 Scripts/build-denoiser.sh
+swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift
 swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
     Sources/Recording/{VoiceStrip,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
     Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
 .build/test-capture
 swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
     -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
-    Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/SoundCheck.swift \
+    Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
+    Sources/App/LocalRecorder.swift \
     Tests/Recording/TakeTests.swift .build/voice/libVoice.a -o .build/test-takes
 .build/test-takes
 swiftc -swift-version 5 Sources/App/Route.swift Tests/App/RouteTests.swift -o .build/test-route

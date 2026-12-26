@@ -180,6 +180,50 @@ import AVFoundation
         }
     }
 
+    @MainActor static func controller(_ folder: URL) async throws {
+        let name = "iPadCast.RecordingTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(folder, forKey: "localRecordingDirectory")
+        defaults.set(MicDevice.off, forKey: "localMic")
+        let feed = RecordingFeed()
+        let controls = LocalRecorder(feed: feed, defaults: defaults)
+        func waitFor(_ condition: () -> Bool) async throws {
+            for _ in 0..<500 {
+                if condition() { return }
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            fatalError("Timed out waiting for \(controls.state) \(controls.notice)")
+        }
+        precondition(!controls.hasMic && controls.movie && controls.includePad)
+        controls.start()
+        precondition(!controls.active && !controls.notice.isEmpty)
+        controls.movie = false
+        precondition(!controls.includePad)
+        controls.includePad = true
+        controls.select(.singing)
+        let saved = LocalRecorder(feed: feed, defaults: defaults)
+        precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic)
+        controls.start()
+        try await waitFor { controls.state == .recording }
+        for i in 0..<55 {
+            feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: ProcessInfo.processInfo.systemUptime)
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        controls.mark(.example)
+        precondition(controls.elapsed > 0 && controls.markerFile != nil && controls.markers.count == 1)
+        controls.togglePause()
+        try await waitFor { controls.state == .paused }
+        controls.mark(.retake)
+        precondition(controls.markers.count == 1)
+        var replied = false
+        precondition(controls.finishForQuit { replied = true })
+        try await waitFor { replied && !controls.active && !controls.verifying }
+        precondition(!feed.wantsAudio && controls.lastFile?.pathExtension == "wav")
+        precondition(controls.verified?.result == .signal && controls.silent.isEmpty && controls.originals.isEmpty)
+        print("In-app controls, mic off, persistence, markers, quit while paused and automatic file verification passed.")
+    }
+
     static func main() async throws {
         setbuf(stdout, nil)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -189,9 +233,22 @@ import AVFoundation
         for video in [false, true] {
             let url = folder.appendingPathComponent(video ? "take.mov" : "take.wav")
             let result = try capture(TakePlan(mode: video ? .movie : .wave, url: url,
-                                             voice: original, iPadDB: video ? 0 : nil))
-            precondition(result.url == url && result.rawMic.isEmpty)
+                                             voice: original, iPadDB: video ? 0 : nil, keepSources: video))
+            precondition(result.url == url && result.rawMic.isEmpty && result.silent.isEmpty)
             try await verify(url, video: video)
+            precondition(result.originals.count == (video ? 2 : 0))
+            if video {
+                let main = AVURLAsset(url: url)
+                let length = try await main.load(.duration).seconds
+                for (i, audio) in result.originals.enumerated() {
+                    let source = try AVAudioFile(forReading: audio)
+                    precondition(source.processingFormat.channelCount == i + 1)
+                    precondition(abs(Double(source.length) / rate - length) < 0.005)
+                    let levels = try await RecordingProbe.analyze(audio)
+                    precondition(levels.count == 1 && abs(levels[0].peak! + 18.42) < 0.5)
+                }
+                print("Separate mono microphone and stereo iPad WAVs aligned with the mixed movie.")
+            }
             do {
                 _ = try TakeWriter(url: url, first: nil, fps: 30)
                 fatalError("Replaced a recording")
@@ -201,5 +258,6 @@ import AVFoundation
         let check = try capture(TakePlan(mode: .checkMic, voice: original))
         precondition(check.rawMic.count == 336_000 && check.url == nil && check.report?.advice == .low)
         print("Seven-second in-memory microphone check passed without a device.")
+        try await controller(folder)
     }
 }

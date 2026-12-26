@@ -247,6 +247,11 @@ struct LocalRecordingView: View {
                 .buttonStyle(.link).help(recorder.folder.path)
             }
             caption(format)
+            Toggle(loc("Save separate WAVs"), isOn: $recorder.keepSources)
+                .toggleStyle(.switch).controlSize(.small)
+            if recorder.keepSources {
+                caption(loc("Also saves each selected input before effects and volume changes."))
+            }
             VerifyRecordingButton()
         }
     }
@@ -264,12 +269,18 @@ struct LocalRecordingView: View {
                     .monospacedDigit().foregroundStyle(checked.result == .signal ? Color.primary : Color.orange)
                 caption(loc("Mix checked for the first 30 seconds."))
             } else { caption(loc("Couldn’t verify audio. Play the file to check.")) }
+            ForEach(recorder.silent, id: \.self) { source in
+                Text((source == .microphone ? loc("Microphone") : loc("iPad audio")) +
+                     " · " + loc("No sound detected. Check the input."))
+                    .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if !recorder.originals.isEmpty { caption(loc("Original WAVs saved beside the mix.")) }
             HStack {
                 Button { recorder.stopListening(); replay = true } label: {
                     Label(loc("Play"), systemImage: "play.fill")
                 }
                 Spacer()
-                Button(loc("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                Button(loc("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url] + recorder.originals) }
             }.buttonStyle(.link)
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)

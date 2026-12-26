@@ -135,6 +135,8 @@ final class CaptureMixer {
     private var limiter = MixLimiter()
     private var micLevel = BlockLevels(), iPadLevel = BlockLevels()
     private(set) var frame = 0
+    private(set) var rawMic = [Float]()
+    private(set) var rawPad = [Float]()
 
     init(mic settings: VoiceSettings?, iPadDB: Double?) {
         voice = settings.map(VoiceStrip.init)
@@ -151,6 +153,8 @@ final class CaptureMixer {
         let raw = mic?.block(until: limit) ?? []
         let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [])
         let stereo = iPad?.block(until: limit)
+        rawMic = raw
+        rawPad = stereo ?? []
         var mix = [Float](repeating: 0, count: count * 2)
         for i in 0..<count {
             let mono = speech?[i] ?? 0

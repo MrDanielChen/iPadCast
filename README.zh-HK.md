@@ -6,7 +6,7 @@
 
 iPadCast 讓你在 Mac 上同步顯示 iPad 畫面。無論是寫筆記、畫圖，還是示範如何使用某個 app，觀眾都可以在大螢幕上看得更清楚。Mac 亦可播放 AirPlay 支援的音訊。
 
-如要錄製課堂或簡報，可透過 Syphon 將完整畫面傳送至 OBS，並直接在 iPadCast 控制錄影。
+這個測試版本可直接在 iPadCast 錄製 iPad 畫面、聲音和 Mac 咪高峰，也可在未連接 iPad 時單獨錄音。
 
 <details>
 <summary><strong>觀看 48 秒 iPadCast 示範影片</strong></summary>
@@ -15,11 +15,13 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 [下載 4K 示範影片](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-HK.mp4) (MP4, 151 MB)
 
-影片中的教材和標記時間均為示例。錄影檔案由 OBS 儲存。
+影片中的教材和標記時間均為示例。示範影片使用較早版本，透過 OBS 儲存錄影檔案。
 
 </details>
 
 ## 下載及安裝
+
+以下連結指向已發佈的版本。如要測試內置錄影功能，請使用這個測試分支的 macOS 建置檔案。
 
 **[下載 Mac 版安裝程式（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下載 ZIP 壓縮檔](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [版本說明及 SHA-256 校驗碼](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
@@ -30,7 +32,7 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。先按「版本說明」查看更新內容和校驗碼，再按「下載更新」，透過瀏覽器下載安裝程式。安裝前請先退出 iPadCast。
 
-如只需鏡像輸出 iPad 畫面，毋須安裝 OBS 或開發工具。
+使用安裝版鏡像輸出或錄影，毋須安裝 OBS 或開發工具。
 
 **首次開啟**　安裝套件未經簽署，兩個下載版本內的 app 均採用臨時簽署（ad hoc）。兩者尚未獲 Apple 公證，macOS 可能會阻止安裝或開啟。請先確認檔案來源可靠，核對版本說明所列的 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。
 
@@ -61,9 +63,9 @@ iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你
 
 ### 記下例題和需要重講的段落
 
-在「錄影工具」中按一下「開始計時」。開始講解每道例題時，按 **⌥⌘1**。需要重講某一段時，按 **⌥⌘2**。遇到口誤，則按 **⌥⌘3**。剪片時，便可按標記的時間找回相關片段。
+在「錄影工具」中按一下「開始錄影」。開始講解每道例題時，按 **⌥⌘1**。需要重講某一段時，按 **⌥⌘2**。遇到口誤，則按 **⌥⌘3**。剪片時，便可按標記的時間找回相關片段。
 
-即使未連接 OBS，iPadCast 也會把每個標記的時間記錄在 CSV 檔案中。按一下「在 Finder 中顯示 CSV 檔案」即可找到檔案。**啟動計時器並不會開始錄影。** 如要錄影，請在 OBS 另行啟動錄影。
+iPadCast 會將標記的時間記錄在錄影資料夾內的 CSV 檔案。如只需記下時間，可在未連接 OBS 時選擇「使用 OBS 工具」→「開始計時」。
 
 ## 工具列及快捷鍵
 
@@ -94,23 +96,14 @@ iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你
 
 視窗底部的狀態列會顯示實際解像度、編解碼器、影格率、影片位元速率、解碼時遺失的影格數目，以及 Syphon 的連線狀態。畫面靜止時，iPad 可能只會間中傳送新的影格，因此顯示的影格率會較低。
 
-## 用 OBS 錄影
+## 在 iPadCast 錄影
 
-在 OBS 加入「Syphon 用戶端」來源，然後選擇 **iPadCast**。這樣錄下來的影片會保留完整的 iPad 畫面，Mac 的視窗邊框、控制項和警告訊息都不會入鏡。
+1. 按 **⇧⌘R** 開啟「錄影工具」。選擇「iPad 畫面」錄製 MOV，或選擇「只錄音」儲存 WAV。只測試咪高峰時毋須連接 iPad。
+2. 選擇咪高峰和「說話」或「唱歌」。按「測試及調校咪高峰」並允許取用咪高峰。先安靜 2 秒，再如常說話或唱歌 5 秒。比較「原音」和「調校後」，按「還原」便可恢復之前的設定。「人聲處理」可調校降噪、低頻截止、三段均衡器、壓縮器和增益。
+3. 如要錄製 iPad 聲音，請開啟「iPad 聲音」，按「測試 iPad」並播放片段。揚聲器靜音後仍會錄下 iPad 聲音。如只需 iPad 聲音，請選擇「關閉咪高峰」。
+4. 確認儲存位置，按「開始錄影」。用 **⌥⌘P** 暫停或繼續，按「停止並儲存」或 **⇧⌘S** 完成錄製。程式會檢查首 30 秒的聲音，按「播放」可重溫片段。預設資料夾為 `~/Movies/iPadCast`。
 
-測試影像時，我們使用 OBS 33.0.3，並選用 OpenGL。
-
-**使用目前源碼編譯的版本設定聲音**
-
-1. 在 OBS 使用「音訊輸入擷取」收錄咪高峰的聲音，並以「macOS 音訊擷取」選擇 iPadCast。請戴上耳機，並確保 iPadCast 沒有靜音。
-2. 按 **⇧⌘R** 開啟「錄影工具」，透過 OBS WebSocket 連接同一部 Mac 上的 OBS。在「聲音」按「設定咪高峰…」，選擇 OBS 來源和輸入裝置。你可使用「講解預設」，或自行調校降噪、三段均衡器和壓縮器。
-3. 按「套用並測試」，先保持安靜 2 秒，再說話 5 秒。另按「測試 iPad」檢查 iPad 聲音。試錄一小段後，按「檢查錄影檔案…」分析每條音軌的首 30 秒，再播放片段確認收音清晰和聲畫同步。
-
-- **錄影前**　展開「錄影前檢查」，逐項核對設定和磁碟空間。你可分別調校咪高峰和 iPad 的聲畫同步。選擇「不檢查」只會停止監察該來源，OBS 的靜音設定及濾鏡均會保留。
-- **錄影期間**　你可以查看錄影時間及加入章節標記。若所選的咪高峰長時間沒有收音，或磁碟空間不足，iPadCast 會發出提示。
-- **剪片時**　如錄影檔案沒有章節，仍可按 CSV 檔案內的標記找回相關片段。
-
-詳情請參閱 [OBS 設定](OBS.md) 及[音訊設定與錄影](AUDIO.md)。
+MOV 只包含 iPad 畫面，使用 H.264 編碼。MOV 和 WAV 均使用 48 kHz、24 位元 PCM 立體聲混音。詳情請參閱[音訊說明](AUDIO.md)。如需控制 OBS，可另選「使用 OBS 工具」，參閱 [OBS 設定](OBS.md)。
 
 ## 在 iPad 上繪畫
 
@@ -136,7 +129,7 @@ Scripts/build.sh
 open .build/iPadCast.app
 ```
 
-首次編譯時須連接互聯網。`Scripts/build.sh` 會下載指定版本的接收器源碼，核對校驗碼，然後在 `.build/` 目錄內編譯。編譯完成的 app 已內置 Syphon，使用鏡像輸出時毋須啟動 OBS。
+首次編譯時須連接互聯網。`Scripts/build.sh` 會下載指定版本的接收器和 RNNoise 源碼，核對校驗碼，然後在 `.build/` 目錄內編譯。編譯完成的 app 已內置 Syphon，鏡像輸出及錄影時均毋須安裝 OBS。
 
 如要使用原生 Liquid Glass 效果及新版視窗的圓角設計，請用 macOS 26 SDK 及 Swift 6.2 或以上版本編譯。執行 `xcrun --show-sdk-version` 即可查看現時使用的 SDK 版本。編譯後的 app 仍可在 macOS 14 或以上版本使用。較早版本的 macOS 會以標準材質顯示錄影工具面板。玻璃效果和圓角均不會套用於鏡像畫面或 Syphon 輸出。
 
