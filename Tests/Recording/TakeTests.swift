@@ -201,9 +201,12 @@ import AVFoundation
         controls.movie = false
         precondition(!controls.includePad)
         controls.includePad = true
+        // The test tone peaks at -18.42 dBFS. Use an explicit fader value
+        // well clear of the -24 dBFS warning boundary and verify both sides.
+        controls.iPadDB = 0
         controls.select(.singing)
         let saved = LocalRecorder(feed: feed, defaults: defaults)
-        precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic)
+        precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic && saved.iPadDB == 0)
         controls.start()
         try await waitFor { controls.state == .recording }
         for i in 0..<55 {
@@ -220,7 +223,22 @@ import AVFoundation
         precondition(controls.finishForQuit { replied = true })
         try await waitFor { replied && !controls.active && !controls.verifying }
         precondition(!feed.wantsAudio && controls.lastFile?.pathExtension == "wav")
-        precondition(controls.verified?.result == .signal && controls.silent.isEmpty && controls.originals.isEmpty)
+        let first = controls.lastFile
+        print("Controller mix with unity gain: \(String(describing: controls.verified?.peak)) dBFS")
+        precondition(controls.verified?.result == .signal && abs(controls.verified!.peak! + 18.42) < 0.5)
+        precondition(controls.silent.isEmpty && controls.originals.isEmpty)
+        controls.iPadDB = -9
+        controls.start()
+        try await waitFor { controls.state == .recording }
+        for i in 0..<35 {
+            feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: ProcessInfo.processInfo.systemUptime)
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        controls.stop()
+        try await waitFor { !controls.active && !controls.verifying }
+        print("Controller mix with -9 dB gain: \(String(describing: controls.verified?.peak)) dBFS")
+        precondition(controls.lastFile != first && controls.verified?.result == .low)
+        precondition(abs(controls.verified!.peak! + 27.42) < 0.5 && controls.silent.isEmpty)
         print("In-app controls, mic off, persistence, markers, quit while paused and automatic file verification passed.")
     }
 
