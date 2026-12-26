@@ -34,45 +34,46 @@ struct RecordingSound: View {
     @EnvironmentObject var loc: Language
     @ObservedObject var microphone: OBSAudioInput
     @ObservedObject var iPad: OBSAudioInput
+    @Binding var microphoneSync: SyncDraft
+    @Binding var iPadSync: SyncDraft
     @State private var setup = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(loc("Sound")).font(.headline).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if obs.connected && !obs.active {
-                    Button { setup = true } label: {
-                        Label(loc("Mic setup…"), systemImage: "slider.horizontal.3")
-                    }
-                    .buttonStyle(.link)
-                    .disabled(obs.busy || microphone.adjusting)
-                    .help(loc("Microphone, noise reduction, EQ and compressor"))
-                }
-            }
+        VStack(alignment: .leading, spacing: 12) {
             if obs.connected {
-                SourceControls(input: microphone, excluding: iPad.name)
-                SourceControls(input: iPad, excluding: microphone.name)
+                HStack {
+                    Text(loc("Sound")).sectionHeading()
+                    Spacer()
+                    if !obs.active {
+                        Button { setup = true } label: {
+                            Label(loc("Mic Setup…"), systemImage: "slider.horizontal.3")
+                        }
+                        .disabled(obs.busy || microphone.adjusting || microphone.step != nil)
+                        .help(loc("Microphone, noise reduction, EQ and compressor"))
+                    }
+                }
+                SourceControls(input: microphone, excluding: iPad.name, sync: $microphoneSync)
+                SourceControls(input: iPad, excluding: microphone.name, sync: $iPadSync)
                 if iPad.name.isEmpty && !obs.active {
                     Text(loc("For iPad sound, add macOS Audio Capture in OBS and choose iPadCast."))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .supportingText()
                 }
-            } else {
-                Text(loc("Connect to OBS to choose a mic, reduce noise and check levels."))
-                    .font(.callout).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if !obs.active {
-                Toggle(loc("Buffer iPad audio for recording"), isOn: $engine.recordingBuffer)
-                    .toggleStyle(.switch).controlSize(.small)
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle(isOn: $engine.recordingBuffer) {
+                        Text(loc("Buffer iPad audio for recording"))
+                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .toggleStyle(.checkbox)
                     .disabled(obs.busy)
-                if engine.recordingBuffer {
-                    Text(loc("Adds about 180 ms to absorb dropouts. Check iPad sync before recording."))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if engine.recordingBuffer {
+                        Text(loc("Adds about 180 ms to absorb dropouts. Check iPad sync before recording."))
+                            .supportingText()
+                    }
                 }
-                VerifyRecordingButton()
+                VerifyRecordingButton(external: true)
             }
         }
         .sheet(isPresented: $setup) { MicrophoneView(input: microphone) }
@@ -112,61 +113,89 @@ private struct SourceControls: View {
     @EnvironmentObject var loc: Language
     @ObservedObject var input: OBSAudioInput
     let excluding: String
-    @State private var sync = false
-    @State private var offset = ""
+    @Binding var sync: SyncDraft
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 6) {
             SoundSourcePicker(input: input, excluding: excluding)
             if !input.name.isEmpty {
                 SoundReadout(input: input)
-                HStack(spacing: 10) {
+                HStack(spacing: 8) {
                     if let tracks = input.recordedTracks ?? input.tracks, !tracks.isEmpty {
-                        let title = input.recordedTracks == nil ? loc("Mixer tracks") : loc("Recording tracks")
+                        let title = input.recordedTracks == nil
+                            ? (tracks.count == 1 ? loc("Mixer track") : loc("Mixer tracks"))
+                            : (tracks.count == 1 ? loc("Recording track") : loc("Recording tracks"))
                         Text(title + " " + tracks.map(String.init).joined(separator: ", "))
-                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
+                            .fixedSize(horizontal: false, vertical: true)
                             .help(loc("Check which tracks OBS writes in Output settings."))
                     }
                     Spacer(minLength: 0)
                     if !obs.active && input.step == nil {
-                        Button(input.source == .microphone ? loc("Test mic") : loc("Test iPad")) {
+                        Button(input.source == .microphone ? loc("Test Mic") : loc("Test iPad")) {
                             obs.startCheck(input)
                         }
                         .disabled(!input.available || input.muted || input.adjusting || obs.busy)
+                        .fixedSize()
                     }
-                    Button(loc("Sync…")) {
-                        offset = String(input.syncOffset ?? 0)
-                        sync = true
-                    }
-                    .disabled(input.syncOffset == nil)
-                    .popover(isPresented: $sync) { syncControls }
+                    Toggle(loc("Sync"), isOn: $sync.expanded)
+                        .toggleStyle(.button)
+                        .disabled(input.syncOffset == nil)
+                        .help(input.syncOffset == nil ? loc("Audio offset unavailable") : loc("Audio Sync"))
                 }
-                .buttonStyle(.link).font(.callout)
+                .frame(minHeight: 28)
+                if sync.expanded { syncControls }
             }
         }
-        .onChange(of: input.name) { _, _ in sync = false }
+        .onChange(of: input.session, initial: true) { _, _ in updateOffset() }
+        .onChange(of: input.syncOffset) { _, _ in updateOffset() }
+    }
+
+    private func updateOffset() {
+        sync.updateOffset(input: input.session, milliseconds: input.syncOffset)
     }
 
     private var syncControls: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(input.title(loc) + " · " + loc("Audio sync")).font(.headline)
-            Text(verbatim: input.name).lineLimit(1).truncationMode(.middle)
-            HStack {
-                TextField(loc("Offset"), text: $offset).monospacedDigit()
-                Text("ms").foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(loc("Offset (ms)")).font(.callout).accessibilityHidden(true)
+                TextField(loc("Offset (ms)"), text: $sync.offset)
+                    .textFieldStyle(.roundedBorder)
+                    .labelsHidden()
+                    .frame(width: 68)
+                    .monospacedDigit()
+                    .accessibilityLabel(loc("Offset (ms)"))
+                Spacer(minLength: 0)
                 Button(loc("Apply to OBS")) {
-                    if let value = Int(offset) {
-                        obs.setSyncOffset(value, for: input)
-                        sync = false
-                    }
+                    guard let value = sync.validOffset else { return }
+                    obs.setSyncOffset(value, for: input)
                 }
-                .disabled(Int(offset).map { !(-950...20_000).contains($0) } ?? true)
+                .disabled(obs.busy || input.syncOffset == nil || sync.validOffset == nil ||
+                          sync.validOffset == input.syncOffset)
             }
-            Text(loc("If sound is early, add time. If late, subtract time. One frame is 33 ms at 30 fps or 17 ms at 60 fps."))
-                .font(.callout).foregroundStyle(.secondary)
+            .disabled(input.offsetChange == .applying)
+            offsetFeedback
+                .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .topLeading)
         }
-        .frame(width: 280).padding(16)
+    }
+
+    @ViewBuilder private var offsetFeedback: some View {
+        switch input.offsetChange {
+        case .applying:
+            Text(loc("Checking the offset in OBS…")).foregroundStyle(.supportingLabel)
+        case .verified(let value) where value == sync.validOffset:
+            Label(loc("Offset verified in OBS"), systemImage: "checkmark.circle")
+        case .failed(let value) where value == sync.validOffset:
+            Label(loc("Offset not confirmed. Check the source in OBS."), systemImage: "exclamationmark.triangle")
+        default:
+            if sync.validOffset == nil {
+                Label(loc("Offset range is −950 to 20000 ms"), systemImage: "exclamationmark.circle")
+            } else {
+                Text(loc("Add time if the sound is early. Subtract time if it’s late.")).supportingText()
+            }
+        }
     }
 }
 
@@ -184,31 +213,34 @@ struct SoundReadout: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
+            let db = input.reading.db
+            let reading = input.muted ? loc("Muted") : level(db)
             HStack(spacing: 8) {
-                let db = input.reading.db
-                let tint: Color = input.reading.hot ? .red : (db ?? -100) > -6 ? .orange : .green
-                ProgressView(value: min(1, max(0, ((db ?? -60) + 60) / 60)))
-                    .tint(tint)
-                Text(input.muted ? loc("Muted") : level(db))
-                    .font(.caption.monospacedDigit()).frame(minWidth: 72, alignment: .trailing)
+                if let db, !input.muted {
+                    ProgressView(value: min(1, max(0, (db + 60) / 60)))
+                        .tint(input.reading.hot ? Color.red : Color.accentColor)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                Text(verbatim: reading).monospacedDigit().frame(minWidth: 80, alignment: .trailing)
             }
+            .frame(minHeight: 18)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(input.title(loc) + " · " + loc("Input level"))
-            .accessibilityValue(input.muted ? loc("Muted") : level(input.reading.db))
+            .accessibilityLabel(input.title(loc) + " " + loc("Input level"))
+            .accessibilityValue(reading)
             if !obs.paused, let warning = input.warning(loc, engine: engine, recording: obs.recording) {
-                Label(warning, systemImage: "exclamationmark.triangle.fill")
-                    .symbolRenderingMode(.multicolor)
+                Label(warning, systemImage: "exclamationmark.triangle")
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let step = input.step {
                 HStack {
-                    Text(prompt(step.phase)).fontWeight(.medium)
+                    Text(step.phase.prompt(loc)).fontWeight(.medium)
                     Text("\(step.secondsLeft) s").monospacedDigit()
                     Spacer(minLength: 0)
-                    Button(loc("Cancel")) { input.cancelCheck() }.buttonStyle(.link)
+                    Button(loc("Cancel")) { input.cancelCheck() }
                 }
             } else if let report = input.report {
-                Text(advice(report.advice)).fixedSize(horizontal: false, vertical: true)
+                Text(report.advice.message(loc, external: true)).fixedSize(horizontal: false, vertical: true)
                 HStack {
                     if let peak = report.peak {
                         Text(loc("Peak") + " " + level(peak))
@@ -217,44 +249,49 @@ struct SoundReadout: View {
                         Text(loc("Room") + " " + level(room))
                     }
                 }
-                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
             }
             if !obs.active {
                 if let target = input.suggestedDB, let original = input.volumeDB {
-                    Button(loc("Set OBS fader") + String(format: "  %.1f → %.1f dB", original, target)) {
+                    Text(loc("OBS Fader") + String(format: " %.1f dB", original)).monospacedDigit()
+                    Button(loc("Set OBS fader") + String(format: " %.1f dB", target)) {
                         obs.adjust(input)
                     }
-                    .buttonStyle(.link).disabled(input.adjusting || obs.busy)
+                    .disabled(input.adjusting || obs.busy)
                 }
                 if let undo = input.undoDB {
                     if input.step == nil && input.report == nil && !input.adjustmentFailed {
                         Text(loc("OBS fader verified. Test again to check the new level."))
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            .foregroundStyle(.supportingLabel).fixedSize(horizontal: false, vertical: true)
                     }
-                    Button(loc("Restore OBS fader") + String(format: "  %.1f dB", undo)) {
+                    Button(loc("Restore OBS fader") + String(format: " %.1f dB", undo)) {
                         obs.adjust(input, undo: true)
                     }
-                    .buttonStyle(.link).disabled(input.adjusting || input.muted || obs.busy || input.step != nil)
+                    .disabled(input.adjusting || input.muted || obs.busy || input.step != nil)
                 }
                 if input.adjustmentFailed {
-                    Text(loc("Fader change not confirmed. Check OBS.")).foregroundStyle(.orange)
+                    Label(loc("Fader change not confirmed. Check OBS."), systemImage: "exclamationmark.triangle")
                 }
             }
         }
         .font(.callout)
     }
+}
 
-    private func prompt(_ phase: SoundCheck.Phase) -> String {
-        switch phase {
+extension SoundCheck.Phase {
+    func prompt(_ loc: Language) -> String {
+        switch self {
         case .room: return loc("Stay quiet")
         case .speech: return loc("Speak normally")
         case .playback: return loc("Play iPad audio")
         }
     }
+}
 
-    private func advice(_ advice: SoundCheck.Advice) -> String {
-        switch advice {
-        case .noMeter: return loc("No meter data. Check the OBS source.")
+extension SoundCheck.Advice {
+    func message(_ loc: Language, external: Bool = false) -> String {
+        switch self {
+        case .noMeter: return external ? loc("No meter data. Check the OBS source.") : loc("No sound detected. Check the input.")
         case .noSignal: return loc("No sound detected. Check the input.")
         case .tooBrief: return loc("Too little sound. Test again.")
         case .reduceInput: return loc("Input at full scale. Lower the mic gain.")

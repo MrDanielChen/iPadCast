@@ -39,12 +39,39 @@ publication only. Run it again on the target machine before a long take.
   inspector with 12 pt insets and a concentric clip and material. Check
   both appearances, the keyboard focus ring and VoiceOver checkbox roles.
   Test opening the panel twice and toggling presentation mode. Neither
-  should clear the checklist. Avoid applying glass to the mirror.
+  should clear pending sync edits. Avoid applying glass to the mirror.
 - Short local comparison with optimized builds and the same synthetic
   1440p30 test card, inspector closed, receiver discovery disabled.
   Median process CPU and RSS across 15 samples went from 8.6% of one core
   and 141.3 MiB to 9.8% and 149.5 MiB. These figures include the visible
   window. They do not measure the cost of a live iPad or a long recording.
+
+## Reviewing the macOS interface
+
+Use Apple's [macOS design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-macos),
+[Settings](https://developer.apple.com/design/human-interface-guidelines/settings)
+and [accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility).
+Keep the receiver and update preferences in the system Settings scene.
+The mirror has a single recording inspector. Audio sync, file results and
+stop confirmation stay inline. Only microphone setup needs a custom sheet.
+
+Run `python3 Tests/App/review.py` on a Mac with Xcode and aiohttp to render
+the actual views with a synthetic receiver and the loopback OBS fixture.
+The images go in `.build/interface-review/`. They cover the unified toolbar,
+pairing in a narrow window, content layout and localized labels. The test
+captures the fixture's own views and doesn't display live video.
+Keep the generated images out of the app, release packages and source tree.
+
+On a Mac, also check the following interactions.
+
+- Open Settings with **⌘,** while the mirror is pinned. Change only the
+  language, cancel a receiver change and check the restart warning.
+- Resize the mirror through the inspector transition. Press **⌘I** from
+  presentation mode. Check keyboard navigation, VoiceOver, Reduce Motion,
+  Reduce Transparency and Increase Contrast in light and dark appearances.
+- Scroll with the timer running. Pause, cancel a stop, copy a marker and
+  check both independent sync fields after hiding and reopening the tools.
+  The mock server covers data flow. Use a disposable OBS scene for live tests.
 
 ## Full-screen regression in 0.2.1
 
@@ -126,7 +153,15 @@ Metal and a graphical session, so run them on hardware.
 
 Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
 The three READMEs use the stable asset names generated under
-`.build/releases/<version>/`. Always attach both PKG and ZIP to a release.
+`.build/releases/<version>/`. Attach the PKG, ZIP and the
+generated SHA256SUMS file to every stable release. Keep the asset names
+unchanged and publish a numeric version tag such as v0.2.5. The updater
+checks the latest stable release via the GitHub API. If that fails, it
+checks the public latest redirect and the version-specific SHA256SUMS.
+Downloads require the GitHub asset digest or that manifest. macOS
+quarantine stays enabled. Before publishing, test an older version and
+the new release against the same response. After publishing, verify that
+the public API and release page both report the new stable version.
 The packaging script strips local debug paths, signs the staged app ad hoc
 and packages the same app twice. The PKG itself is unsigned. Neither
 download is notarized. Retain the first-open guidance. Validate the PKG
@@ -146,7 +181,11 @@ loop for Syphon’s Versions/Current even when the links are intact.
 Check the packaged app with `--idle --test-card` and confirm that it
 loads Syphon from its own Frameworks directory.
 
-## Recording sound changes in the source tree
+## In-app recorder
+
+The default recording inspector uses LocalRecorder and TakeSession. It receives full decoded video and stereo PCM before monitor mute. The mix, optional original WAVs and CSV use one recording timeline. The native tests exercise the writer, reader and effects with generated signals. Physical microphone routing, permissions, real iPad sync, sustained 4K capture and listening tests still need hardware. For a quick check use **Audio recording…** without connecting an iPad. See [Recording inside iPadCast](AUDIO.md).
+
+## Optional OBS recording controls
 
 The OBS controller uses the selected macOS Audio Input Capture source for
 device and filter writes. Keep the three managed filter names stable across
@@ -163,11 +202,13 @@ background RMS before processing and −73.74 dBFS with the RNNoise speech
 preset. Its processed speech peak was −6.67 dBFS. These measurements apply
 to that fixture. Real rooms, voices and devices will differ.
 
-The macOS build, sheets, AVFoundation file reader, physical device
-switching and end-to-end audio capture still need a native run. Use
-`Scripts/test.sh` with OBS and FFmpeg installed. For the live test, use
-a temporary OBS scene collection and an isolated mic source. Compare
-**Speech preset** and **Bypass effects**, switch devices, and check both
+The headless Apple silicon build exercised the AVFoundation reader on a
+generated WAV file and the Swift OBS client against a loopback server.
+The interface review rendered the mic setup views in all three languages.
+Live sheet interaction, device switching and end-to-end capture still
+need a Mac with OBS. Run `Scripts/test.sh` with OBS and FFmpeg installed.
+Use a temporary OBS scene collection and an isolated mic source. Compare
+**Speech Preset** and **Bypass Effects**, switch devices, and check both
 the mixer and saved channels. Temporarily deselect all recording tracks
 fed by one source to verify that the warning appears. Check the narrow
 recording tools and microphone sheet in all three languages.
@@ -179,3 +220,59 @@ Start an OBS test recording with a microphone and routed iPad audio.
 Measure tap alignment before and after an hour. Check the actual file for
 the four borders, chapters and any gaps around a cable pull. Capture CPU,
 GPU, memory and drop counts under the same workload on each receiver.
+
+## Local interface integration on 2026-12-26
+
+The interface branch at d46dd3d predates the v0.2.5 recording and updater
+work. This local 0.2.5 build 10 combines it with 296a783. Preserve the shared
+RecordingFeed, LocalRecorder, installer verification and recording guards
+in both the mirror and the SwiftUI Settings scene. The recording inspector
+opens on iPad video and also offers Audio only and OBS & Timer. The display
+name and build number identify a local build, not a new public version.
+
+Run Scripts/test.sh and python3 Tests/App/review.py with a current SDK.
+The latter includes simulated updater states and a separate preferences
+suite. AppKit cacheDisplay can return a false-color rectangle for live glass
+on macOS 26. Check the inspector in the running app. On this Mac the native
+panel and keyboard focus rendered correctly. The test suite passed, including
+synthetic recordings and the OBS plugin probe. Live inputs remain untested.
+
+## Speech hiss in local build 11
+
+The original dry mix restored hiss under speech even with quiet pauses.
+VoiceNoise now masks stationary noise before both sides of the RNNoise
+blend. Keep the 20 ms lookahead inside the existing 200 ms write queue.
+Tune saves only noise power by frequency. Changing the selected mic clears
+it. Older settings learn from quiet frames until the next mic check.
+Scripts/test.sh covers voiced noise, consonants, first word, bypass,
+persistence, raw tracks and sample parity between calibration and recording.
+The full suite passed on macOS 26. Compare matched speech in addition to
+the room reading. The system playback test excludes live capture.
+
+## Natural speech and final mix levels in local build 12
+
+The earlier Speech preset boosted presence and highs, cut bass and reacted
+too quickly to peaks. Use the smaller presence lift, mild bass shelf and
+soft-knee compressor. Keep build 11's room spectrum and denoiser. The gain
+slider controls headroom before mixing. Check the sound at matched levels.
+
+A mic check cannot predict the integrated level of a whole take. With
+Normalize mix enabled, TakeSession meters the stereo sum across pauses
+and MixLoudness targets −16 LUFS with a −1 dBTP ceiling. The 8× detector
+and the measured 24-bit copy leave a small peak margin. Tune applies the
+same treatment to its dual-mono preview before matching playback levels.
+The app preserves the separate WAVs and only changes validated PCM ranges
+in the temporary copy. Low disk space or an unsupported audio layout leaves
+the original mix in place with a warning. A job needs room for the copy.
+Short clips with no complete 400 ms block and levels at or below −50 LUFS
+are protected from automatic boosts. Full mix and input peaks refer to
+different stages.
+
+Scripts/test.sh includes WAV and MOV normalization, short tails, silence,
+intersample peaks, failed validation, manual levels, mic switches and pause.
+Give fixtures with separate tracks distinct stems even across extensions
+to avoid triggering the original-file overwrite protection. Compare with
+FFmpeg ebur128 at 48 kHz and check video packet hashes and timestamps.
+A 210 s synthetic stereo take added about 0.10 percentage point of one
+CPU core for live metering and 0.32 s of final processing on this test Mac.
+Long lessons, live mic capture and live iPad sync still need device tests.

@@ -7,37 +7,51 @@ import FoundationNetworking
     @MainActor static func main() async {
         let endpoint = URL(string: "https://api.github.com/repos/MrDanielChen/iPadCast/releases/latest")!
         let releases = "https://github.com/MrDanielChen/iPadCast/releases"
+        let latest = URL(string: "\(releases)/latest")!
         let pkg = "iPadCast-macOS-arm64.pkg"
         let zip = "iPadCast-macOS-arm64.zip"
+        let digest = String(repeating: "a1", count: 32)
+        let target = UpdateChecker.Release(version: "0.2.5", page: URL(string: "\(releases)/tag/v0.2.5")!,
+            download: URL(string: "\(releases)/download/v0.2.5/\(pkg)")!, sha256: digest)
 
         func response(_ tag: String, draft: Bool = false, prerelease: Bool = false,
-                      assets: [String] = []) -> String {
-            let files = assets.map { #"{"name":"\#($0)","state":"uploaded"}"# }.joined(separator: ",")
+                      assets: [String] = [], checksum: String = "") -> String {
+            let files = assets.map { #"{"name":"\#($0)","state":"uploaded","digest":"\#(checksum)"}"# }.joined(separator: ",")
             return """
             {"tag_name":"\(tag)","draft":\(draft),"prerelease":\(prerelease),"assets":[\(files)],
              "html_url":"https://example.org/untrusted"}
             """
         }
 
-        @MainActor func check(_ installed: String, _ json: String, _ expected: UpdateChecker.State,
-                              status: Int = 200) async {
+        func reply(_ url: URL, _ status: Int = 200, _ data: String = "", headers: [String: String]? = nil) -> (Data, URLResponse) {
+            (Data(data.utf8), HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: headers)!)
+        }
+
+        @MainActor func check(_ installed: String, _ json: String, _ expected: UpdateChecker.State) async {
             let checker = UpdateChecker(installedVersion: installed)
             precondition(checker.state == .idle)
+            var calls = 0
             await checker.check { request in
                 precondition(checker.state == .checking)
-                precondition(request.url == endpoint && request.httpMethod == "GET")
                 precondition(request.value(forHTTPHeaderField: "User-Agent") == "iPadCast")
+                precondition(!request.httpShouldHandleCookies)
                 await checker.check { _ in fatalError("Overlapping checks must share one request") }
-                return (Data(json.utf8), HTTPURLResponse(url: endpoint, statusCode: status,
-                                                         httpVersion: nil, headerFields: nil)!)
+                calls += 1
+                if calls == 1 {
+                    precondition(request.url == endpoint && request.httpMethod == "GET")
+                    return reply(endpoint, 200, json)
+                }
+                precondition(request.url == latest && request.httpMethod == "HEAD")
+                return reply(latest) // No redirect to a stable release.
             }
+            precondition(calls == (expected == .failed(.invalid) ? 2 : 1))
             precondition(checker.state == expected, "Unexpected result for \(installed), \(json): \(checker.state)")
         }
 
         await check("0.2.1", response("v0.2.2", assets: ["video.mp4", zip, pkg]), .available(.init(
             version: "0.2.2", page: URL(string: "\(releases)/tag/v0.2.2")!,
             download: URL(string: "\(releases)/download/v0.2.2/\(pkg)")!)))
-        await check("0.9.9", response("0.10.0", assets: [zip]), .available(.init(
+        await check("0.9.9", response("0.10.0", assets: [zip], checksum: "sha256:invalid"), .available(.init(
             version: "0.10.0", page: URL(string: "\(releases)/tag/0.10.0")!,
             download: URL(string: "\(releases)/download/0.10.0/\(zip)")!)))
         await check("1.2.9", response("V1.2.10", assets: ["other.pkg"]), .available(.init(
@@ -45,23 +59,105 @@ import FoundationNetworking
         await check("0.2.2", response("v0.2.2"), .upToDate)
         await check("1.0", response("v1.0.0"), .upToDate)
         await check("2.0.0", response("v1.99.9"), .upToDate)
-        await check("1.0", response("v2.0", draft: true), .failed)
-        await check("1.0", response("v2.0", prerelease: true), .failed)
+        await check("1.0", response("v2.0", draft: true), .failed(.invalid))
+        await check("1.0", response("v2.0", prerelease: true), .failed(.invalid))
         for invalid in ["", "v", "v1..2", "v2.0-beta", "1.2.3.4", "-1.2", "2/../evil", "v999999999999999999999"] {
-            await check("1.0", response(invalid), .failed)
+            await check("1.0", response(invalid), .failed(.invalid))
         }
-        await check("unknown", response("v1.0"), .failed)
-        await check("1.0", "{}", .failed)
-        await check("1.0", response("v2.0"), .failed, status: 403)
+        await check("unknown", response("v1.0"), .failed(.invalid))
+        await check("1.0", "{}", .failed(.invalid))
+        let json = response("v0.2.5", assets: [pkg], checksum: "sha256:" + digest.uppercased())
+        await check("0.2.4", json, .available(target))
 
-        let checker = UpdateChecker(installedVersion: "1.0")
-        await checker.check { _ in throw URLError(.notConnectedToInternet) }
-        precondition(checker.state == .failed)
-        await checker.check { _ in
-            (Data(response("v1.0").utf8), HTTPURLResponse(url: endpoint, statusCode: 200,
-                                                         httpVersion: nil, headerFields: nil)!)
+        let checker = UpdateChecker(installedVersion: "0.2.4")
+        for code in [403, 429, 500, 502, 200, -1] {
+            var calls = 0
+            await checker.check { req in
+                calls += 1
+                if req.url == endpoint {
+                    if code == -1 { throw URLError(.timedOut) }
+                    return reply(endpoint, code, "<html>Bad gateway</html>")
+                }
+                if req.url == latest {
+                    if code == 502 && req.httpMethod == "HEAD" { return reply(latest, 405) }
+                    precondition(req.httpMethod == (code == 502 ? "GET" : "HEAD"))
+                    return reply(target.page)
+                }
+                precondition(req.url?.absoluteString == "\(releases)/download/v0.2.5/SHA256SUMS")
+                return reply(URL(string: "https://release-assets.githubusercontent.com/object")!, 200,
+                             "\(digest)  \(pkg)\n\(digest)  \(zip)\n")
+            }
+            precondition(calls == (code == 502 ? 4 : 3) && checker.state == .available(target))
+        }
+        await checker.check { req in
+            if req.url == endpoint { return reply(endpoint, 403) }
+            precondition(req.url == latest)
+            return reply(URL(string: "\(releases)/tag/v0.2.4")!)
         }
         precondition(checker.state == .upToDate)
-        print("Update version, GitHub release, download selection and retry checks passed.")
+        for wrong in ["https://example.org/tag/v0.2.5", "https://github.com/other/repo/releases/tag/v0.2.5",
+                      "\(releases)/tag/v0.2.5?auth=1", "\(releases)/tag/v0.2.5%2Fextra",
+                      "\(releases)/tag/v0.2.5-beta", "\(releases)/tag/v0.2.5/anything"] {
+            await checker.check { req in
+                if req.url == endpoint { return reply(endpoint, 503) }
+                precondition(req.url == latest)
+                return reply(URL(string: wrong)!)
+            }
+            precondition(checker.state == .failed(.invalid))
+        }
+        for manifest in ["", "\(digest)  \(pkg)\n\(digest)  \(pkg)\n", "\(digest)  other.pkg", "bogus  \(pkg)"] {
+            await checker.check { req in
+                if req.url == endpoint { return reply(endpoint, 429) }
+                if req.url == latest { return reply(target.page) }
+                return reply(req.url!, 200, manifest)
+            }
+            precondition(checker.state == .available(.init(version: "0.2.5", page: target.page, download: nil)))
+            await checker.download { _ in fatalError("No trusted checksum") }
+        }
+        for host in ["http://github.com", "https://github.com.example.org", "https://a@github.com", "https://github.com:123"] {
+            precondition(!UpdateChecker.isAssetResponse(URL(string: host)))
+        }
+        await checker.check { _ in throw URLError(.notConnectedToInternet) }
+        precondition(checker.state == .failed(.offline))
+        await checker.check { _ in throw URLError(.timedOut) }
+        precondition(checker.state == .failed(.timeout))
+        await checker.check { _ in throw URLError(.cannotFindHost) }
+        precondition(checker.state == .failed(.connection))
+        await checker.check { req in reply(req.url!, 503) }
+        precondition(checker.state == .failed(.unavailable))
+        await checker.check { req in
+            req.url == endpoint ? reply(endpoint, 403, headers: ["X-RateLimit-Remaining": "0"]) : reply(latest, 503)
+        }
+        precondition(checker.state == .failed(.rateLimited))
+        await checker.check { _ in throw URLError(.cancelled) }
+        precondition(checker.state == .failed(.rateLimited))
+        await checker.check { _ in reply(endpoint, 200, json) }
+        precondition(checker.state == .available(target))
+
+        let local = URL(fileURLWithPath: "/tmp/test.pkg")
+        await checker.download { _ in throw URLError(.timedOut) }
+        precondition(checker.transfer == .failed(.network))
+        await checker.download { release in
+            precondition(release == target && checker.transfer == .downloading)
+            await checker.download { _ in fatalError("Duplicate transfer") }
+            await checker.check { _ in fatalError("Check while downloading") }
+            return local
+        }
+        await checker.check { _ in reply(endpoint, 200, json) }
+        precondition(checker.transfer == .ready(local))
+        var safe = false
+        await checker.install(verify: { _,_ in fatalError("Busy") }, canQuit: { safe }, open: { _ in false })
+        safe = true
+        await checker.install(verify: { _,_ in safe = false }, canQuit: { safe }, open: { _ in fatalError("Busy") })
+        precondition(checker.transfer == .ready(local))
+        var opened = false
+        await checker.install(verify: { path, release in
+            precondition(checker.transfer == .verifying && path == local && release == target)
+        }, canQuit: { true }, open: { opened = $0 == local; return opened })
+        precondition(opened)
+        await checker.install(verify: { _,_ in throw UpdateChecker.DownloadProblem.checksum },
+                              canQuit: { true }, open: { _ in fatalError("Unverified package") })
+        precondition(checker.transfer == .failed(.checksum))
+        print("Update API, stable redirect, checksum manifest, retry, trusted URLs and install safeguards passed.")
     }
 }

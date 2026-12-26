@@ -5,3 +5,9 @@ Open iPadCast in Applications. Allow Local Network access if prompted.
 Connect your unlocked iPad to your Mac with a USB data cable or join the same Wi-Fi network on both devices.
 
 On your iPad, open Control Center, tap Screen Mirroring and choose the name shown in iPadCast. The first time you connect, enter the code shown on your Mac.
+
+Record directly in iPadCast
+
+Press ⇧⌘R and choose Audio only to test your microphone without an iPad. Select your input, click Check & tune mic and allow microphone access. Stay quiet for two seconds and then speak or sing for five seconds. Compare Original and Tuned before starting a recording.
+
+Choose iPad video to record the mirrored picture. Use Stop and save to finish. Recordings go to Movies/iPadCast unless you select another folder.

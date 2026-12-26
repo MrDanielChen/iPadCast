@@ -8,6 +8,24 @@ import AudioToolbox
 
 @main
 struct OfflineAudio {
+    // Pull the same total number of samples in device-sized render cycles.
+    // A single maximum-size pull can return silence for the primed AAC-LC
+    // player on a headless Mac. Every cycle must render its full frame count.
+    private static func peak(_ engine: AVAudioEngine, frames: AVAudioFrameCount) throws -> Float {
+        let buffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, frameCapacity: 512)!
+        var remaining = frames
+        var peak: Float = 0
+        while remaining > 0 {
+            let count = min(remaining, buffer.frameCapacity)
+            let state = try engine.renderOffline(count, to: buffer)
+            precondition(state == .success && buffer.frameLength == count)
+            let samples = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(count))
+            peak = max(peak, samples.map(abs).max()!)
+            remaining -= count
+        }
+        return peak
+    }
+
     static func main() async throws {
         setbuf(stdout, nil)
         let audio = CastAudio()
@@ -23,6 +41,15 @@ struct OfflineAudio {
             let file = opened!
             defer { AudioFileClose(file) }
             let decoder = CastAudioDecoder(ct: ct)!
+            let feed = RecordingFeed()
+            let monitor = CastAudio(feed: feed)
+            let delivered = DispatchSemaphore(value: 0)
+            monitor.muted = true
+            feed.listen { pcm, timestamp, _ in
+                precondition(pcm.frameLength > 0 && timestamp != nil)
+                let left = UnsafeBufferPointer(start: pcm.floatChannelData![0], count: Int(pcm.frameLength))
+                if left.contains(where: { abs($0) > 0.15 }) { delivered.signal() }
+            }
             var compressed = [UInt8](repeating: 0, count: 8_192)
             var packet: Int64 = 0
             var buffers = [AVAudioPCMBuffer]()
@@ -36,28 +63,37 @@ struct OfflineAudio {
                 if packets == 0 { break }
                 precondition(err == noErr)
                 let chunk = Data(compressed.prefix(Int(bytes)))
+                if packet < 12 { monitor.push(compressed, length: Int(bytes), ct: ct, timestamp: UInt32(packet)) }
                 guard let pcm = decoder.decode(chunk) else { fatalError("Decode failed \(ct) packet \(packet)") }
-                if buffers.count < 4 { buffers.append(pcm) }
+                // AAC encoders insert a variable number of priming samples.
+                // Verify onset separately and exercise the mixer with four
+                // consecutive packets from the steady portion of the tone.
+                if packet >= 12 && buffers.count < 4 { buffers.append(pcm) }
                 for ch in 0..<2 {
                     samples[ch] += UnsafeBufferPointer(start: pcm.floatChannelData![ch], count: Int(pcm.frameLength))
                 }
                 packet += 1
             }
             let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
+            precondition(delivered.wait(timeout: .now() + 2) == .success)
+            feed.listen(nil)
+            monitor.reset()
+            print("Muted speakers preserved the native recording feed for \(decoder.label).")
             print("\(decoder.label): \(packet) packets, \(samples[0].count) frames, \(String(format: "%.1f", ms)) ms")
             precondition(abs(samples[0].count - 88_200) < 4_096)
+            precondition(samples[0].prefix(8_192).contains { abs($0) > 0.15 })
+            precondition(buffers.count == 4)
             let format = buffers[0].format
             let worker = DispatchQueue(label: "iPadCast.offline")
             let player = CastPlayback(format: format, mode: .live, worker: worker)!
             precondition(player.engine.isInManualRenderingMode)
             worker.sync { for pcm in buffers { precondition(player.enqueue(pcm)) } }
             let count = buffers.reduce(UInt32.zero) { $0 + $1.frameLength }
-            let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count)!
-            let state = try! player.engine.renderOffline(count, to: out)
-            precondition(state == .success && out.frameLength == count)
-            let peak = UnsafeBufferPointer(start: out.floatChannelData![0], count: Int(count)).map(abs).max()!
-            print("  Offline mixer peak: \(peak)")
-            precondition(peak > 0.15 && peak < 0.31)
+            let decoded = samples[0].prefix(Int(count)).map(abs).max()!
+            print("  Queued PCM peak: \(decoded)")
+            let livePeak = try peak(player.engine, frames: count)
+            print("  Offline mixer peak: \(livePeak)")
+            precondition(livePeak > 0.15 && livePeak < 0.31)
             let recording = CastPlayback(format: format, mode: .recording, worker: worker)!
             precondition(recording.engine.isInManualRenderingMode)
             worker.sync {
@@ -70,10 +106,7 @@ struct OfflineAudio {
                     if time >= 9_000 { break }
                 }
             }
-            let buffered = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!
-            let rendered = try! recording.engine.renderOffline(4096, to: buffered)
-            precondition(rendered == .success && buffered.frameLength == 4096)
-            let bufferedPeak = UnsafeBufferPointer(start: buffered.floatChannelData![0], count: 4096).map(abs).max()!
+            let bufferedPeak = try peak(recording.engine, frames: 4096)
             precondition(bufferedPeak > 0.1 && bufferedPeak < 0.4)
             print("  Buffered mixer peak: \(bufferedPeak)")
             for ch in 0..<2 {

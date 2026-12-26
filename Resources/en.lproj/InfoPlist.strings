@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Let your iPad discover this Mac and mirror its display and audio over USB or Wi-Fi.";
+"NSMicrophoneUsageDescription" = "Use your selected microphone for sound checks and local recordings in iPadCast.";

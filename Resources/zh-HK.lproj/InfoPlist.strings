@@ -1,1 +1,2 @@
 "NSLocalNetworkUsageDescription" = "iPadCast 需要取用本機網絡，讓 iPad 找到這部 Mac，並透過 USB 或 Wi-Fi 傳送畫面和聲音。";
+"NSMicrophoneUsageDescription" = "iPadCast 會使用你選擇的咪高峰，在這部 Mac 測試聲音和錄製音訊。";

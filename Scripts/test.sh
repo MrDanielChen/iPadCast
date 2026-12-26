@@ -2,16 +2,34 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p .build
+swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
+.build/test-updates
+swiftc -swift-version 5 Sources/App/{UpdateChecker,UpdateInstaller}.swift Tests/App/InstallerTests.swift -o .build/test-installer
+.build/test-installer
+Scripts/build-denoiser.sh
+swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording}/*.swift
+swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
+    Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
+    Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
+.build/test-capture
+swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
+    -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
+    Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
+    Sources/App/LocalRecorder.swift \
+    Tests/Recording/TakeTests.swift .build/voice/libVoice.a -o .build/test-takes
+.build/test-takes
 swiftc -swift-version 5 Sources/App/Route.swift Tests/App/RouteTests.swift -o .build/test-route
 .build/test-route
 swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pairing
 .build/test-pairing
 swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
 .build/test-language
-swiftc -swift-version 5 Sources/App/UpdateChecker.swift Tests/App/UpdateTests.swift -o .build/test-updates
-.build/test-updates
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
+swiftc -swift-version 5 Sources/App/{MirrorPresentation,RecordingDraft}.swift Sources/OBS/OBSSettings.swift \
+    Tests/App/PresentationTests.swift -o .build/test-presentation
+.build/test-presentation
 Tests/Receiver/run.sh
 swiftc -swift-version 5 Sources/Audio/PlaybackBuffer.swift Tests/Audio/BufferTests.swift -o .build/test-buffer
 .build/test-buffer

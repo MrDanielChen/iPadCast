@@ -1,5 +1,5 @@
 在 Mac 上同步顯示 iPad 畫面
 
-安裝程式會將 iPadCast 安裝到「應用程式」資料夾。請使用配備 Apple 晶片並已安裝 macOS 14 或以上版本的 Mac。你可以用 USB 線或 Wi-Fi 連接 iPad，毋須安裝 OBS。
+安裝程式會將 iPadCast 安裝到「應用程式」資料夾。請使用配備 Apple 晶片並已安裝 macOS 14 或以上版本的 Mac。你可以用 USB 線或 Wi-Fi 連接 iPad，直接在 iPadCast 錄影或錄音，毋須安裝 OBS。
 
 如要更新現有版本，請先退出 iPadCast。安裝程式會更新「應用程式」資料夾內的 iPadCast，並保留原有的設定、配對資料和已儲存的標記。

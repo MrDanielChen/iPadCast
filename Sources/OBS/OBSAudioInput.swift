@@ -9,6 +9,9 @@ final class OBSAudioInput: ObservableObject {
         case missing, muted, faderDown, monitorOnly, noTracks, notRecorded, inputHot, hot, noMeter, silent
         case playbackMuted, playbackDrops
     }
+    enum OffsetChange: Equatable {
+        case idle, applying, verified(Int), failed(Int)
+    }
 
     let source: SoundSource
     @Published private(set) var name = ""
@@ -23,6 +26,7 @@ final class OBSAudioInput: ObservableObject {
     }
     @Published private(set) var volumeDB: Double?
     @Published private(set) var syncOffset: Int?
+    @Published private(set) var offsetChange: OffsetChange = .idle
     @Published private(set) var reading = SoundMeter.Reading()
     @Published private(set) var step: SoundCheck.Step?
     @Published private(set) var report: SoundCheck.Report?
@@ -52,6 +56,7 @@ final class OBSAudioInput: ObservableObject {
         outputTracks = nil
         volumeDB = nil
         syncOffset = nil
+        offsetChange = .idle
         undoDB = nil
         adjusting = false
         resetMeter()
@@ -84,7 +89,10 @@ final class OBSAudioInput: ObservableObject {
             muted = value
             resetMeter()
         }
-        if let value = data["inputAudioSyncOffset"] as? Int { syncOffset = value }
+        if let value = data["inputAudioSyncOffset"] as? Int, value != syncOffset {
+            syncOffset = value
+            if offsetChange != .applying { offsetChange = .idle }
+        }
         if let value = data["monitorType"] as? String {
             monitorOnly = value == "OBS_MONITORING_TYPE_MONITOR_ONLY"
         } else if let value = data["monitorType"] as? Int {
@@ -207,11 +215,15 @@ final class OBSAudioInput: ObservableObject {
         }
     }
 
-    func setOffset(_ ms: Int, completion: @escaping (Bool) -> Void) {
-        request("SetInputAudioSyncOffset", ["inputAudioSyncOffset": ms]) { [weak self] ok, _ in
-            completion(ok)
+    func setOffset(_ ms: Int) {
+        guard link != nil, offsetChange != .applying else { return }
+        offsetChange = .applying
+        request("SetInputAudioSyncOffset", ["inputAudioSyncOffset": ms]) { [weak self] accepted, _ in
             self?.request("GetInputAudioSyncOffset") { [weak self] ok, data in
-                if ok { self?.update(data) }
+                guard let self else { return }
+                if ok { self.update(data) }
+                let confirmed = accepted && ok && data["inputAudioSyncOffset"] as? Int == ms
+                self.offsetChange = confirmed ? .verified(ms) : .failed(ms)
             }
         }
     }

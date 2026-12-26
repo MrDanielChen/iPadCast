@@ -7,6 +7,8 @@ import os
 final class CastAudio {
     private let worker = DispatchQueue(label: "iPadCast.audio", qos: .userInitiated)
     private let lock = NSLock()
+    private let feed: RecordingFeed?
+    init(feed: RecordingFeed? = nil) { self.feed = feed }
     private var isMuted = false
     private var mode = AudioBuffering.live
     private var pending = 0
@@ -29,7 +31,12 @@ final class CastAudio {
             lock.withLock {
                 guard isMuted != newValue else { return }
                 isMuted = newValue
-                invalidate()
+                if feed?.wantsAudio == true {
+                    activity = PlaybackActivity()
+                    worker.async { [weak self] in self?.output = nil }
+                } else {
+                    invalidate()
+                }
             }
         }
     }
@@ -76,12 +83,14 @@ final class CastAudio {
     func push(_ data: UnsafePointer<UInt8>, length: Int, ct: Int, timestamp: UInt32? = nil) {
         guard (1...8192).contains(length) else { return }
         lock.withLock {
-            if isMuted {
+            let recording = feed?.wantsAudio == true
+            let arrival = ProcessInfo.processInfo.systemUptime
+            if isMuted && !recording {
                 detail = "Muted"
-                lastPacket = ProcessInfo.processInfo.systemUptime
+                lastPacket = arrival
                 return
             }
-            guard pending < mode.packetLimit else {
+            guard pending < (recording ? AudioBuffering.recording : mode).packetLimit else {
                 lastDrop = ProcessInfo.processInfo.systemUptime
                 return
             }
@@ -90,7 +99,7 @@ final class CastAudio {
             let packet = Data(bytes: data, count: length)
             worker.async { [weak self, mode] in
                 guard let self, self.lock.withLock({ self.epoch == token }) else { return }
-                let result = self.process(packet, ct: ct, timestamp: timestamp, mode: mode)
+                let result = self.process(packet, ct: ct, timestamp: timestamp, arrival: arrival, mode: mode)
                 self.lock.withLock {
                     guard token == self.epoch else { return }
                     self.pending -= 1
@@ -103,7 +112,7 @@ final class CastAudio {
         }
     }
 
-    private func process(_ packet: Data, ct: Int, timestamp: UInt32?,
+    private func process(_ packet: Data, ct: Int, timestamp: UInt32?, arrival: Double,
                          mode: AudioBuffering) -> (status: String, audible: Bool, dropped: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
         if decoder?.ct != ct || now - lastPlayed > 1 {
@@ -117,6 +126,8 @@ final class CastAudio {
             return ("Audio decode error", false, false)
         }
         guard pcm.frameLength > 0 else { return ("", false, false) }
+        feed?.audio(pcm, timestamp: timestamp, arrival: arrival)
+        guard !muted else { return ("Muted", false, false) }
         guard now >= retryAfter else { return ("Audio output unavailable", false, false) }
         if output?.engine.isRunning != true {
             output = CastPlayback(format: pcm.format, mode: mode, worker: worker)
