@@ -39,6 +39,15 @@ struct CameraView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var camera: VirtualCamera
     @State private var confirmingRemoval = false
+    @State private var helperInstalled = false
+    private let helper = URL(fileURLWithPath: "/Applications/VirtualCamera4Mac.app")
+
+    private func refresh() {
+        if camera.external {
+            helperInstalled = Bundle(url: helper)?.bundleIdentifier == "io.github.m96chan.VirtualCamera4Mac"
+        }
+        camera.check()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -47,7 +56,8 @@ struct CameraView: View {
                     .font(.title).foregroundStyle(.tint).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(loc("Virtual Camera")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "iPadCast Camera · 1080p · 30 fps").foregroundStyle(.secondary)
+                    Text(verbatim: camera.external ? "VirtualCamera4Mac · 1080p · 30 fps" : "iPadCast Camera · 1080p · 30 fps")
+                        .foregroundStyle(.secondary)
                 }
             }
             status.fixedSize(horizontal: false, vertical: true)
@@ -55,9 +65,10 @@ struct CameraView: View {
                 Label(loc(failure), systemImage: "exclamationmark.triangle")
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Divider()
             HStack {
-                if camera.state == .ready {
+                if camera.state == .setup {
+                    Button(loc("Check Again")) { refresh() }
+                } else if camera.state == .ready && !camera.external {
                     Button(loc("Remove Camera…"), role: .destructive) { confirmingRemoval = true }
                         .confirmationDialog(loc("Remove iPadCast Camera from this Mac?"), isPresented: $confirmingRemoval) {
                             Button(loc("Remove Camera"), role: .destructive) { camera.remove() }
@@ -69,14 +80,26 @@ struct CameraView: View {
                 action
             }
         }
-        .padding(24).frame(width: 450)
-        .onAppear { camera.check() }
+        .padding(24).frame(width: 480)
+        .onAppear { refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if camera.external && !camera.state.sharing { refresh() }
+        }
     }
 
     @ViewBuilder private var status: some View {
         switch camera.state {
         case .unavailable:
             Text(loc("This build doesn’t include the signed camera extension. Install a camera-enabled build to use this feature."))
+        case .setup:
+            if helperInstalled {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(loc("Choose Install / Activate from the VirtualCamera4Mac menu bar icon. Allow the extension in System Settings. If the camera is still missing, quit and reopen iPadCast."))
+                    Button(loc("Open System Settings")) { openSettings() }.buttonStyle(.link)
+                }
+            } else {
+                Text(loc("Move VirtualCamera4Mac to Applications to set up this camera. You can find it on the iPadCast disk image or download it separately."))
+            }
         case .checking, .enabling, .removing:
             ProgressView(loc("Updating camera status…")).controlSize(.small)
         case .disabled:
@@ -87,14 +110,22 @@ struct CameraView: View {
             Text(loc("Restart your Mac to finish updating the camera extension."))
         case .ready:
             if engine.canSharePicture {
-                Text(loc("Share the mirror with apps that use iPadCast Camera. Only video is sent. Choose a microphone separately in your call."))
+                if camera.external {
+                    Text(loc("Select VirtualCamera4Mac in your call. Choose a microphone separately."))
+                } else {
+                    Text(loc("Share the mirror with apps that use iPadCast Camera. Only video is sent. Choose a microphone separately in your call."))
+                }
             } else {
                 Text(loc("Mirror your iPad or show the test card before starting the camera."))
             }
         case .starting:
             ProgressView(loc("Starting camera…")).controlSize(.small)
         case .live:
-            Text(loc("Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects."))
+            if camera.external {
+                Text(loc("Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing."))
+            } else {
+                Text(loc("Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects."))
+            }
         }
     }
 
@@ -111,6 +142,14 @@ struct CameraView: View {
 
     @ViewBuilder private var action: some View {
         switch camera.state {
+        case .setup:
+            if helperInstalled {
+                Button(loc("Open VirtualCamera4Mac")) {
+                    NSWorkspace.shared.openApplication(at: helper, configuration: .init())
+                }.buttonStyle(.borderedProminent)
+            } else {
+                SwiftUI.Link(loc("Get VirtualCamera4Mac"), destination: URL(string: "https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7")!)
+            }
         case .disabled:
             Button(loc("Enable Camera")) { camera.enable() }.buttonStyle(.borderedProminent)
         case .approval:

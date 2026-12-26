@@ -68,8 +68,9 @@ codesign --verify --deep --strict "$app"
 codesign --verify --strict "$extension"
 # The hardened host records microphone audio. The video-only extension must
 # never request that access. Check the signed products, including in --check.
-codesign --display --entitlements - "$app" > "$stage/signed-host.plist"
-codesign --display --entitlements - "$extension" > "$stage/signed-camera.plist"
+codesign --display --entitlements - --xml "$app" > "$stage/signed-host.plist"
+codesign --display --entitlements - --xml "$extension" > "$stage/signed-camera.plist"
+plutil -lint "$stage/signed-host.plist" "$stage/signed-camera.plist"
 [[ $("$buddy" -c 'Print :com.apple.security.device.audio-input' "$stage/signed-host.plist") == true ]]
 [[ -n $(plutil -extract NSMicrophoneUsageDescription raw "$app/Contents/Info.plist") ]]
 if "$buddy" -c 'Print :com.apple.security.device.audio-input' "$stage/signed-camera.plist" >/dev/null 2>&1; then

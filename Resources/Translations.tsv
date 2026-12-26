@@ -438,4 +438,12 @@ Starting camera…	正在啟動攝影機…	正在启动摄像头…
 Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects.	正在分享畫面。請在通話中選擇 iPadCast Camera。鏡像輸出中斷時，分享會自動停止。	正在共享画面。请在通话中选择 iPadCast Camera。投屏断开时将自动停止共享。
 Camera output stopped. Check the extension in System Settings and try again.	攝影機輸出已停止。請在「系統設定」檢查延伸功能，然後再試。	摄像头输出已停止。请在“系统设置”中检查扩展，然后重试。
 Download Camera ZIP	下載攝影機版 ZIP	下载摄像头版 ZIP
-Use the camera-enabled ZIP to keep your virtual camera. The regular installer removes camera support.	請使用支援虛擬攝影機的 ZIP 版本。一般安裝程式會移除攝影機功能。	请使用支持虚拟摄像头的 ZIP 版本。普通安装程序会移除摄像头功能。
+Use the camera-enabled ZIP to keep the built-in iPadCast Camera extension. The regular installer removes this extension.	請使用攝影機版 ZIP 保留內置的 iPadCast Camera 延伸功能。一般安裝程式會移除此延伸功能。	请使用摄像头版 ZIP 保留内置的 iPadCast Camera 扩展。普通安装程序会移除此扩展。
+Get VirtualCamera4Mac	取得 VirtualCamera4Mac	获取 VirtualCamera4Mac
+Open VirtualCamera4Mac	開啟 VirtualCamera4Mac	打开 VirtualCamera4Mac
+Check Again	再次檢查	重新检查
+Move VirtualCamera4Mac to Applications to set up this camera. You can find it on the iPadCast disk image or download it separately.	請將 VirtualCamera4Mac 移至「應用程式」資料夾，以設定這部攝影機。你可在 iPadCast 磁碟映像檔中找到此 app，或另行下載。	请将 VirtualCamera4Mac 移到“应用程序”文件夹以设置此摄像头。你可以在 iPadCast 磁盘映像中找到这个应用，也可以单独下载。
+Choose Install / Activate from the VirtualCamera4Mac menu bar icon. Allow the extension in System Settings. If the camera is still missing, quit and reopen iPadCast.	在選單列的 VirtualCamera4Mac 選單選擇「Install / Activate」，再到「系統設定」允許延伸功能。若仍找不到攝影機，請結束並重新開啟 iPadCast。	在菜单栏的 VirtualCamera4Mac 菜单中选择“Install / Activate”，再到“系统设置”中允许扩展。如果仍找不到摄像头，请退出并重新打开 iPadCast。
+Select VirtualCamera4Mac in your call. Choose a microphone separately.	請在通話中選擇 VirtualCamera4Mac，並另選咪高峰。	请在通话中选择 VirtualCamera4Mac，并另选麦克风。
+Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing.	正在透過 VirtualCamera4Mac 分享畫面。鏡像輸出中斷時，分享會自動停止。	正在通过 VirtualCamera4Mac 共享画面。投屏断开时将自动停止共享。
+Couldn’t send video to VirtualCamera4Mac. Check the extension and stop any other video source before retrying.	未能將畫面傳送至 VirtualCamera4Mac。請檢查攝影機延伸功能，並停止其他影像來源後再試。	无法将画面发送到 VirtualCamera4Mac。请检查摄像头扩展，停止其他视频源后再试。

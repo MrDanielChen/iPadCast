@@ -7,7 +7,7 @@ import SystemExtensions
 @MainActor
 final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemExtensionRequestDelegate {
     enum State {
-        case unavailable, checking, disabled, enabling, approval, removing, reboot, ready, starting, live
+        case unavailable, setup, checking, disabled, enabling, approval, removing, reboot, ready, starting, live
         var sharing: Bool { self == .starting || self == .live }
     }
 
@@ -27,19 +27,37 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     private let frames: CameraFrames?
     private let writer: CameraWriter
     private let extensionID: String?
+    var external: Bool { extensionID == nil }
+    private let probe: @Sendable () -> Bool
     private let submitRequest: (OSSystemExtensionRequest) -> Void
 
-    init(frames: CameraFrames?, writer: CameraWriter = CameraWriter(), extensionID: String? = VirtualCamera.identifier,
+    init(frames: CameraFrames?, writer: CameraWriter? = nil, extensionID: String? = VirtualCamera.identifier,
+         probe: @escaping @Sendable () -> Bool = { CameraSink(target: .virtualCamera4Mac).destination() != nil },
          submitRequest: @escaping (OSSystemExtensionRequest) -> Void = { OSSystemExtensionManager.shared.submitRequest($0) }) {
-        self.writer = writer
+        let target: CameraTarget = extensionID == nil ? .virtualCamera4Mac : .embedded
+        self.writer = writer ?? CameraWriter(sink: CameraSink(target: target))
+        self.probe = probe
         self.extensionID = extensionID
         self.submitRequest = submitRequest
         self.frames = frames
-        state = frames == nil || extensionID == nil ? .unavailable : .disabled
+        state = frames == nil ? .unavailable : extensionID == nil ? .setup : .disabled
         super.init()
     }
 
     func check() {
+        if external {
+            guard state == .setup || state == .ready else { return }
+            // Only the separately signed host can request extension approval.
+            // A check here only discovers its output queue.
+            state = .checking
+            Task { [weak self, probe] in
+                let found = await Task.detached(priority: .userInitiated, operation: probe).value
+                guard let self, self.state == .checking else { return }
+                self.state = found ? .ready : .setup
+                if !found { self.failure = nil }
+            }
+            return
+        }
         guard let id = extensionID, state == .ready || state == .disabled else { return }
         state = .checking
         submit(.propertiesRequest(forExtensionWithIdentifier: id, queue: .main))
@@ -110,7 +128,12 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
             DispatchQueue.main.async {
                 guard let self, token == self.generation else { return }
                 self.state = running ? .live : .ready
-                if !running { self.failure = "Camera output stopped. Check the extension in System Settings and try again." }
+                if !running {
+                    self.failure = self.external
+                        ? "Couldn’t send video to VirtualCamera4Mac. Check the extension and stop any other video source before retrying."
+                        : "Camera output stopped. Check the extension in System Settings and try again."
+                    if self.external { self.check() }
+                }
             }
         }
     }

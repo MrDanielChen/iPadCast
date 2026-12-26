@@ -1,0 +1,27 @@
+iPadCast and VirtualCamera4Mac
+
+For Apple silicon Macs running macOS 14 or later. Finish recording and quit iPadCast before updating. Drag iPadCast to Applications. The second app is optional.
+
+1. For video calls, drag VirtualCamera4Mac to Applications and open it. Click its menu bar icon and choose Install / Activate.
+2. Approve the camera extension in System Settings on each Mac. On macOS 15 or later, look in General → Login Items & Extensions → Camera Extensions. On macOS 14, check Privacy & Security.
+3. Open iPadCast. Mirror your iPad or press ⇧⌘T while idle to show a test card. Choose Mirror → Virtual Camera → Start Virtual Camera. If the camera is missing after approval, quit and reopen iPadCast.
+4. In the calling app, choose VirtualCamera4Mac and a microphone separately. Check the preview before joining. Other local apps can send video to the same camera. Apps with camera access can see the feed, including mirrored notifications.
+5. Choose Mirror → Stop Virtual Camera when finished. Ending a call alone may leave sharing active. To remove the extension, choose Uninstall from the VirtualCamera4Mac menu.
+
+iPadCast is signed ad hoc and has not been notarized by Apple. Check the download source and SHA256SUMS before installation. VirtualCamera4Mac is distributed with its original signature.
+
+安装与使用
+
+适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。升级前请结束录制并退出 iPadCast。将 iPadCast 拖入“应用程序”。仅在需要虚拟摄像头时安装第二个应用。
+
+1. 将 VirtualCamera4Mac 拖入“应用程序”并打开。点按菜单栏里的相机图标，选择“Install / Activate”。
+2. 每台 Mac 都要单独批准摄像头扩展。macOS 15 及以上版本可前往“系统设置 → 通用 → 登录项与扩展 → 相机扩展”。macOS 14 请查看“隐私与安全性”。
+3. 打开 iPadCast，开始投屏或在等待投屏时按 ⇧⌘T 显示测试图。选择“投屏 → 虚拟摄像头 → 启动虚拟摄像头”。若批准后仍找不到摄像头，请退出并重新打开 iPadCast。
+4. 在会议软件中选择 VirtualCamera4Mac，并另选麦克风。其他本机应用也可以向这台摄像头发送画面。有摄像头权限的应用可能看到投屏中的通知，请先检查预览。
+5. 用完后选择“投屏 → 停止虚拟摄像头”。仅离开会议可能不会停止共享。如需移除扩展，请在 VirtualCamera4Mac 菜单中选择“Uninstall”。
+
+iPadCast 采用临时签名，未经 Apple 公证。安装前请核对下载来源和 SHA256SUMS。VirtualCamera4Mac 保留原签名。
+
+VirtualCamera4Mac v0.0.7
+https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7
+Copyright 2026 m96-chan. Apache License 2.0. See VirtualCamera4Mac-LICENSE.txt.

@@ -139,17 +139,55 @@ private final class Preview: CameraDestination {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
-    let basic = VirtualCamera(frames: nil, extensionID: nil) { _ in preconditionFailure() }
+    let basic = VirtualCamera(frames: nil, extensionID: nil, submitRequest: { _ in preconditionFailure() })
     basic.check()
     basic.enable()
     basic.start()
     precondition(basic.state == .unavailable)
 
+    let target = CameraTarget.virtualCamera4Mac
+    let uid = "b9e1c0f2-6a2e-4b7d-9c3a-2f1e7d4a5c6b"
+    precondition(target.matches(uid: uid, name: "VirtualCamera4Mac"))
+    precondition(!target.matches(uid: uid, name: "Other"))
+    precondition(!target.matches(uid: CameraVideo.deviceID.uuidString, name: "VirtualCamera4Mac"))
+    precondition(!CameraTarget.embedded.matches(uid: uid, name: "VirtualCamera4Mac"))
+    precondition(target.inputName == "VirtualCamera4Mac.Input")
+    let outside = CameraFrames()
+    let output = Preview()
+    let absent = VirtualCamera(frames: outside, extensionID: nil, probe: { false },
+                               submitRequest: { _ in preconditionFailure() })
+    absent.check()
+    try await eventually { absent.state == .setup }
+    absent.enable()
+    absent.start()
+    absent.remove()
+    precondition(absent.state == .setup)
+    let external = VirtualCamera(frames: outside, writer: CameraWriter(sink: output),
+                                 extensionID: nil, probe: { true }, submitRequest: { _ in preconditionFailure() })
+    external.check()
+    try await eventually { external.state == .ready }
+    external.start()
+    precondition(external.state == .ready)
+    outside.set(pattern(1920, 1080))
+    external.remove()
+    precondition(!output.running && external.external)
+    external.start()
+    try await eventually { external.state == .live && output.colors.count >= 3 }
+    external.check()
+    precondition(external.state == .live)
+    external.sourceEnded()
+    try await eventually { !output.running }
+    outside.set(pattern(768, 1024))
+    external.check()
+    try await eventually { external.state == .ready }
+    precondition(!output.running)
+    print("External camera selection, opt-in, unavailable, disconnect and manual restart passed.")
+
     let frames = CameraFrames()
     let preview = Preview()
     var submitted = [OSSystemExtensionRequest]()
     let camera = VirtualCamera(frames: frames, writer: CameraWriter(sink: preview),
-                               extensionID: "test.iPadCast.Camera") { submitted.append($0) }
+                               extensionID: "test.iPadCast.Camera", submitRequest: { submitted.append($0) })
     frames.set(pattern(1920, 1080))
     camera.check()
     precondition(camera.state == .checking)

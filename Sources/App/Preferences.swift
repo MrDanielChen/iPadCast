@@ -161,7 +161,7 @@ struct Preferences: View {
         }
         guard case .available = updates.state else { return nil }
         if updates.cameraEnabled {
-            return loc("Use the camera-enabled ZIP to keep your virtual camera. The regular installer removes camera support.")
+            return loc("Use the camera-enabled ZIP to keep the built-in iPadCast Camera extension. The regular installer removes this extension.")
         }
         switch updates.transfer {
         case .ready:

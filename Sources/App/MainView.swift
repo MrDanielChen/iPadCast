@@ -259,10 +259,8 @@ struct MainView: View {
             }
             #endif
         }
-        if VirtualCamera.identifier != nil {
-            ToolbarItem(placement: .primaryAction) {
-                CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera)
-            }
+        ToolbarItem(placement: .primaryAction) {
+            CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             tool(loc("Stream Details"), "info.circle", active: presentation.details) { presentation.toggleDetails() }

@@ -8,12 +8,35 @@ protocol CameraDestination: AnyObject {
     func close()
 }
 
-/// Open only our extension's output stream. CMIO's direction here is from
-/// the app's perspective (0 = output), the opposite of a camera reader.
+/// Use exactly one device per build. Never fall back to another virtual
+/// camera or to a physical input when the intended device disappears.
+enum CameraTarget: Sendable {
+    case embedded, virtualCamera4Mac
+
+    var deviceID: UUID {
+        switch self {
+        case .embedded: return CameraVideo.deviceID
+        case .virtualCamera4Mac: return UUID(uuidString: "B9E1C0F2-6A2E-4B7D-9C3A-2F1E7D4A5C6B")!
+        }
+    }
+
+    var inputName: String {
+        self == .embedded ? CameraVideo.inputName : "VirtualCamera4Mac.Input"
+    }
+
+    func matches(uid: String, name: String?) -> Bool {
+        UUID(uuidString: uid) == deviceID && (self == .embedded || name == "VirtualCamera4Mac")
+    }
+}
+
+/// CMIO's direction here is from the app's perspective (0 = output).
 final class CameraSink: CameraDestination {
+    private let target: CameraTarget
     private var device = CMIODeviceID(0)
     private var stream = CMIOStreamID(0)
     private var buffers: CMSimpleQueue?
+
+    init(target: CameraTarget = .embedded) { self.target = target }
 
     private func address(_ selector: CMIOObjectPropertySelector) -> CMIOObjectPropertyAddress {
         CMIOObjectPropertyAddress(mSelector: selector, mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),
@@ -45,7 +68,8 @@ final class CameraSink: CameraDestination {
 
     private func isCamera(_ id: CMIOObjectID) -> Bool {
         guard let uid = string(id, CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID)) else { return false }
-        return UUID(uuidString: uid) == CameraVideo.deviceID
+        guard UUID(uuidString: uid) == target.deviceID else { return false }
+        return target.matches(uid: uid, name: string(id, CMIOObjectPropertySelector(kCMIOObjectPropertyName)))
     }
 
     private func isOutput(_ id: CMIOObjectID) -> Bool {
@@ -56,14 +80,22 @@ final class CameraSink: CameraDestination {
             used == size && direction == 0
     }
 
-    func open() -> Bool {
+    /// Discovery is read-only. Never connect or start sending during setup.
+    func destination() -> (CMIODeviceID, CMIOStreamID)? {
         guard let camera = ids(CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))
-                .first(where: isCamera) else { return false }
+                .first(where: isCamera) else { return nil }
         let streams = ids(camera, CMIOObjectPropertySelector(kCMIODevicePropertyStreams))
-        // Match the extension's named input, independent of enumeration order.
+        if let named = streams.first(where: { string($0, CMIOObjectPropertySelector(kCMIOObjectPropertyName)) == target.inputName }) {
+            return (camera, named)
+        }
         // Some CMIO versions expose only direction on the stream object.
-        let named = streams.first { string($0, CMIOObjectPropertySelector(kCMIOObjectPropertyName)) == CameraVideo.inputName }
-        guard let sink = named ?? streams.first(where: isOutput) else { return false }
+        let outputs = streams.filter(isOutput)
+        guard outputs.count == 1 else { return nil }
+        return (camera, outputs[0])
+    }
+
+    func open() -> Bool {
+        guard let (camera, sink) = destination() else { return false }
         var queue: Unmanaged<CMSimpleQueue>?
         guard CMIOStreamCopyBufferQueue(sink, { _, _, _ in }, nil, &queue) == noErr,
               let queue = queue?.takeRetainedValue(),

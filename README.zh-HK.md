@@ -27,6 +27,7 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 - **安裝程式（PKG）**　按兩下安裝套件，按畫面指示將 iPadCast 安裝到「應用程式」資料夾。更新時，原有的設定和配對資料會保留。
 - **壓縮檔（ZIP）**　在 Finder 中按兩下 ZIP 檔案，將解壓後的 **iPadCast.app** 拖至「應用程式」資料夾。
+- **[包含 VirtualCamera4Mac 的磁碟映像檔（DMG）](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.7/iPadCast-VirtualCamera-macOS-arm64.dmg)**　如要在視像通話中分享畫面，請將 **iPadCast** 和 **VirtualCamera4Mac** 拖至「應用程式」，然後在每部 Mac 上[啟用攝影機](CAMERA.md)。
 
 iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你亦可選擇「iPadCast」→「檢查更新…」。如有新版本，可在等候連線時按一下「更新…」，或開啟「設定」。按「版本說明」查看更新內容和校驗碼。由 0.2.5 起，按「下載更新」會核實安裝程式並儲存至「下載項目」。錄影完畢後，按「退出並安裝…」開啟 macOS 安裝程式。0.2.3 和 0.2.4 會透過瀏覽器下載，請先退出 iPadCast，再開啟安裝套件。
 
@@ -34,7 +35,7 @@ iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你
 
 使用安裝版鏡像輸出或錄影，毋須安裝 OBS 或開發工具。
 
-**首次開啟**　安裝套件未經簽署，兩個下載版本內的 app 均採用臨時簽署（ad hoc）。兩者尚未獲 Apple 公證，macOS 可能會阻止安裝或開啟。請先確認檔案來源可靠，核對版本說明所列的 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。
+**首次開啟**　安裝套件（PKG）未經簽署。iPadCast 採用臨時簽署（ad hoc），尚未獲 Apple 公證，macOS 可能會阻止安裝或開啟。請先確認檔案來源可靠，核對版本說明所列的 SHA-256 校驗碼，並參閱 [Apple 香港的指引](https://support.apple.com/zh-hk/102445)。
 
 ## 如何在 Mac 上顯示 iPad 畫面
 
@@ -95,9 +96,18 @@ iPadCast 每次啟動時都會在 GitHub 檢查有沒有新的正式版本。你
 
 ## 將鏡像畫面用作虛擬攝影機
 
-使用[支援虛擬攝影機的 Mac 版本](CAMERA.md)，即可在視像通話中選擇 **iPadCast Camera**，毋須安裝 OBS。上方提供的臨時簽署版本未包含已簽署的攝影機延伸功能。
+iPadCast 0.2.7（版本編號 15）支援第三方 app [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)。如使用 PKG 或 ZIP 安裝 iPadCast，請另行下載 VirtualCamera4Mac，並將它移至「應用程式」。DMG 已包含兩個 app。使用虛擬攝影機毋須安裝 OBS 或付費加入 Apple 開發者計劃。
 
-從「應用程式」開啟 iPadCast，選擇「鏡像輸出」→「虛擬攝影機…」→「啟用攝影機」，然後在「系統設定」允許延伸功能。看到鏡像畫面或測試圖後，按「啟動虛擬攝影機」。在通話中選擇 **iPadCast Camera**，並另選咪高峰。攝影機會以 1080p、每秒 30 格顯示完整畫面。要停止分享，請選擇「鏡像輸出」→「停止虛擬攝影機」。鏡像輸出中斷後，須手動重新開始分享。
+1. 開啟 VirtualCamera4Mac，按一下選單列的圖像，選擇「Install / Activate」。每部 Mac 均須在「系統設定」中允許攝影機延伸功能。
+2. 開啟 iPadCast。如已開啟，請選擇「鏡像輸出」→「虛擬攝影機…」，再按「再次檢查」。如仍然顯示設定步驟，請先完成錄影，再退出並重新開啟 iPadCast。
+3. 開始鏡像輸出，或在等候連線時按 **⇧⌘T** 顯示測試圖。選擇「鏡像輸出」→「虛擬攝影機…」→「啟動虛擬攝影機」。
+4. 在通話中選擇 **VirtualCamera4Mac**，另選咪高峰，並在加入通話前查看預覽。結束通話後，請選擇「鏡像輸出」→「停止虛擬攝影機」。只結束通話未必會停止分享。
+
+有關授權及移除延伸功能的步驟，請參閱[攝影機設定](CAMERA.md)。
+
+### 獨立簽署的內置延伸功能版本
+
+[獨立簽署的版本](CAMERA.md#embedded-ipadcast-camera)內置 **iPadCast Camera**。標準版 PKG、ZIP 及 DMG 均使用 VirtualCamera4Mac。
 
 ## 在 iPadCast 錄影
 

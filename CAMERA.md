@@ -1,11 +1,64 @@
 # Use the mirror as a Mac camera
 
+## Standard iPadCast with VirtualCamera4Mac
+
+iPadCast 0.2.7 (build 15) sends your mirrored iPad or a test card to
+**VirtualCamera4Mac** at 1080p and 30 fps. This third-party app manages
+its own signed camera extension. You can use the two apps without OBS,
+a paid Apple Developer account or signing tools.
+
+### Install and approve the camera
+
+- **Already have the standard PKG or ZIP?** These include iPadCast with
+  support for the external camera. Download [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)
+  separately and drag **VirtualCamera4Mac.app** to **Applications**.
+- **Installing both apps?** Open the [iPadCast 0.2.7 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.7/iPadCast-VirtualCamera-macOS-arm64.dmg)
+  and drag both apps to **Applications**.
+
+1. Open **VirtualCamera4Mac** from **Applications**. Click its menu bar
+   icon and choose **Install / Activate**. Opening the app alone leaves
+   the camera unregistered.
+2. Approve the extension on each Mac. Follow the prompt in **System
+   Settings**. On macOS 15 and later, go to **General → Login Items &
+   Extensions → Camera Extensions** and enable VirtualCamera4Mac. On
+   macOS 14, look in **Privacy & Security**. You may need an administrator.
+3. Open iPadCast and choose **Mirror → Virtual Camera…**. If the window
+   still shows setup instructions, click **Check Again**. If iPadCast was
+   open during approval and the camera is still missing, finish any
+   recording, then quit and reopen iPadCast.
+
+### Share and stop sharing
+
+1. Mirror an iPad or press **⇧⌘T** while idle to show the test card.
+   Click the camera button or choose **Mirror → Virtual Camera…**, then
+   click **Start Virtual Camera**.
+2. In your calling app, choose **VirtualCamera4Mac** and select a
+   microphone separately. The camera carries video only. Grant camera
+   access to the calling app if prompted. Reopen its camera picker or
+   relaunch it if the device is missing.
+3. Check the video preview before joining. The picture includes any
+   notifications visible in the mirror. Other apps with camera access
+   can see this feed. Other local apps can also send video to the
+   [same device](https://github.com/m96-chan/VirtualCamera4Mac/tree/v0.0.7#avatacam-integration).
+   If the picture is wrong or sharing fails, stop any other video source
+   feeding VirtualCamera4Mac, check the extension and try again.
+4. Click the filled camera button or choose **Mirror → Stop Virtual
+   Camera**. Closing the call alone can leave sharing active. Disconnecting
+   the mirror stops sharing. Start the camera again after reconnecting.
+   With no video source, the device displays standby bands.
+
+To remove the extension, stop sharing and choose **Uninstall** in the
+VirtualCamera4Mac menu. Manage the helper separately from iPadCast updates.
+
+## Embedded iPadCast Camera
+
 **iPadCast Camera** sends the iPad picture to apps with a camera picker.
 You can use it with OBS closed or uninstalled. It requires the separate
-Apple-signed build described below. The regular ad hoc PKG and ZIP support
-mirroring, recording and Syphon output. They omit the camera extension.
+signed build described below. The standard PKG, ZIP and DMG use the
+external VirtualCamera4Mac device and omit the embedded iPadCast Camera
+extension.
 
-## Start a call
+### Start a call with iPadCast Camera
 
 1. Put the camera-enabled **iPadCast.app** in **Applications** and launch
    it there. Choose **Mirror → Virtual Camera… → Enable Camera**.
@@ -30,7 +83,7 @@ are outside the video path. Pausing mirroring, changing receiver settings,
 losing the mirror or quitting stops sharing. Start again explicitly after
 reconnecting. Closing the call alone can leave the camera running.
 
-## Build the camera edition
+### Build the embedded edition
 
 Use the [Mac build prerequisites](README.md#build-on-macos). The existing
 app embeds Syphon.framework. Set `OBS_FRAMEWORKS` to its containing folder
@@ -65,13 +118,14 @@ Unzip `.build/iPadCast-Camera-macOS-arm64.zip` and move **iPadCast.app** to
 signing and [notarize with Apple](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 The build script checks signatures but does not submit software to Apple.
 `Scripts/package.sh` produces the regular ad hoc edition. Installing it
-over a camera-enabled copy removes the host's camera controls. The camera
-edition offers a direct update only when a matching camera ZIP is available.
+over the embedded edition switches camera output to VirtualCamera4Mac.
+To keep using **iPadCast Camera**, install a matching camera-enabled ZIP
+when available.
 
 See [Apple’s camera extension guide](https://developer.apple.com/documentation/coremediaio/creating-a-camera-extension-with-core-media-i-o)
 for the capabilities and approval flow.
 
-## Verify
+### Verify the embedded edition
 
 `Tests/Camera/run.sh` runs native frame and stream checks independently of
 OBS. It also exercises the real writer with a simulated camera destination

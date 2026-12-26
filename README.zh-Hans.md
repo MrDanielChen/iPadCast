@@ -21,10 +21,11 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 **[下载 Mac 版安装包（PKG）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.pkg)** · [下载 ZIP 压缩包](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip) · [发行说明与 SHA-256 校验值](https://github.com/MrDanielChen/iPadCast/releases/latest)
 
-适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。两种安装方式任选其一。升级前请先退出 iPadCast。
+适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。请选择一种安装方式。升级前请先退出 iPadCast。
 
 - **安装包（PKG）**　双击安装包，按提示将 iPadCast 安装到“应用程序”文件夹。升级时会保留原有设置和配对信息。
 - **压缩包（ZIP）**　在“访达”中双击 ZIP 文件解压，将 **iPadCast.app** 拖入“应用程序”文件夹。
+- **[包含 VirtualCamera4Mac 的磁盘映像（DMG）](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.7/iPadCast-VirtualCamera-macOS-arm64.dmg)**　如需在视频通话中共享画面，请将 **iPadCast** 和 **VirtualCamera4Mac** 拖到“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
 
 iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。你也可以选择“iPadCast”→“检查更新…”。如有新版本，在等待投屏时点按“更新…”，或打开“设置”。点按“发行说明”查看更新内容和校验值。从 0.2.5 开始，点按“下载更新”会验证安装包并保存到“下载”文件夹。录制结束后，点按“退出并安装…”打开 macOS 安装器。0.2.3 和 0.2.4 通过浏览器下载安装包，请先退出 iPadCast，再打开安装包。
 
@@ -32,7 +33,7 @@ iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。
 
 使用安装版投屏或录制时，无需安装 OBS 或开发工具。
 
-安装包未经签名，两种下载方式提供的应用均采用临时签名（ad hoc）。两者均未通过 Apple 公证，macOS 可能会阻止安装或打开。请先确认来源可信，核对发行说明中的 SHA-256 校验值，并参阅 [Apple 的首次打开指南](https://support.apple.com/zh-cn/102445)。
+安装包（PKG）未经签名。iPadCast 采用临时签名（ad hoc），尚未通过 Apple 公证，macOS 可能会阻止安装或打开。请先确认来源可信，核对发行说明中的 SHA-256 校验值，并参阅 [Apple 的首次打开指南](https://support.apple.com/zh-cn/102445)。
 
 ## 开始投屏
 
@@ -79,9 +80,18 @@ iPadCast 每次启动时都会在 GitHub 上检查是否有新的正式版本。
 
 ## 将投屏画面用作虚拟摄像头
 
-使用[支持虚拟摄像头的 Mac 版本](CAMERA.md)，即可在视频通话中选择 **iPadCast Camera**，无需安装 OBS。上方提供的临时签名版本不含已签名的摄像头扩展。
+iPadCast 0.2.7（构建版本 15）支持第三方应用 [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)。如果使用 PKG 或 ZIP 安装了 iPadCast，请单独下载 VirtualCamera4Mac 并移到“应用程序”。DMG 已包含这两个应用。使用虚拟摄像头无需安装 OBS，也无需付费加入 Apple 开发者计划。
 
-从“应用程序”打开 iPadCast，选择“投屏”→“虚拟摄像头…”→“启用摄像头”，然后在“系统设置”中允许该扩展。看到投屏画面或测试图后，点按“启动虚拟摄像头”。在通话中选择 **iPadCast Camera**，并另选麦克风。摄像头以 1080p、30 fps 显示完整画面。要停止共享，请选择“投屏”→“停止虚拟摄像头”。投屏断开后，需要手动重新开始共享。
+1. 打开 VirtualCamera4Mac，点按菜单栏中的图标，选择“Install / Activate”。每台 Mac 都需要在“系统设置”中允许摄像头扩展。
+2. 打开 iPadCast。如果已经打开，请选择“投屏”→“虚拟摄像头…”，再点按“重新检查”。如果仍然显示设置步骤，请先完成录制，再退出并重新打开 iPadCast。
+3. 开始投屏，或在等待投屏时按 **⇧⌘T** 显示测试图。选择“投屏”→“虚拟摄像头…”→“启动虚拟摄像头”。
+4. 在通话中选择 **VirtualCamera4Mac**，另选麦克风，并在加入通话前查看预览。结束通话后，请选择“投屏”→“停止虚拟摄像头”。仅结束通话可能不会停止共享。
+
+有关授权及移除扩展的步骤，请参阅[摄像头设置](CAMERA.md)。
+
+### 单独签名的内置扩展版
+
+[单独签名的版本](CAMERA.md#embedded-ipadcast-camera)内置 **iPadCast Camera**。标准版 PKG、ZIP 和 DMG 均使用 VirtualCamera4Mac。
 
 ## 在 iPadCast 中录制
 

@@ -1,5 +1,31 @@
 # iPadCast handoff
 
+## VirtualCamera4Mac in 0.2.7
+
+The standard PKG and ZIP support an independently installed VirtualCamera4Mac.
+The optional iPadCast-VirtualCamera-macOS-arm64.dmg pairs the same ZIP content
+with the unmodified helper. Installation and approval are per Mac. Do not
+mark this host as having the embedded extension in the updater.
+
+With recent codesign, requesting entitlements without --xml can produce a
+human-readable dictionary. Validate both exported plists before testing for
+the absence of microphone access on the embedded extension.
+
+On macOS 26.6.2, launching the menu bar helper alone did not register a device.
+Select Install / Activate in VirtualCamera4Mac and approve it in Camera Extensions.
+An already-running iPadCast may retain the pre-approval device list even after
+Check Again. Launch it after approval or quit and reopen it. No Mac reboot was
+needed in this test. The external provider owns its activation and removal.
+The ordinary host checks only the expected UID and name. Keep these separate
+from the embedded camera capability used by the signed variant and updater.
+
+With 0.2.6 build 14, a Core Media I/O reader saw all 209 moving test-card frames in 7 seconds
+at 1920 × 1080 and 30.00 fps. Ending the source switched to standby bands.
+A second run with AVFoundation captured 1,258 frames in 42 seconds, including
+301 card frames between two standby intervals. No non-increasing timestamps.
+The source was a synthetic 4K30 card. No real call or physical iPad test.
+The external device accepts other local producers. Verify the preview before use.
+
 ## What was checked
 
 On an Apple silicon Mac with a physical iPad, USB mirroring reached
@@ -153,6 +179,11 @@ release commit before publishing. The two video tests require a Mac with
 Metal and a graphical session, so run them on hardware.
 
 Run `Scripts/test.sh` from a clean checkout, then `Scripts/package.sh`.
+For the optional image, run `Scripts/package-virtual-camera.sh` on a Mac.
+Pass the absolute directory containing the verified workflow assets to
+reuse the CI build. The script checks the helper and its license against
+pinned hashes, verifies both apps and updates SHA256SUMS for all three
+downloads. Publish that manifest together with the DMG, PKG and ZIP.
 The three READMEs use the stable asset names generated under
 `.build/releases/<version>/`. Attach the PKG, ZIP and the
 generated SHA256SUMS file to every stable release. Keep the asset names
