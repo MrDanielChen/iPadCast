@@ -98,14 +98,23 @@ struct CameraView: View {
         }
     }
 
+    private func openSettings() {
+        let pane: String
+        if #available(macOS 15, *) {
+            pane = "com.apple.ExtensionsPreferences?extensionPointIdentifier=com.apple.system_extension.cmio.extension-point"
+        } else {
+            pane = "com.apple.preference.security?General"
+        }
+        if let url = URL(string: "x-apple.systempreferences:" + pane), NSWorkspace.shared.open(url) { return }
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
+    }
+
     @ViewBuilder private var action: some View {
         switch camera.state {
         case .disabled:
             Button(loc("Enable Camera")) { camera.enable() }.buttonStyle(.borderedProminent)
         case .approval:
-            Button(loc("Open System Settings")) {
-                NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/System Settings.app"))
-            }
+            Button(loc("Open System Settings")) { openSettings() }
         case .ready:
             Button(loc("Start Virtual Camera")) { camera.start() }
                 .buttonStyle(.borderedProminent).disabled(!engine.canSharePicture)

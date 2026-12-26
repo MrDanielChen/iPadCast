@@ -65,7 +65,8 @@ Unzip `.build/iPadCast-Camera-macOS-arm64.zip` and move **iPadCast.app** to
 signing and [notarize with Apple](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 The build script checks signatures but does not submit software to Apple.
 `Scripts/package.sh` produces the regular ad hoc edition. Installing it
-over a camera-enabled copy removes the host's camera controls.
+over a camera-enabled copy removes the host's camera controls. The camera
+edition offers a direct update only when a matching camera ZIP is available.
 
 See [Apple’s camera extension guide](https://developer.apple.com/documentation/coremediaio/creating-a-camera-extension-with-core-media-i-o)
 for the capabilities and approval flow.
@@ -73,9 +74,11 @@ for the capabilities and approval flow.
 ## Verify
 
 `Tests/Camera/run.sh` runs native frame and stream checks independently of
-OBS. `Scripts/test.sh --headless` also builds the host, embeds the camera
-in a disposable copy and verifies nested signatures. This checks the bundle
-layout without activating a system extension or installing a camera.
+OBS. It also exercises the real writer with a simulated camera destination
+and checks approval, stopping and reconnecting without submitting a system
+request. `Scripts/test.sh --headless` also builds the host, embeds the camera
+in a disposable copy, extracts the ZIP and verifies the nested signatures.
+It leaves the installed cameras and the regular app bundle untouched.
 
 For a live check, use the signed build on a Mac and quit OBS.
 

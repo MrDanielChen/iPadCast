@@ -71,15 +71,19 @@ private func checkCorners(_ image: CVPixelBuffer, x: Int, y: Int, width: Int, he
         let input = CameraVideo.sample(wide, format: relay.format, at: .zero)!
         let token = relay.generation
         precondition(color(0) == 0xff000000)
-        relay.receive(input, generation: token, at: .zero)
+        relay.receive(input, generation: token)
         precondition(color(33) == 0xffff0000 && color(499) == 0xffff0000)
         precondition(color(500) == 0xff000000)
-        relay.receive(input, generation: token, at: CMTime(value: 1, timescale: 1))
+        let next = CameraVideo.sample(wide, format: relay.format, at: CMTime(value: 1, timescale: 1))!
+        relay.receive(next, generation: token)
         precondition(color(1001) == 0xffff0000)
         relay.reset()
         precondition(color(1002) == 0xff000000)
-        relay.receive(input, generation: token, at: CMTime(value: 2, timescale: 1))
+        let late = CameraVideo.sample(wide, format: relay.format, at: CMTime(value: 2, timescale: 1))!
+        relay.receive(late, generation: token)
         precondition(color(2001) == 0xff000000, "Late completions must not restore the last call")
+        relay.receive(late, generation: relay.generation)
+        precondition(color(2700) == 0xff000000, "A delayed sample must already be expired")
 
         let device = try CameraDevice(relay: relay)
         precondition(device.device.deviceID == CameraVideo.deviceID)

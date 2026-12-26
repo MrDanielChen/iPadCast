@@ -7,7 +7,6 @@ final class CameraProvider: NSObject, CMIOExtensionProviderSource {
     private(set) var provider: CMIOExtensionProvider!
     private let camera: CameraDevice
 
-
     init(camera: CameraDevice) throws {
         self.camera = camera
         super.init()
@@ -136,7 +135,7 @@ final class CameraDevice: NSObject, CMIOExtensionDeviceSource {
                     self.pending = false
                     guard let sample, error == nil else { return }
                     let now = CMClockGetTime(CMClockGetHostTimeClock())
-                    self.relay.receive(sample, generation: token, at: now)
+                    self.relay.receive(sample, generation: token)
                     self.sink.stream.notifyScheduledOutputChanged(
                         CMIOExtensionScheduledOutput(sequenceNumber: sequence, hostTimeInNanoseconds: self.nanos(now)))
                 }
@@ -162,7 +161,7 @@ private final class CameraStream: NSObject, CMIOExtensionStreamSource {
         sink = direction == .sink
         super.init()
         let id = sink ? "EAA9ACB1-FCCD-4674-8C2F-2D519F0025AD" : "DC4418CF-78CF-4649-ACB2-5ABA633DEFBB"
-        stream = CMIOExtensionStream(localizedName: sink ? "iPadCast Input" : CameraVideo.name,
+        stream = CMIOExtensionStream(localizedName: sink ? CameraVideo.inputName : CameraVideo.name,
             streamID: UUID(uuidString: id)!, direction: direction, clockType: .hostTime, source: self)
     }
 

@@ -67,17 +67,20 @@ codesign -f -s "$identity" --options runtime --entitlements "$stage/App.entitlem
 codesign --verify --deep --strict "$app"
 codesign --verify --strict "$extension"
 [[ $(plutil -extract CMIOExtension.CMIOExtensionMachServiceName raw "$base/Info.plist") == "$team.$id" ]]
-if [[ "$identity" == - ]]; then
-    echo 'Camera bundle and nested ad hoc signature checks passed. No camera was installed.'
-    exit 0
+if [[ "$identity" != - ]]; then
+    for bundle in "$extension" "$app"; do
+        codesign --display --verbose=4 "$bundle" 2>&1 | grep -Fxq "TeamIdentifier=$team" ||
+            { echo 'The signing identity and provisioning team must match.' >&2; exit 1; }
+    done
 fi
-for bundle in "$extension" "$app"; do
-    codesign -dv "$bundle" 2>&1 | grep -Fxq "TeamIdentifier=$team" ||
-        { echo 'The signing identity and provisioning team must match.' >&2; exit 1; }
-done
 archive="iPadCast-Camera-macOS-$(uname -m).zip"
 ditto -c -k --keepParent --norsrc --noextattr --noacl "$app" "$stage/$archive"
 ditto -x -k "$stage/$archive" "$stage/check"
 codesign --verify --deep --strict "$stage/check/iPadCast.app"
+cmp "$base/MacOS/iPadCastCamera" "$stage/check/iPadCast.app/Contents/Library/SystemExtensions/$id.systemextension/Contents/MacOS/iPadCastCamera"
+if [[ "$identity" == - ]]; then
+    echo 'Camera bundle, nested ad hoc signatures and ZIP extraction passed. No camera was installed.'
+    exit 0
+fi
 mv "$stage/$archive" .build/
 echo "Built .build/$archive"

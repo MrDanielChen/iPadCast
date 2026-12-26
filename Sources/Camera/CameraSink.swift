@@ -34,13 +34,18 @@ final class CameraSink: CameraDestination {
         return Array(result.prefix(Int(used / stride)))
     }
 
-    private func isCamera(_ id: CMIOObjectID) -> Bool {
-        var property = address(CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID))
-        var uid: Unmanaged<CFString>?
+    private func string(_ id: CMIOObjectID, _ selector: CMIOObjectPropertySelector) -> String? {
+        var property = address(selector)
+        var value: Unmanaged<CFString>?
         var used: UInt32 = 0
-        let size = UInt32(MemoryLayout.size(ofValue: uid))
-        guard CMIOObjectGetPropertyData(id, &property, 0, nil, size, &used, &uid) == noErr, let uid else { return false }
-        return UUID(uuidString: uid.takeRetainedValue() as String) == CameraVideo.deviceID
+        let size = UInt32(MemoryLayout.size(ofValue: value))
+        guard CMIOObjectGetPropertyData(id, &property, 0, nil, size, &used, &value) == noErr, let value else { return nil }
+        return value.takeRetainedValue() as String
+    }
+
+    private func isCamera(_ id: CMIOObjectID) -> Bool {
+        guard let uid = string(id, CMIOObjectPropertySelector(kCMIODevicePropertyDeviceUID)) else { return false }
+        return UUID(uuidString: uid) == CameraVideo.deviceID
     }
 
     private func isOutput(_ id: CMIOObjectID) -> Bool {
@@ -53,9 +58,12 @@ final class CameraSink: CameraDestination {
 
     func open() -> Bool {
         guard let camera = ids(CMIOObjectID(kCMIOObjectSystemObject), CMIOObjectPropertySelector(kCMIOHardwarePropertyDevices))
-                .first(where: isCamera),
-              let sink = ids(camera, CMIOObjectPropertySelector(kCMIODevicePropertyStreams)).first(where: isOutput)
-        else { return false }
+                .first(where: isCamera) else { return false }
+        let streams = ids(camera, CMIOObjectPropertySelector(kCMIODevicePropertyStreams))
+        // Match the extension's named input, independent of enumeration order.
+        // Some CMIO versions expose only direction on the stream object.
+        let named = streams.first { string($0, CMIOObjectPropertySelector(kCMIOObjectPropertyName)) == CameraVideo.inputName }
+        guard let sink = named ?? streams.first(where: isOutput) else { return false }
         var queue: Unmanaged<CMSimpleQueue>?
         guard CMIOStreamCopyBufferQueue(sink, { _, _, _ in }, nil, &queue) == noErr,
               let queue = queue?.takeRetainedValue(),

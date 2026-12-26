@@ -35,7 +35,7 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
         self.extensionID = extensionID
         self.submitRequest = submitRequest
         self.frames = frames
-        state = frames == nil ? .unavailable : .disabled
+        state = frames == nil || extensionID == nil ? .unavailable : .disabled
         super.init()
     }
 
@@ -83,7 +83,7 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     }
 
     func requestNeedsUserApproval(_ request: OSSystemExtensionRequest) {
-        if request === self.request { state = .approval }
+        if request === self.request && state == .enabling { state = .approval }
     }
 
     func request(_ request: OSSystemExtensionRequest, didFinishWithResult result: OSSystemExtensionRequest.Result) {

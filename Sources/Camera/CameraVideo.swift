@@ -6,6 +6,7 @@ import Foundation
 /// must never renegotiate a video call or change its output dimensions.
 enum CameraVideo {
     static let name = "iPadCast Camera"
+    static let inputName = "iPadCast Input"
     static let deviceID = UUID(uuidString: "FB680CBD-82A4-4D69-985A-0C5F21175776")!
     static let width = 1920
     static let height = 1080
