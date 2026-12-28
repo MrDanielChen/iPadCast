@@ -93,7 +93,8 @@ struct RecordingView: View {
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        // Keep drafts, expanded settings and the scroll position alive when folded.
+        ZStack(alignment: .trailing) {
             VStack(spacing: 0) {
                 header
                 if external {
@@ -107,9 +108,10 @@ struct RecordingView: View {
             .disabled(!expanded)
             .allowsHitTesting(expanded)
             .accessibilityHidden(!expanded)
-            RecordingRail(mode: mode, folded: folded,
-                          canDismiss: visible && focused == nil && !confirmStop,
-                          toggleFold: toggleFold, close: close)
+            if folded {
+                RecordingRail(mode: mode, canDismiss: visible, toggleFold: toggleFold, close: close)
+                    .transition(.opacity)
+            }
         }
         .disclosureGroupStyle(PanelDisclosureStyle())
         .onChange(of: obs.recording) { _, recording in
@@ -161,25 +163,36 @@ struct RecordingView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            if obs.active || recorder.recording {
-                RecordingStatus(prominent: true).accessibilityAddTraits(.isHeader)
-            } else {
-                Text(external ? loc("OBS & Timer") : recorder.movie ? loc("iPad video") : loc("Audio only"))
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                    .lineLimit(1).minimumScaleFactor(0.9)
-                    .contentTransition(.opacity)
-                    .smoothChange(mode.wrappedValue)
+        VStack(spacing: 2) {
+            HStack(spacing: 0) {
+                RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
+                    .keyboardShortcut(expanded && focused == nil && !confirmStop ? .cancelAction : nil)
+                if obs.active || recorder.recording {
+                    RecordingStatus(prominent: true)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityAddTraits(.isHeader)
+                } else {
+                    Picker(loc("Recording mode"), selection: mode) {
+                        Text(loc("iPad video")).tag(RecordingMode.video)
+                        Text(loc("Audio only")).tag(RecordingMode.audio)
+                        Text(verbatim: "OBS").tag(RecordingMode.obs)
+                            .accessibilityLabel(loc("OBS & Timer"))
+                            .help(loc("OBS & Timer"))
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityLabel(loc("Recording mode"))
+                    .disabled(recorder.active || obs.busy)
+                }
+                RailButton(loc("Collapse Recording Tools"), "chevron.right", action: toggleFold)
+                    .disabled(recorder.checking != nil || recorder.listening != nil)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 8)
             if let gb = external ? obs.freeGB : recorder.freeGB, gb < 5 {
                 freeSpace(gb)
             }
         }
-        .frame(minHeight: 32)
-        .padding(.horizontal, 20)
-        .padding(.top, 12)
+        .padding(.top, 8)
         .padding(.bottom, 4)
     }
 
@@ -319,7 +332,7 @@ struct RecordingView: View {
                     Button(loc("Cancel"), role: .cancel) { confirmStop = false }
                 }
             } else {
-                HStack(spacing: 20) {
+                HStack(spacing: 8) {
                     TransportButton(title: obs.paused ? loc("Resume") : loc("Pause"),
                                     symbol: obs.paused ? "play.fill" : "pause.fill", action: obs.togglePause)
                     TransportButton(title: loc("Stop Recording"), symbol: "stop.fill") { confirmStop = true }
@@ -333,13 +346,11 @@ struct RecordingView: View {
                 .accessibilityHint(loc("Use Hybrid MP4 or MOV in OBS to save chapters."))
         } else {
             let hint = loc("The timer saves markers without recording video.")
-            Button(action: obs.startTimer) {
-                Label(loc("Start Marker Timer"), systemImage: "play.fill")
-            }
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .disabled(obs.connecting)
-            .accessibilityHint(hint)
-            .help(hint)
+            TransportButton(title: loc("Start Marker Timer"), symbol: "timer", action: obs.startTimer)
+                .disabled(obs.connecting)
+                .accessibilityHint(hint)
+                .help(hint)
+            Text(hint).supportingText()
         }
     }
 }

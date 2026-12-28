@@ -510,3 +510,25 @@ final class LocalRecorder: ObservableObject {
         catch { notice = "CSV write failed. Check space and Movies access." }
     }
 }
+
+#if INTERFACE_REVIEW
+// Tests/App/review.py only. Exercise the real views without starting a session,
+// opening a microphone or reading a recording from the user's Mac.
+extension LocalRecorder {
+    func previewTake(_ phase: State, silent: Bool = false) {
+        state = phase
+        elapsed = 83
+        mic = SoundMeter.Reading(db: -14)
+        iPad = SoundMeter.Reading(db: -26)
+        markers = [OBSMarker(title: "Example 1", seconds: 74.2, source: "iPadCast")]
+        markerFile = folder.appendingPathComponent("Sample.csv")
+        if phase == .idle {
+            lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")
+            var levels = RecordingLevels()
+            levels.add([silent ? 0 : 0.5])
+            verified = levels
+            loudness = silent ? nil : (-16, -1.6)
+        }
+    }
+}
+#endif

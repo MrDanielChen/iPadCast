@@ -27,6 +27,16 @@ struct MainView: View {
     private var fullscreen: Bool { presentation.fullScreen }
     private var hasPicture: Bool { engine.metrics.frames > 0 }
     private var fitPicture: Bool { focus && hasPicture }
+    private var audioStage: Bool {
+        !hasPicture && engine.pin.isEmpty &&
+            (recorder.checking == .microphone || (!recorder.movie && recorder.recording))
+    }
+    private var canQuickRecord: Bool {
+        !presentation.showsInspector && !focus && !externalTools && !obs.active && !obs.busy &&
+            !obs.connected && !obs.connecting && !recorder.active && recorder.movie &&
+            engine.active && hasPicture && !engine.testing && !engine.metrics.stale &&
+            recorder.micAvailable && (recorder.hasMic || recorder.includePad)
+    }
 
     private var warning: String? {
         if recorder.state == .recording {
@@ -83,7 +93,7 @@ struct MainView: View {
                               folded: folded, toggleFold: { presentation.toggleRail() }) {
                     if presentation.showsTools { presentation.toggleInspector() }
                 }
-                .frame(width: layout.editorWidth + MirrorLayout.railWidth)
+                .frame(width: layout.editorWidth)
                 .frame(width: layout.inspectorWidth, alignment: .trailing)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -194,8 +204,8 @@ struct MainView: View {
                     .accessibilityHidden(!hasPicture)
                     .opacity(hasPicture ? 1 : 0)
                 if !hasPicture {
-                    if engine.pin.isEmpty && (recorder.checking == .microphone || (!recorder.movie && recorder.recording)) {
-                        AudioStage()
+                    if audioStage {
+                        AudioStage(showTime: !presentation.showsInspector && !focus)
                     } else {
                         ReceiverWelcome(showAudio: !presentation.showsTools) {
                             externalTools = false
@@ -261,6 +271,11 @@ struct MainView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    private var recordHint: String {
+        let sources = [recorder.hasMic ? loc("Microphone") : nil, recorder.includePad ? loc("iPad audio") : nil]
+        return ([loc("iPad video")] + sources.compactMap { $0 }).joined(separator: " · ")
+    }
+
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
            engine.pin.isEmpty, !obs.active, !recorder.active {
@@ -279,8 +294,44 @@ struct MainView: View {
                     .disabled(recorder.usesMirror)
             }
         }
-        if (recorder.recording || obs.active) && !presentation.showsInspector {
+        if (recorder.recording || obs.active) && !presentation.showsInspector && !audioStage {
             ToolbarItem(placement: .status) { RecordingStatus() }
+        }
+        if !presentation.showsInspector {
+            if recorder.recording {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        guard recorder.recording else { return }
+                        recorder.stop()
+                        presentation.showInspector()
+                    } label: {
+                        Label(loc("Stop and save"), systemImage: "stop.fill").labelStyle(.titleAndIcon)
+                    }
+                    .help(loc("Stop and save") + "  ⇧⌘S")
+                }
+            } else if canQuickRecord {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        guard canQuickRecord else { return }
+                        recorder.start(fps: engine.options.fps)
+                    } label: {
+                        Label {
+                            Text(loc("Record"))
+                        } icon: {
+                            Image(systemName: "circle.fill").foregroundStyle(.red)
+                        }
+                        .labelStyle(.titleAndIcon)
+                    }
+                    .help(recordHint)
+                    .accessibilityLabel(loc("Start Recording"))
+                    .accessibilityHint(recordHint)
+                }
+            } else if recorder.state == .starting || recorder.state == .saving {
+                ToolbarItem(placement: .status) {
+                    ProgressView().controlSize(.small)
+                        .accessibilityLabel(recorder.state == .saving ? loc("Saving…") : loc("Preparing…"))
+                }
+            }
         }
         if hasPicture {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -292,7 +343,7 @@ struct MainView: View {
             }
         }
         ToolbarItem(placement: .primaryAction) {
-            CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera)
+            CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera, hasPicture: hasPicture)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             tool(loc("Stream Details"), "info.circle", active: presentation.details, shortcut: "⌘I") { presentation.toggleDetails() }

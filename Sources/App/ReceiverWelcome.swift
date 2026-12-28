@@ -32,11 +32,11 @@ struct ReceiverWelcome: View {
                 ZStack {
                     if showAudio && !starting {
                         Button(action: openAudio) {
-                            Label(loc("Audio recording…"), systemImage: "mic")
-                                .labelStyle(.iconOnly).frame(width: 26, height: 26)
+                            Label(loc("Audio only…"), systemImage: "mic")
+                                .padding(.horizontal, 5)
                         }
-                        .buttonBorderShape(.circle)
-                        .help(loc("Audio recording…"))
+                        .controlSize(.large)
+                        .help(loc("Open audio recording settings"))
                         .transition(.opacity)
                     }
                 }
@@ -110,7 +110,7 @@ struct ReceiverWelcome: View {
             return loc("Too many incorrect codes. Try again in") + String(format: " %d:%02d", wait / 60, wait % 60)
         }
         return engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
-            loc("Select this Mac in Screen Mirroring on your iPad.")
+            loc("On your iPad, select this Mac in Control Center → Screen Mirroring.")
     }
 
     private var unavailable: some View {

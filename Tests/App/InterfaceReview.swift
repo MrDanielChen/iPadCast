@@ -18,7 +18,7 @@ final class Engine: ObservableObject {
     var ready = true
     @Published var pin = ""
     var pairingWait = 0
-    var metrics = Metrics()
+    @Published var metrics = Metrics()
     var active = false
     var testing = false
     var enabled = true
@@ -181,6 +181,19 @@ struct InterfaceReview {
         try await capture("pairing-compact")
         precondition(!presentation.wrappedValue.showsInspector, "The inspector obscured the pairing code")
         shell.pin = ""
+        shell.active = true
+        shell.metrics = Metrics(pictureSize: CGSize(width: 1920, height: 1080), fps: 30, frames: 90)
+        try await capture("mirror-compact")
+        recorder.previewTake(.recording)
+        try await capture("take-compact")
+        window.setContentSize(NSSize(width: 1060, height: 640))
+        language.choice = "zh-HK"
+        try await capture("take")
+        presentation.wrappedValue.showInspector()
+        try await capture("take-tools")
+        recorder.previewTake(.idle)
+        try await capture("take-saved")
+        precondition(shell.mirror.surface === surface)
     }
 
     func run(port: Int) async throws {
@@ -209,20 +222,20 @@ struct InterfaceReview {
             camera.check()
             try await wait("camera fixture") { camera.state == .ready }
             try await render("camera", 410, nil, CameraView(camera: camera))
-            try await render("video-tools", 384, 366, RecordingView(draft: .constant(RecordingDraft()),
+            try await render("video-tools", 328, 366, RecordingView(draft: .constant(RecordingDraft()),
                                                                    external: .constant(false), close: {}), dark: true)
             try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
             recorder.movie = false
-            try await render("audio", 384, 640, RecordingView(draft: .constant(RecordingDraft()),
+            try await render("audio", 328, 640, RecordingView(draft: .constant(RecordingDraft()),
                                                              external: .constant(false), close: {}))
             recorder.movie = true
-            try await render("connection", 384, 540, inspector(), dark: true)
+            try await render("connection", 328, 540, inspector(), dark: true)
         }
         language.choice = "en"
         try await updateViews()
         var invalid = RecordingDraft()
         invalid.port = "70000"
-        try await render("invalid-port", 384, 366, inspector(invalid))
+        try await render("invalid-port", 328, 366, inspector(invalid))
         try await render("details", 300, nil, StreamDetails())
         engine.pin = "0427"
         try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
@@ -245,6 +258,22 @@ struct InterfaceReview {
         engine.active = true
         engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
                                  fps: 29.8, mbps: 12.4, frames: 100)
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
+            let panel = RecordingView(draft: .constant(RecordingDraft()), external: .constant(false),
+                                      close: {}).environmentObject(local)
+            try await render("ready", 328, 366, panel)
+            local.previewTake(.recording)
+            try await render("local", 328, 366, panel, dark: true)
+            local.previewTake(.paused)
+            try await render("local-paused", 328, 366, panel)
+            local.previewTake(.idle)
+            try await render("saved", 328, 640, panel)
+            local.previewTake(.idle, silent: true)
+            try await render("silent", 328, 366, panel, dark: true)
+        }
+        language.choice = "en"
         try await render("readout", 480, 36, StreamStatus().font(.callout))
         engine.metrics.drops = 3
         engine.metrics.client = true
@@ -254,11 +283,11 @@ struct InterfaceReview {
         engine.active = false
 
         timer.startTimer()
-        try await render("timer-empty", 384, 540, inspector().environmentObject(timer), dark: true)
+        try await render("timer-empty", 328, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.example)
-        try await render("first-marker", 384, 540, inspector().environmentObject(timer), dark: true)
+        try await render("first-marker", 328, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.retake)
-        try await render("timer", 384, 540, inspector().environmentObject(timer), dark: true)
+        try await render("timer", 328, 540, inspector().environmentObject(timer), dark: true)
         try await render("rail-timer", 480, 390, MainView(presentation: .constant(rail)).environmentObject(timer))
         timer.stopTimer()
 
@@ -275,7 +304,7 @@ struct InterfaceReview {
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             let dark = locale == "zh-HK"
-            try await render("sound", 384, 785, inspector(draft), dark: dark)
+            try await render("sound", 328, 785, inspector(draft), dark: dark)
             try await render("microphone", 480, 396,
                              MicrophoneView(input: obs.microphone), dark: dark)
         }
@@ -293,13 +322,13 @@ struct InterfaceReview {
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             try await render("rail-recording", 1060, 640, MainView(presentation: .constant(rail)), dark: locale != "zh-Hans")
-            try await render("recording", 384, 640, inspector(), dark: locale != "zh-Hans")
+            try await render("recording", 328, 640, inspector(), dark: locale != "zh-Hans")
         }
         obs.togglePause()
         try await wait { obs.paused }
         language.choice = "en"
         try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)))
-        try await render("paused", 384, 366, inspector())
+        try await render("paused", 328, 366, inspector())
         obs.disconnect()
     }
 

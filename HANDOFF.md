@@ -1,5 +1,16 @@
 # iPadCast handoff
 
+## Recording controls candidate for 0.2.12 (build 22)
+
+The expanded panel uses 328–368 pt with a single mode picker. Verify
+the toolbar Record action with live video, a missing input, both sources
+off, a paused mirror and OBS. With the panel hidden or folded, Stop and
+save should reveal the saved file. Check playback, Finder and silent-file
+warnings. The Audio only… shortcut opens settings without starting a take.
+
+Run `python3 Tests/App/review.py` to capture the synthetic interface.
+The local take fixtures are only compiled with INTERFACE_REVIEW.
+
 ## Recording sidebar candidate for 0.2.12 (build 21)
 
 Use ⇧⌘R to show or hide both sizes. Fold with the arrow, then select a

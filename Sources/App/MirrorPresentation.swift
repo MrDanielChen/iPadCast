@@ -78,7 +78,7 @@ struct MirrorLayout {
 
     init(width: CGFloat, folded: Bool = false) {
         editorWidth = min(368, max(328, (width / 3).rounded()))
-        inspectorWidth = Self.railWidth + (folded ? 0 : editorWidth)
+        inspectorWidth = folded ? Self.railWidth : editorWidth
         overlaysPicture = !folded && width < Self.minimumWidth + inspectorWidth + Self.inset * 2
     }
 

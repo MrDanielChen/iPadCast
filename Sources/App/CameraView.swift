@@ -5,18 +5,22 @@ struct CameraButton: View {
     @ObservedObject var camera: VirtualCamera
     @Binding var showingCamera: Bool
 
+    let hasPicture: Bool
+
     var body: some View {
         let sharing = camera.state.sharing
-        let label = sharing ? loc("Stop Virtual Camera") : loc("Virtual Camera…")
-        Button {
-            if sharing { camera.stop() }
-            else { showingCamera = true }
-        } label: {
-            Label(label, systemImage: sharing ? "video.fill" : camera.failure == nil ? "video" : "exclamationmark.triangle")
-                .foregroundStyle(sharing ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        if hasPicture || sharing || camera.failure != nil {
+            let label = sharing ? loc("Stop Virtual Camera") : loc("Virtual Camera…")
+            Button {
+                if sharing { camera.stop() }
+                else { showingCamera = true }
+            } label: {
+                Label(label, systemImage: sharing ? "video.fill" : camera.failure == nil ? "video" : "exclamationmark.triangle")
+                    .foregroundStyle(sharing ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            }
+            .help(label)
+            .accessibilityAddTraits(sharing ? .isSelected : [])
         }
-        .help(label)
-        .accessibilityAddTraits(sharing ? .isSelected : [])
     }
 }
 

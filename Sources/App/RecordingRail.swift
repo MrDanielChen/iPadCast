@@ -4,8 +4,8 @@ enum RecordingMode {
     case video, audio, obs
 }
 
-/// The outer edge stays put as the editor folds away. No rail action starts
-/// or ends a take. Those actions still require the expanded recording tools.
+/// The rail offers non-destructive actions only. The top chevron stays
+/// in the same place when switching between the rail and editor.
 struct RecordingRail: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var obs: OBSController
@@ -13,7 +13,6 @@ struct RecordingRail: View {
     @Environment(\.colorScheme) private var scheme
     @Namespace private var selection
     @Binding var mode: RecordingMode
-    let folded: Bool
     let canDismiss: Bool
     let toggleFold: () -> Void
     let close: () -> Void
@@ -22,11 +21,10 @@ struct RecordingRail: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            RailButton(folded ? loc("Expand Recording Tools") : loc("Collapse Recording Tools"),
-                       folded ? "chevron.left" : "chevron.right", action: toggleFold)
+            RailButton(loc("Expand Recording Tools"), "chevron.left", action: toggleFold)
                 .disabled(recorder.checking != nil || recorder.listening != nil)
             Divider().frame(width: 26).padding(.vertical, 4)
-            if folded && active {
+            if active {
                 shortcuts
             } else {
                 VStack(spacing: 4) {
@@ -58,14 +56,13 @@ struct RecordingRail: View {
         }
         .padding(.vertical, 8)
         .frame(width: MirrorLayout.railWidth)
-        .background(Color.primary.opacity(folded ? 0 : 0.035))
     }
 
     private func item(_ choice: RecordingMode, _ title: String, _ symbol: String) -> some View {
         let selected = mode == choice
         return RailButton(title, symbol, selected: selected) {
             if !selected { mode = choice }
-            if folded { toggleFold() }
+            toggleFold()
         }
         .background {
             if selected {
@@ -104,7 +101,7 @@ struct RecordingRail: View {
     }
 }
 
-private struct RailButton: View {
+struct RailButton: View {
     let title: String
     let symbol: String
     let selected: Bool

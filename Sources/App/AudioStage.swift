@@ -6,6 +6,7 @@ struct AudioStage: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var loc: Language
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let showTime: Bool
     @State private var history: [Double] = []
 
     private var level: Double {
@@ -29,9 +30,11 @@ struct AudioStage: View {
                 Label(recorder.paused ? loc("Paused") : loc("Audio only"),
                       systemImage: recorder.paused ? "pause.circle" : "waveform")
                     .font(.headline).foregroundStyle(.supportingLabel)
-                Text(recorder.time).font(.system(size: 50, weight: .medium, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
-                    .accessibilityLabel(loc("Elapsed time")).accessibilityValue(recorder.time)
+                if showTime {
+                    Text(recorder.time).font(.system(size: 50, weight: .medium, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                        .accessibilityLabel(loc("Elapsed time")).accessibilityValue(recorder.time)
+                }
             }
             if !reduceMotion {
                 Canvas { context, size in

@@ -152,8 +152,8 @@ Password	密碼	密码
 Connect	連接	连接
 Timer only	只計時	仅计时
 Stop timer	停止計時	停止计时
-Resume	繼續錄影	继续录制
-Pause	暫停錄影	暂停录制
+Resume	繼續	继续
+Pause	暫停	暂停
 Start recording	開始錄影	开始录制
 Start marker timer	開始計時	开始标记计时
 Microphone	咪高峰	麦克风
@@ -404,8 +404,8 @@ Name	名稱	名称
 Offset (ms)	偏移量（毫秒）	偏移量（毫秒）
 On your iPad, open Control Center, tap Screen Mirroring, then select this Mac.	在 iPad 打開「控制中心」，點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”，然后选择这台 Mac。
 Open receiver settings	開啟接收器設定	打开接收器设置
-Ready on USB	正等候 USB 連線	已准备好通过 USB 投屏
-Ready on Wi-Fi	正等候 Wi-Fi 連線	已准备好通过 Wi-Fi 投屏
+Ready on USB	USB 已就緒	已准备好通过 USB 投屏
+Ready on Wi-Fi	Wi-Fi 已就緒	已准备好通过 Wi-Fi 投屏
 Receiver Settings…	接收器設定…	接收器设置…
 Recent Markers	最近的標記	最近的标记
 Screen Mirroring	螢幕鏡像輸出	屏幕镜像
@@ -460,7 +460,11 @@ Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing.
 Couldn’t send video to VirtualCamera4Mac. Check the extension and stop any other video source before retrying.	未能將畫面傳送至 VirtualCamera4Mac。請檢查攝影機延伸功能，並停止其他影像來源後再試。	无法将画面发送到 VirtualCamera4Mac。请检查摄像头扩展，停止其他视频源后再试。
 Select this Mac in Screen Mirroring on your iPad.	在 iPad 的「螢幕鏡像輸出」選擇這部 Mac。	在 iPad 的“屏幕镜像”中选择这台 Mac。
 Checking devices…	正在檢查裝置…	正在检查设备…
-Recording options	錄影選項	录制选项
+Recording options	錄製選項	录制选项
+Audio only…	只錄音⋯	仅录音…
+Open audio recording settings	開啟錄音設定	打开录音设置
+Start Audio Recording	開始錄音	开始录音
+Record	錄影	录制
 Effects	音效	效果
 Noise	降噪	降噪
 EQ	均衡器	均衡器

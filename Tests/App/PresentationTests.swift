@@ -16,7 +16,7 @@ import Foundation
             let rail = MirrorLayout(width: CGFloat(width), folded: true)
             precondition((328...368).contains(layout.editorWidth))
             precondition(rail.editorWidth == layout.editorWidth)
-            precondition(layout.inspectorWidth == layout.editorWidth + rail.inspectorWidth)
+            precondition(layout.inspectorWidth == layout.editorWidth)
             precondition(!rail.overlaysPicture && rail.inspectorWidth == 56)
             precondition(rail.pictureInset == 80 && CGFloat(width) - rail.pictureInset >= 400)
             precondition(layout.inspectorWidth + MirrorLayout.inset * 2 <= CGFloat(width))
@@ -30,7 +30,9 @@ import Foundation
             previousInset = layout.pictureInset
         }
         precondition(MirrorLayout(width: 480).overlaysPicture)
-        precondition(!MirrorLayout(width: 1060).overlaysPicture)
+        precondition(MirrorLayout(width: 831).overlaysPicture)
+        precondition(MirrorLayout(width: 832).pictureInset == 352)
+        precondition(MirrorLayout(width: 1060).pictureInset == 377)
     }
 
     static func checkControls() {

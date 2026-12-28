@@ -25,13 +25,10 @@ struct LocalRecordingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Keep Pause and Stop available while reviewing older markers.
-            if recorder.active {
-                controls.padding(.horizontal, 20).padding(.vertical, 8)
-            }
+            // The primary action stays put while checking levels or older markers.
+            controls.padding(.horizontal, 20).padding(.vertical, 8)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if !recorder.active { controls }
+                VStack(alignment: .leading, spacing: 12) {
                     if !recorder.notice.isEmpty { notice }
                     if !recorder.active, let file = recorder.lastFile { saved(file) }
                     if recorder.recording || (!recorder.active && !recorder.markers.isEmpty) {
@@ -41,18 +38,25 @@ struct LocalRecordingView: View {
                     if recorder.active {
                         liveSound
                     } else {
-                        microphone
-                        pad
-                        DisclosureGroup(isExpanded: $options) {
-                            destination.padding(.top, 8)
-                        } label: {
-                            Text(loc("Recording options")).fontWeight(.medium)
+                        VStack(spacing: 6) {
+                            microphone
+                            if recorder.movie || engine.active || recorder.includePad { pad }
+                            folder
+                        }
+                        Divider()
+                        VStack(spacing: 6) {
+                            if recorder.hasMic { voiceSettings }
+                            DisclosureGroup(isExpanded: $options) {
+                                fileOptions.padding(.top, 8)
+                            } label: {
+                                Text(loc("Recording options")).fontWeight(.medium)
+                            }
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
-                .padding(.top, recorder.active ? 0 : 8)
+                .padding(.top, 4)
                 .padding(.bottom, 20)
                 .smoothChange(effects)
                 .smoothChange(options)
@@ -96,26 +100,20 @@ struct LocalRecordingView: View {
     @ViewBuilder private var transport: some View {
         switch recorder.state {
         case .idle:
-            HStack(spacing: 12) {
-                if waitingForVideo {
-                    caption(loc("Waiting for iPad"))
-                    Spacer(minLength: 0)
-                    Button { recorder.movie = false } label: {
-                        Label(loc("Audio only"), systemImage: "mic")
-                    }
-                    .controlSize(.regular)
-                } else {
-                    TransportButton(title: loc("Start Recording"), symbol: "circle.fill") {
-                        recorder.start(fps: engine.options.fps)
-                    }
-                    .disabled(blocked != nil)
-                    if let blocked { caption(blocked) }
+            if waitingForVideo {
+                Label(loc("Waiting for iPad"), systemImage: "rectangle.on.rectangle")
+                    .foregroundStyle(.supportingLabel)
+                    .frame(maxWidth: .infinity, minHeight: 36)
+            } else {
+                TransportButton(title: recorder.movie ? loc("Start Recording") : loc("Start Audio Recording"),
+                                symbol: "circle.fill") {
+                    recorder.start(fps: engine.options.fps)
                 }
+                .disabled(blocked != nil)
+                if let blocked { caption(blocked) }
             }
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .smoothChange(waitingForVideo)
         case .recording, .paused, .pausing:
-            HStack(spacing: 20) {
+            HStack(spacing: 8) {
                 TransportButton(title: recorder.paused ? loc("Resume") : loc("Pause"),
                                 symbol: recorder.paused ? "play.fill" : "pause.fill",
                                 shortcut: "⌥⌘P", action: recorder.togglePause)
@@ -175,34 +173,50 @@ struct LocalRecordingView: View {
     }
 
     private var microphone: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: recorder.hasMic ? "mic" : "mic.slash")
-                    .foregroundStyle(.supportingLabel).accessibilityHidden(true)
-                Picker(loc("Input device"), selection: $recorder.deviceID) {
-                    Text(loc("Mic off")).tag(MicDevice.off)
-                    Text(loc("System default")).tag(MicDevice.system)
-                    if !recorder.micAvailable {
-                        Text(recorder.discoveredDevices ? loc("Device unavailable") : loc("Checking devices…"))
-                            .tag(recorder.deviceID)
-                    }
-                    ForEach(recorder.devices) { device in Text(verbatim: device.name).tag(device.id) }
+        HStack(spacing: 8) {
+            rowLabel(loc("Microphone"), recorder.hasMic ? "mic" : "mic.slash")
+                .accessibilityHidden(true)
+            Picker(loc("Input device"), selection: $recorder.deviceID) {
+                Text(loc("Mic off")).tag(MicDevice.off)
+                Text(loc("System default")).tag(MicDevice.system)
+                if !recorder.micAvailable {
+                    Text(recorder.discoveredDevices ? loc("Device unavailable") : loc("Checking devices…"))
+                        .tag(recorder.deviceID)
                 }
-                .labelsHidden().accessibilityLabel(loc("Input device"))
-                .frame(maxWidth: .infinity).lineLimit(1).truncationMode(.middle)
-                if recorder.hasMic {
-                    let hint = loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.")
-                    Button { recorder.start(check: .microphone) } label: {
-                        Label(loc("Tune"), systemImage: "wand.and.stars")
-                    }
-                    .accessibilityLabel(loc("Check & tune mic"))
-                    .accessibilityHint(hint)
-                    .help(loc("Check & tune mic") + "\n" + hint)
-                    .disabled(!recorder.micAvailable)
-                }
+                ForEach(recorder.devices) { device in Text(verbatim: device.name).tag(device.id) }
+            }
+            .labelsHidden().accessibilityLabel(loc("Input device"))
+            .frame(maxWidth: .infinity).lineLimit(1).truncationMode(.middle)
+            if !recorder.micAvailable {
                 SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: recorder.refresh)
             }
-            if recorder.hasMic {
+        }
+        .frame(minHeight: 32)
+    }
+
+    private func rowLabel(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 16).foregroundStyle(.supportingLabel)
+            Text(title).lineLimit(1).fixedSize()
+        }
+    }
+
+    private var voiceSettings: some View {
+        DisclosureGroup(isExpanded: $effects) {
+            VStack(alignment: .leading, spacing: 10) {
+                let hint = loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.")
+                HStack {
+                    Button { recorder.start(check: .microphone) } label: {
+                        Label(loc("Check & tune mic"), systemImage: "wand.and.stars")
+                    }
+                    .accessibilityHint(hint)
+                    .help(hint)
+                    .disabled(!recorder.micAvailable)
+                    Spacer()
+                    if recorder.micAvailable {
+                        SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: recorder.refresh)
+                    }
+                }
                 if recorder.checkedSource == .microphone, let report = recorder.report {
                     if recorder.rendering {
                         ProgressView(loc("Checking audio…")).controlSize(.small)
@@ -219,18 +233,16 @@ struct LocalRecordingView: View {
                             .help(loc("Only affects playback during the comparison."))
                     }
                 }
-                DisclosureGroup(isExpanded: $effects) {
-                    VoiceControls().padding(.top, 8)
-                } label: {
-                    HStack {
-                        Text(loc("Voice processing")).fontWeight(.medium)
-                        Spacer()
-                        if !effects {
-                            Text(recorder.style == .speech ? loc("Speech") : loc("Singing"))
-                                .foregroundStyle(.supportingLabel)
-                        }
-                    }
-                    .contentShape(Rectangle())
+                VoiceControls()
+            }
+            .padding(.top, 8)
+        } label: {
+            HStack {
+                Text(loc("Voice processing")).fontWeight(.medium)
+                Spacer()
+                if !effects {
+                    Text(recorder.style == .speech ? loc("Speech") : loc("Singing"))
+                        .foregroundStyle(.supportingLabel)
                 }
             }
         }
@@ -245,17 +257,19 @@ struct LocalRecordingView: View {
     private var pad: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(loc("iPad audio")).fontWeight(.medium).accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                rowLabel(loc("iPad audio"), "speaker.wave.2").accessibilityHidden(true)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                     .contentShape(Rectangle())
                     .onTapGesture { recorder.includePad.toggle() }
                 if recorder.includePad {
                     Button {
                         padLevels.toggle()
                     } label: {
-                        Label(String(format: "%+.1f dB", recorder.iPadDB), systemImage: "slider.horizontal.3")
-                            .monospacedDigit()
+                        Image(systemName: "slider.horizontal.3")
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                            .foregroundStyle(padLevels ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                     }
+                    .buttonStyle(.borderless)
                     .accessibilityLabel(loc("iPad audio") + " · " + loc("Volume"))
                     .accessibilityValue(String(format: "%+.1f dB", recorder.iPadDB))
                     .accessibilityAddTraits(padLevels ? .isSelected : [])
@@ -268,8 +282,10 @@ struct LocalRecordingView: View {
             if recorder.includePad && padLevels {
                 LevelSlider(title: loc("Volume"), value: $recorder.iPadDB, range: -36...6)
                 HStack {
-                    SymbolButton(loc("Test iPad"), "waveform") { recorder.start(check: .iPad) }
-                        .disabled(!engine.active)
+                    Button { recorder.start(check: .iPad) } label: {
+                        Label(loc("Test iPad"), systemImage: "waveform")
+                    }
+                    .disabled(!engine.active)
                     Spacer()
                     SymbolButton(engine.muted ? loc("Unmute speakers") : loc("Mute speakers"),
                                  engine.muted ? "speaker.slash" : "speaker.wave.2",
@@ -311,18 +327,24 @@ struct LocalRecordingView: View {
         (recorder.movie ? "MOV  ·  H.264" : "WAV") + "  ·  48 kHz  ·  24-bit PCM"
     }
 
-    private var destination: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                Text(loc("Save to")).sectionHeading()
-                Spacer()
-                Button(action: recorder.chooseFolder) {
-                    Label(recorder.folder.lastPathComponent, systemImage: "folder")
-                        .lineLimit(1).truncationMode(.middle)
-                }
-                .buttonStyle(.link).help(recorder.folder.path)
-                .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
+    private var folder: some View {
+        Button(action: recorder.chooseFolder) {
+            HStack(spacing: 8) {
+                rowLabel(loc("Save to"), "folder")
+                Spacer(minLength: 4)
+                Text(verbatim: recorder.folder.lastPathComponent)
+                    .lineLimit(1).truncationMode(.middle).foregroundStyle(.tint)
+                    .privacySensitive()
             }
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(recorder.folder.path)
+        .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
+    }
+
+    private var fileOptions: some View {
+        VStack(alignment: .leading, spacing: 7) {
             HStack {
                 caption(format)
                 Spacer(minLength: 2)
@@ -352,12 +374,21 @@ struct LocalRecordingView: View {
                     .privacySensitive().help(url.path)
             } icon: { Image(systemName: "checkmark.circle") }
             .accessibilityLabel(loc("Recording saved")).accessibilityValue(url.lastPathComponent)
-            if let levels = recorder.loudness {
-                Text(loc("Full mix") + String(format: "  %.1f LUFS  ·  %.1f dBTP", levels.integrated, levels.peak))
-                    .font(.callout.monospacedDigit()).fixedSize(horizontal: false, vertical: true)
-            } else if recorder.normalizationFailed {
+            HStack(spacing: 10) {
+                Button { recorder.stopListening(); replay = true } label: {
+                    Label(loc("Play"), systemImage: "play.fill")
+                }
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([url, recorder.earlierMovie].compactMap { $0 } + recorder.originals)
+                } label: {
+                    Label(loc("Show in Finder"), systemImage: "folder")
+                }
+            }
+            .controlSize(.large)
+            if recorder.normalizationFailed {
                 caption(loc("Saved the original mix. Loudness adjustment could not finish."))
             }
+            if recorder.verified?.result != .signal { mixLevels }
             if recorder.verifying {
                 ProgressView(loc("Checking audio…")).controlSize(.small)
             } else if let checked = recorder.verified {
@@ -367,7 +398,10 @@ struct LocalRecordingView: View {
                     caption(loc("Mix checked for the first 30 seconds."))
                 } else {
                     DisclosureGroup(loc("Signal present"), isExpanded: $measurements) {
-                        caption(loc("Mix checked for the first 30 seconds.") + " " + loc("Peak") + " " + db(checked.peak))
+                        VStack(alignment: .leading, spacing: 4) {
+                            caption(loc("Mix checked for the first 30 seconds.") + " " + loc("Peak") + " " + db(checked.peak))
+                            mixLevels
+                        }
                     }
                 }
             } else { caption(loc("Couldn’t verify audio. Play the file to check.")) }
@@ -378,15 +412,16 @@ struct LocalRecordingView: View {
             }
             if recorder.earlierMovie != nil { caption(loc("Show in Finder selects both video files.")) }
             if !recorder.originals.isEmpty { caption(loc("Original WAVs saved beside the mix.")) }
-            HStack {
-                SymbolButton(loc("Play"), "play.fill") { recorder.stopListening(); replay = true }
-                SymbolButton(loc("Show in Finder"), "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([url, recorder.earlierMovie].compactMap { $0 } + recorder.originals)
-                }
-            }.buttonStyle(.link)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(isPresented: $replay) { TakePlayback(url: url) }
+    }
+
+    @ViewBuilder private var mixLevels: some View {
+        if let levels = recorder.loudness {
+            Text(loc("Full mix") + String(format: "  %.1f LUFS  ·  %.1f dBTP", levels.integrated, levels.peak))
+                .font(.callout.monospacedDigit()).fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private func db(_ value: Double?) -> String {

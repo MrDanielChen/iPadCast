@@ -48,7 +48,7 @@ async def review():
             "CFBundleVersion": "1",
             "NSPrincipalClass": "NSApplication",
         }))
-        subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-target",
+        subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-D", "INTERFACE_REVIEW", "-target",
                         f"{platform.machine()}-apple-macos14.0", "-F", sparkle, "-framework", "Sparkle",
                         "-Xlinker", "-rpath", "-Xlinker", sparkle, "-import-objc-header",
                         voice / "include/rnnoise.h", *sources, voice / "libVoice.a",

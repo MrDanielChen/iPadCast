@@ -1,6 +1,6 @@
 # Recording with OBS
 
-For direct recording, see [Recording inside iPadCast](AUDIO.md). This page covers the optional **OBS & Timer** mode, where OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
+For direct recording, see [Recording inside iPadCast](AUDIO.md). This page covers the optional **OBS** mode, where OBS saves the recording. iPadCast supplies the Syphon picture and plays the iPad audio on the Mac. Its optional controller can set up an OBS microphone, check both sound sources and inspect a saved file.
 
 ## Set up the scene once
 
@@ -8,7 +8,7 @@ For direct recording, see [Recording inside iPadCast](AUDIO.md). This page cover
 2. For your voice, use an existing Mac microphone source or add **Audio Input Capture**. Give OBS microphone permission. Avoid capturing the same device through both this source and the global Mic/Aux setting.
 3. For iPad sound, add **macOS Audio Capture** in OBS 30 or newer. Choose application audio and select **iPadCast**. Grant OBS the requested macOS capture permission. Keep iPadCast unmuted and wear headphones. Check that a second desktop or screen source isn't capturing the same audio.
 4. Set the OBS audio sample rate to **48 kHz**. For easy playback and editing, include both sources on track 1, the mic alone on track 2 and iPad alone on track 3 in **Advanced Audio Properties**. In **Settings → Output → Recording** select all three tracks. Use Advanced output mode if needed. Choose the recording drive, format and encoder. Hybrid MP4 and Hybrid MOV support chapters on compatible versions of OBS.
-5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **OBS & Timer → Connect to OBS**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
+5. To use the controller, enable the WebSocket server under **Tools** in OBS. Keep authentication enabled. Open the recording tools with **⇧⌘R**, choose **OBS → Connect to OBS**, enter the port (usually 4455) and password, then connect. iPadCast connects only to loopback. It keeps the password in memory for reconnection and never writes it to disk.
 
 ## Set up the mic before recording
 

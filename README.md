@@ -93,11 +93,12 @@ expect to move around with the iPad. **USB only** disables wireless fallback.
 
 ## Mark a lesson
 
-Press **⇧⌘R** to open the recording tools and start a recording in iPadCast.
+When mirroring with a sound source selected, click **Record** in the
+toolbar to start a video. Press **⇧⌘R** to change inputs or the save folder.
 Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
 iPadCast saves the markers as a CSV beside your recording.
 
-For timestamps alone, choose **OBS & Timer → Start Marker Timer** while
+For timestamps alone, choose **OBS → Start Marker Timer** while
 disconnected from OBS. With OBS connected, the timer starts when OBS
 begins recording. In either mode of the OBS tools, click a marker to copy
 its timecode or **Show CSV** to locate the file in Finder.
@@ -112,11 +113,12 @@ to pin the window and the green window button to enter full screen.
 The rightmost toolbar button opens the recording tools beside the picture
 in wide windows or over it in narrow ones. The clock and recording controls
 stay visible while you scroll. Hiding the tools preserves pending
-connection and audio sync edits for the current session. The iPad, microphone
-and timer icons select the recording mode. Click the arrow at the top right to fold the
-panel into a narrow strip. Select a mode to reopen it. During a recording,
-the strip offers pause, resume and three marker buttons. The count shows how many markers
-you have added. The blue wave at the bottom follows the input level. Expand the panel to stop and save.
+connection and audio sync edits for the current session. Pick a mode at the
+top. Click the arrow at the top right to fold the panel into a narrow strip.
+Select a mode to reopen it. During a recording, the strip offers pause,
+resume and three marker buttons. The count shows how many markers you have
+added. The blue wave at the bottom follows the input level. Use **Stop and
+save** in the toolbar to finish a local take while the tools are folded.
 
 | Action | Shortcut |
 | --- | --- |
@@ -172,10 +174,10 @@ VirtualCamera4Mac instead.
 
 ## Recording in iPadCast
 
-1. Click the microphone on the welcome screen for a mic test, or use
+1. Click **Audio only…** on the welcome screen to set up a mic, or use
    **⇧⌘R** for all tools. Choose **iPad video** for a MOV or
    **Audio only** for a WAV. Audio only works with just your Mac and a mic.
-2. Select the mic. Choose **Speech** or **Singing** in **Voice processing**. **Tune**
+2. Select the mic. Choose **Speech** or **Singing** in **Voice processing**. **Check & tune mic**
    requests permission, measures two quiet seconds, then takes five seconds
    of your normal speaking or singing. Compare **Original** with **Tuned**.
    Use **Undo** to restore the previous settings. You can adjust isolation,
@@ -183,8 +185,8 @@ VirtualCamera4Mac instead.
 3. Turn **iPad audio** on if needed. Play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
    Select **Mic off** to record iPad audio by itself.
-4. Open **Recording options** and check **Save to**. Enable **Save separate WAVs** if you also want the
-   original inputs before effects and volume changes. Click the red record button.
+4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
+   original inputs before effects and volume changes. Choose **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.
    **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
    first 30 seconds of audio. Use **Play** to hear the take and **Show in
@@ -208,7 +210,7 @@ iPadCast never uploads it automatically.
 
 ## Optional OBS recording
 
-Press **⇧⌘R** and choose **OBS & Timer → Connect to OBS** to control OBS on this Mac.
+Press **⇧⌘R** and choose **OBS → Connect to OBS** to control OBS on this Mac.
 In this mode, OBS saves the video. The [OBS setup guide](OBS.md) covers
 Syphon, microphone setup, audio sync, recording alerts and chapter markers.
 

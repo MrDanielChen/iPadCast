@@ -16,6 +16,13 @@ struct RecordingMarkers: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(loc("Markers")).sectionHeading()
+                if !items.isEmpty {
+                    Text(verbatim: String(items.count))
+                        .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
+                        .padding(.horizontal, 6)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                        .contentTransition(.numericText()).smoothChange(items.count)
+                }
                 if chapterAccepted {
                     Image(systemName: "checkmark.circle")
                         .help(loc("OBS accepted the chapter"))

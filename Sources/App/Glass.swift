@@ -121,14 +121,16 @@ struct TransportButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(symbol == "circle.fill" && enabled ? Color.red : Color.primary)
-                .frame(width: 30, height: 30)
-                .contentShape(Circle())
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(.system(size: symbol == "circle.fill" ? 13 : 11, weight: .semibold))
+                    .foregroundStyle(symbol == "circle.fill" && enabled ? Color.red : Color.primary)
+                Text(title).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.9)
+            }
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
         .accessibilityLabel(title)
         .help(shortcut.isEmpty ? title : title + "  " + shortcut)
     }
