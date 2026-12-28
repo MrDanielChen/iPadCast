@@ -58,14 +58,15 @@ struct MainView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let layout = MirrorLayout(width: geometry.size.width)
+            let folded = presentation.folded
+            let layout = MirrorLayout(width: geometry.size.width, folded: folded)
             let covered = presentation.showsInspector && layout.overlaysPicture
             // A sliver of the welcome instructions is unreadable behind a
             // narrow inspector. Keep the live surface mounted throughout.
             let compactIdle = layout.overlaysPicture && !hasPicture
             ZStack(alignment: compactIdle ? .center : .trailing) {
                 picture
-                    .padding(.trailing, presentation.showsInspector ? layout.pictureInset : 0)
+                    .padding(.trailing, presentation.showsTools ? layout.pictureInset : 0)
                     .opacity(covered && compactIdle ? 0 : 1)
                     .disabled(covered)
                     .accessibilityHidden(covered)
@@ -77,12 +78,15 @@ struct MainView: View {
                 }
                 // Keep the inspector's layout and controls alive across toggles. Moving
                 // a stable surface also lets a second click reverse an in-flight slide.
-                let visible = presentation.showsInspector
-                RecordingView(draft: $draft, external: $externalTools, visible: visible) {
-                    if presentation.showsInspector { presentation.toggleInspector() }
+                let visible = presentation.showsTools
+                RecordingView(draft: $draft, external: $externalTools, visible: visible,
+                              folded: folded, toggleFold: { presentation.toggleRail() }) {
+                    if presentation.showsTools { presentation.toggleInspector() }
                 }
-                .frame(width: layout.inspectorWidth)
+                .frame(width: layout.editorWidth + MirrorLayout.railWidth)
+                .frame(width: layout.inspectorWidth, alignment: .trailing)
                 .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
                 .recordingPanel()
                 .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
                 .padding(.vertical, MirrorLayout.inset)
@@ -93,7 +97,7 @@ struct MainView: View {
                 .accessibilityHidden(!visible)
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
-            .animation(reduceMotion || focus ? nil : .timingCurve(0.22, 0.72, 0.25, 1, duration: 0.20), value: presentation.showsInspector)
+            .animation(reduceMotion || focus ? nil : .timingCurve(0.22, 0.72, 0.25, 1, duration: 0.20), value: presentation.visibleTools)
             .onChange(of: layout.overlaysPicture && !engine.pin.isEmpty, initial: true) { _, needsCode in
                 if needsCode && presentation.showsInspector { presentation.toggleInspector() }
             }
@@ -119,7 +123,8 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: UpdateSession.willRelaunch)) { event in
             guard let targetBuild = event.object as? String else { return }
             UpdateSession(movie: recorder.movie, movieSound: recorder.movieSound, waveSound: recorder.waveSound,
-                          keepSources: recorder.keepSources, external: externalTools, inspector: presentation.wantsInspector)
+                          keepSources: recorder.keepSources, external: externalTools, inspector: presentation.wantsInspector,
+                          folded: presentation.folded)
                 .save(for: targetBuild)
         }
         .onAppear {
@@ -129,7 +134,10 @@ struct MainView: View {
             recorder.waveSound = session.waveSound
             recorder.keepSources = session.keepSources
             externalTools = session.external
-            if session.inspector != presentation.wantsInspector { presentation.toggleInspector() }
+            if session.inspector {
+                presentation.showInspector()
+                if session.folded == true { presentation.toggleRail() }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { event in
@@ -149,11 +157,14 @@ struct MainView: View {
             if (recorder.recording || obs.recording) && value != nil { NSApp.requestUserAttention(.informationalRequest) }
         }
         .onChange(of: recorder.notice) { _, value in
-            if !value.isEmpty && !presentation.showsInspector {
-                presentation.toggleInspector()
+            if !value.isEmpty && !presentation.showsInspector { presentation.showInspector() }
+        }
+        .onChange(of: obs.message) { _, message in
+            if presentation.visibleTools == .rail && message.hasPrefix("CSV write failed") {
+                presentation.showInspector()
             }
         }
-        .onChange(of: presentation.showsInspector) { _, visible in
+        .onChange(of: presentation.showsTools) { _, visible in
             if !visible {
                 if recorder.checking != nil { recorder.stop() }
                 recorder.clearCheck()
@@ -183,7 +194,7 @@ struct MainView: View {
                     if engine.pin.isEmpty && (recorder.checking == .microphone || (!recorder.movie && recorder.recording)) {
                         AudioStage()
                     } else {
-                        ReceiverWelcome(showAudio: !presentation.showsInspector) {
+                        ReceiverWelcome(showAudio: !presentation.showsTools) {
                             externalTools = false
                             recorder.movie = false
                             presentation.toggleInspector()
@@ -283,8 +294,8 @@ struct MainView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             tool(loc("Stream Details"), "info.circle", active: presentation.details, shortcut: "⌘I") { presentation.toggleDetails() }
                 .popover(isPresented: $presentation.details) { StreamDetails() }
-            tool(presentation.showsInspector ? loc("Hide Recording Tools") : loc("Show Recording Tools"),
-                 "sidebar.right", active: presentation.showsInspector, shortcut: "⇧⌘R") {
+            tool(presentation.showsTools ? loc("Hide Recording Tools") : loc("Show Recording Tools"),
+                 "sidebar.right", active: presentation.showsTools, shortcut: "⇧⌘R") {
                     presentation.toggleInspector()
                 }
         }

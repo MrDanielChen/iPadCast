@@ -20,6 +20,15 @@ import Foundation
             precondition(launch() == nil)
         }
 
+        // Older builds omit the optional rail preference. Also test both
+        // explicit states from the first build with collapsible tools.
+        for folded in [false, true] {
+            let rail = UpdateSession(movie: true, movieSound: true, waveSound: false,
+                                     keepSources: false, external: false, inspector: true, folded: folded)
+            rail.save(for: next, defaults: defaults, now: now)
+            precondition(launch() == rail)
+        }
+
         let session = UpdateSession(movie: true, movieSound: false, waveSound: false,
                                     keepSources: false, external: false, inspector: true)
         let observer = NotificationCenter.default.addObserver(forName: UpdateSession.willRelaunch,

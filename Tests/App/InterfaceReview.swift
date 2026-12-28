@@ -165,7 +165,16 @@ struct InterfaceReview {
         presentation.wrappedValue.toggleInspector()
         try await capture("tools")
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.showsInspector)
+        presentation.wrappedValue.toggleRail()
+        try await capture("rail")
+        precondition(shell.mirror.surface === surface && presentation.wrappedValue.visibleTools == .rail)
+        presentation.wrappedValue.toggleRail()
+        try await Task.sleep(for: .milliseconds(70))
+        presentation.wrappedValue.toggleRail()
         window.setContentSize(NSSize(width: 480, height: 390))
+        try await capture("rail-compact")
+        precondition(shell.mirror.surface === surface && presentation.wrappedValue.visibleTools == .rail)
+        presentation.wrappedValue.toggleRail()
         try await capture("tools-compact")
         precondition(presentation.wrappedValue.showsInspector)
         shell.pin = "0427"
@@ -178,6 +187,8 @@ struct InterfaceReview {
         defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
         var open = MirrorPresentation()
         open.toggleInspector()
+        var rail = open
+        rail.toggleRail()
         try await render("idle", 1060, 640, MainView(presentation: .constant(MirrorPresentation())))
         try await render("idle-compact", 480, 390, MainView(presentation: .constant(MirrorPresentation())), dark: true)
         engine.name = "Classroom 3 — Projector for the afternoon session"
@@ -191,26 +202,27 @@ struct InterfaceReview {
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             try await render("welcome", 1060, 640, MainView(presentation: .constant(open)))
+            try await render("rail-idle", 480, 390, MainView(presentation: .constant(rail)), dark: locale != "en")
             try await render("settings", Preferences.windowSize.width, Preferences.windowSize.height,
                              Preferences(options: engine.options))
             let camera = VirtualCamera(frames: CameraFrames(), extensionID: nil, probe: { true })
             camera.check()
             try await wait("camera fixture") { camera.state == .ready }
             try await render("camera", 410, nil, CameraView(camera: camera))
-            try await render("video-tools", 328, 366, RecordingView(draft: .constant(RecordingDraft()),
-                                                                   external: .constant(false)) {}, dark: true)
+            try await render("video-tools", 384, 366, RecordingView(draft: .constant(RecordingDraft()),
+                                                                   external: .constant(false), close: {}), dark: true)
             try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
             recorder.movie = false
-            try await render("audio", 328, 640, RecordingView(draft: .constant(RecordingDraft()),
-                                                             external: .constant(false)) {})
+            try await render("audio", 384, 640, RecordingView(draft: .constant(RecordingDraft()),
+                                                             external: .constant(false), close: {}))
             recorder.movie = true
-            try await render("connection", 328, 540, inspector(), dark: true)
+            try await render("connection", 384, 540, inspector(), dark: true)
         }
         language.choice = "en"
         try await updateViews()
         var invalid = RecordingDraft()
         invalid.port = "70000"
-        try await render("invalid-port", 328, 366, inspector(invalid))
+        try await render("invalid-port", 384, 366, inspector(invalid))
         try await render("details", 300, nil, StreamDetails())
         engine.pin = "0427"
         try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
@@ -242,11 +254,12 @@ struct InterfaceReview {
         engine.active = false
 
         timer.startTimer()
-        try await render("timer-empty", 328, 540, inspector().environmentObject(timer), dark: true)
+        try await render("timer-empty", 384, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.example)
-        try await render("first-marker", 328, 540, inspector().environmentObject(timer), dark: true)
+        try await render("first-marker", 384, 540, inspector().environmentObject(timer), dark: true)
         timer.mark(.retake)
-        try await render("timer", 328, 540, inspector().environmentObject(timer), dark: true)
+        try await render("timer", 384, 540, inspector().environmentObject(timer), dark: true)
+        try await render("rail-timer", 480, 390, MainView(presentation: .constant(rail)).environmentObject(timer))
         timer.stopTimer()
 
         obs.connect(port: port, password: "test")
@@ -262,7 +275,7 @@ struct InterfaceReview {
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             let dark = locale == "zh-HK"
-            try await render("sound", 328, 785, inspector(draft), dark: dark)
+            try await render("sound", 384, 785, inspector(draft), dark: dark)
             try await render("microphone", 480, 396,
                              MicrophoneView(input: obs.microphone), dark: dark)
         }
@@ -279,12 +292,14 @@ struct InterfaceReview {
         try await wait { obs.message == "OBS accepted the chapter" }
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
-            try await render("recording", 328, 640, inspector(), dark: locale != "zh-Hans")
+            try await render("rail-recording", 1060, 640, MainView(presentation: .constant(rail)), dark: locale != "zh-Hans")
+            try await render("recording", 384, 640, inspector(), dark: locale != "zh-Hans")
         }
         obs.togglePause()
         try await wait { obs.paused }
         language.choice = "en"
-        try await render("paused", 328, 366, inspector())
+        try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)))
+        try await render("paused", 384, 366, inspector())
         obs.disconnect()
     }
 
@@ -324,7 +339,7 @@ struct InterfaceReview {
     }
 
     private func inspector(_ draft: RecordingDraft = RecordingDraft()) -> some View {
-        RecordingView(draft: .constant(draft), external: .constant(true)) {}
+        RecordingView(draft: .constant(draft), external: .constant(true), close: {})
     }
 
     private func wait(_ state: String = "simulated OBS", until ready: () -> Bool) async throws {

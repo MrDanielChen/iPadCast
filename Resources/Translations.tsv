@@ -389,6 +389,8 @@ Elapsed time	已過時間	已用时间
 Enter Full Screen	進入全螢幕	进入全屏
 Exit the test card to start recording.	請先關閉測試圖，然後開始錄影。	请先退出测试图，再开始录制。
 Free space on the recording drive	錄影磁碟的可用空間	录制磁盘的可用空间
+Collapse Recording Tools	收合錄影工具	收起录制工具
+Expand Recording Tools	展開錄影工具	展开录制工具
 Hide Recording Tools	隱藏錄影工具	隐藏录制工具
 In OBS, enable the WebSocket server in Tools.	在 OBS 的「工具」選單啟用 WebSocket 伺服器。	在 OBS 的“工具”菜单中启用 WebSocket 服务器。
 Mark Example	標記例題	标记例题

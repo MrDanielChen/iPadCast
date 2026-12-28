@@ -118,7 +118,7 @@ struct IPadCastApp: App {
                     presentation.toggleControls()
                 }.keyboardShortcut("h", modifiers: [.command, .shift])
                 Button(loc("Stream Details")) { presentation.toggleDetails() }.keyboardShortcut("i")
-                Button(presentation.showsInspector ? loc("Hide Recording Tools") : loc("Show Recording Tools")) {
+                Button(presentation.showsTools ? loc("Hide Recording Tools") : loc("Show Recording Tools")) {
                     presentation.toggleInspector()
                 }.keyboardShortcut("r", modifiers: [.command, .shift])
                 Toggle(loc("Always on Top"), isOn: $presentation.pinned)
@@ -147,7 +147,7 @@ struct IPadCastApp: App {
                         .disabled(recorder.state == .pausing)
                     Button(loc("Stop and save")) {
                         recorder.stop()
-                        if !presentation.showsInspector { presentation.toggleInspector() }
+                        presentation.showInspector()
                     }
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     Divider()

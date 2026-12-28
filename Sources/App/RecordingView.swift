@@ -64,6 +64,8 @@ struct RecordingView: View {
     @Binding var draft: RecordingDraft
     @Binding var external: Bool
     var visible = true
+    var folded = false
+    var toggleFold: () -> Void = {}
     let close: () -> Void
     @State private var confirmStop = false
     @State private var showLogin = false
@@ -71,9 +73,9 @@ struct RecordingView: View {
     @FocusState private var focused: Field?
     private enum Field { case port, password }
 
-    private enum Mode { case video, audio, obs }
+    private var expanded: Bool { visible && !folded }
 
-    private var mode: Binding<Mode> {
+    private var mode: Binding<RecordingMode> {
         Binding(get: {
             external ? .obs : recorder.movie ? .video : .audio
         }, set: { selection in
@@ -91,22 +93,29 @@ struct RecordingView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            header
+        HStack(spacing: 0) {
             VStack(spacing: 0) {
+                header
                 if external {
                     obsTools.transition(.opacity)
                 } else {
-                    LocalRecordingView(visible: visible).transition(.opacity)
+                    LocalRecordingView(visible: expanded).transition(.opacity)
                 }
             }
             .smoothChange(mode.wrappedValue)
+            .opacity(folded ? 0 : 1)
+            .disabled(!expanded)
+            .allowsHitTesting(expanded)
+            .accessibilityHidden(!expanded)
+            RecordingRail(mode: mode, folded: folded,
+                          canDismiss: visible && focused == nil && !confirmStop,
+                          toggleFold: toggleFold, close: close)
         }
         .disclosureGroupStyle(PanelDisclosureStyle())
         .onChange(of: obs.recording) { _, recording in
             if !recording { confirmStop = false }
         }
-        .onChange(of: visible) { _, shown in
+        .onChange(of: expanded) { _, shown in
             if !shown { focused = nil; confirmStop = false }
         }
         .onExitCommand {
@@ -164,34 +173,12 @@ struct RecordingView: View {
                     .smoothChange(mode.wrappedValue)
             }
             Spacer(minLength: 0)
-            if !obs.active && !recorder.active {
-                Picker(loc("Recording mode"), selection: mode) {
-                    Label(loc("iPad video"), systemImage: "ipad.landscape").labelStyle(.iconOnly)
-                        .help(loc("iPad video")).tag(Mode.video)
-                    Label(loc("Audio only"), systemImage: "mic").labelStyle(.iconOnly)
-                        .help(loc("Audio only")).tag(Mode.audio)
-                    Label(loc("OBS & Timer"), systemImage: "timer").labelStyle(.iconOnly)
-                        .help(loc("OBS & Timer")).tag(Mode.obs)
-                }
-                .pickerStyle(.segmented).labelsHidden().accessibilityLabel(loc("Recording mode"))
-                .frame(width: 126)
-                .disabled(obs.busy)
-            }
             if let gb = external ? obs.freeGB : recorder.freeGB, gb < 5 {
                 freeSpace(gb)
             }
-            Button(action: close) {
-                Label(loc("Hide Recording Tools"), systemImage: "xmark")
-                    .labelStyle(.iconOnly)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(visible && focused == nil && !confirmStop ? .cancelAction : nil)
-            .help(loc("Hide Recording Tools") + "  ⇧⌘R")
         }
-        .padding(.leading, 20)
-        .padding(.trailing, 12)
+        .frame(minHeight: 32)
+        .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 4)
     }

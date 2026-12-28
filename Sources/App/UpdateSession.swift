@@ -5,6 +5,9 @@ import Foundation
 struct UpdateSession: Codable, Equatable {
     let movie, movieSound, waveSound, keepSources, external, inspector: Bool
 
+    // Earlier releases saved only the open/closed flag.
+    var folded: Bool? = nil
+
     static let willRelaunch = Notification.Name("iPadCastWillRelaunchForUpdate")
     private static let key = "updateSession"
     private struct Pending: Codable {

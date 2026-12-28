@@ -4,15 +4,21 @@ import Foundation
     static func main() {
         checkLayout()
         checkControls()
+        checkRail()
         checkRecordingDraft()
-        print("Inspector layout, presentation mode, recording drafts and input validation passed.")
+        print("Inspector and rail layout, presentation mode, recording drafts and input validation passed.")
     }
 
     static func checkLayout() {
         var previousInset: CGFloat = 0
         for width in 480...5120 {
             let layout = MirrorLayout(width: CGFloat(width))
-            precondition((328...368).contains(layout.inspectorWidth))
+            let rail = MirrorLayout(width: CGFloat(width), folded: true)
+            precondition((328...368).contains(layout.editorWidth))
+            precondition(rail.editorWidth == layout.editorWidth)
+            precondition(layout.inspectorWidth == layout.editorWidth + rail.inspectorWidth)
+            precondition(!rail.overlaysPicture && rail.inspectorWidth == 56)
+            precondition(rail.pictureInset == 80 && CGFloat(width) - rail.pictureInset >= 400)
             precondition(layout.inspectorWidth + MirrorLayout.inset * 2 <= CGFloat(width))
             precondition(layout.pictureInset >= previousInset)
             if layout.overlaysPicture {
@@ -61,6 +67,34 @@ import Foundation
         precondition(state.details && !state.hidesControls)
         state.enterFullScreen()
         precondition(!state.details)
+    }
+
+    static func checkRail() {
+        var state = MirrorPresentation()
+        state.toggleRail()
+        precondition(!state.showsTools)
+        state.toggleInspector()
+        state.toggleDetails()
+        state.toggleRail()
+        precondition(state.showsTools && !state.showsInspector && !state.details)
+        state.toggleControls()
+        precondition(!state.showsTools)
+        state.toggleControls()
+        precondition(state.visibleTools == .rail)
+        state.enterFullScreen()
+        precondition(!state.showsTools)
+        state.exitFullScreen()
+        precondition(state.visibleTools == .rail)
+        state.toggleRail()
+        precondition(state.showsInspector)
+        state.toggleRail()
+        state.toggleInspector()
+        precondition(!state.showsTools)
+        state.toggleInspector()
+        precondition(state.showsInspector)
+        state.toggleRail()
+        state.showInspector()
+        precondition(state.showsInspector)
     }
 
     static func checkRecordingDraft() {
