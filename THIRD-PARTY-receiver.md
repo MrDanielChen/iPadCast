@@ -39,6 +39,10 @@ receiver. The control service first tries its previous port. Existing TCP
 streams end if the physical interface disappears. The iPad may need to
 select the destination again.
 
+Media streams don't use Bonjour. If its registration fails while an iPad is
+mirroring, the session continues. The receiver restarts and registers again
+after the iPad stops mirroring.
+
 The app uses the upstream PIN pairing flow and stores the receiver ID, key
 file and registered client public identifiers under
 `~/Library/Application Support/iPadCast/Pairing/`. The directory has mode
@@ -48,7 +52,7 @@ Never add the pairing directory or network traces to source control.
 ## Verification
 
 Run `Tests/Receiver/run.sh` for audio loss and resend tests, loopback TCP and UDP checks, simulated
-DNS-SD registration and cleanup, and RTSP checks of display parameters,
+DNS-SD registration, failure and cleanup, and RTSP checks of display parameters,
 codec advertisement, and PIN delivery. It binds both address families
 and sends RTSP requests over IPv4 loopback. Set
 `IPADCAST_TEST_LINK_LOCAL=1` to exercise RTSP over IPv6 link-local loopback

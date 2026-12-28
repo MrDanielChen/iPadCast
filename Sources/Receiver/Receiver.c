@@ -26,6 +26,7 @@ static struct {
     void *context;
     atomic_bool connected;
     atomic_bool stopping;
+    bool unadvertised;  // Worker queue only
 } receiver;
 
 static unsigned char identity[6];
@@ -62,15 +63,22 @@ static void notify(int id, const char *message) {
 // Service the registration on the worker queue that owns its lifetime.
 void lc_service_name(const char *name, int error) {
     if (!error && name && *name) notify(LC_NAME, name);
-    else notify(LC_ERROR, "Bonjour registration failed. Check Local Network access.");
+    else receiver.unadvertised = true;
 }
+
+// The app restarts the receiver on an error, which closes the media streams.
+// Those don't use Bonjour. Hold its failure until the iPad stops mirroring.
 void lc_receiver_poll(void) {
     if (!receiver.services) return;
-    int fd = dnssd_get_service_fd(receiver.services, DNSSD_SERVICE_AIRPLAY);
-    if (fd < 0) return;
-    struct pollfd check = { .fd = fd, .events = POLLIN };
-    if (poll(&check, 1, 0) > 0 && (!(check.revents & POLLIN) ||
-        dnssd_process_service(receiver.services, DNSSD_SERVICE_AIRPLAY) != 0))
+    if (!receiver.unadvertised) {
+        int fd = dnssd_get_service_fd(receiver.services, DNSSD_SERVICE_AIRPLAY);
+        if (fd < 0) return;
+        struct pollfd check = { .fd = fd, .events = POLLIN };
+        if (poll(&check, 1, 0) > 0 && (!(check.revents & POLLIN) ||
+            dnssd_process_service(receiver.services, DNSSD_SERVICE_AIRPLAY) != 0))
+            receiver.unadvertised = true;
+    }
+    if (receiver.unadvertised && !atomic_load(&receiver.connected))
         notify(LC_ERROR, "Bonjour registration failed. Check Local Network access.");
 }
 
@@ -212,6 +220,7 @@ int lc_receiver_start(const char *name, int width, int height, int fps, int hevc
     receiver.event = event;
     receiver.context = ctx;
     atomic_store(&receiver.stopping, false);
+    receiver.unadvertised = false;
     if (!name || !*name || strlen(name) > 50 || !video || !event ||
         width < 1 || width > 3840 || height < 1 || height > 2160 || fps < 1 || fps > 60)
         return failure("Check the receiver name, resolution, and frame rate.");

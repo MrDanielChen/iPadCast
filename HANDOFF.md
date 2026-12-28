@@ -220,6 +220,9 @@ verify the original state on exit. Keep test images outside the repository.
   first disconnect before the fix and passed 20 cycles afterward. Stop
   and join workers before freeing callback state. Recheck the patch
   against the extracted sources on dependency upgrades.
+- `LC_ERROR` makes the app restart the receiver and drop the iPad. Hold a
+  Bonjour failure until mirroring stops. Don't register again mid-session.
+  The RTSP thread reads the same TXT records without a lock.
 - The SwiftUI preview and Syphon use the decoded buffer. Keep the Syphon
   server alive on reset and clear the previous image. Test the OBS row
   order and all four corners after rendering changes.
