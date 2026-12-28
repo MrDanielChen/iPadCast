@@ -182,7 +182,7 @@ VirtualCamera4Mac instead.
    of your normal speaking or singing. Compare **Original** with **Tuned**.
    Use **Undo** to restore the previous settings. You can adjust isolation,
    low cut, three-band EQ, the compressor and gain under **Voice processing**.
-3. Turn **iPad audio** on if needed. Play a clip during **Test iPad**. Muting
+3. Turn **iPad audio** on if needed. Open **iPad volume** and play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
    Select **Mic off** to record iPad audio by itself.
 4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the

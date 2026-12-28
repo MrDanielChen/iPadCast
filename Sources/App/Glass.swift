@@ -136,55 +136,6 @@ struct TransportButton: View {
     }
 }
 
-/// Leave the native disclosure semantics in the accessibility tree. The
-/// visual button extends to the end of the row, including the empty space.
-struct PanelDisclosureStyle: DisclosureGroupStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            DisclosureButton(group: configuration)
-            if configuration.isExpanded {
-                configuration.content.transition(.opacity)
-            }
-        }
-        .smoothChange(configuration.isExpanded)
-    }
-
-    private struct DisclosureButton: View {
-        let group: Configuration
-        @State private var hovered = false
-
-        var body: some View {
-            Button { group.isExpanded.toggle() } label: {
-                HStack(spacing: 8) {
-                    group.label.frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.supportingLabel)
-                        .rotationEffect(.degrees(group.isExpanded ? 90 : 0))
-                        .frame(width: 16)
-                }
-                .frame(minHeight: 28)
-                .contentShape(Rectangle())
-                .background {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.primary.opacity(hovered ? 0.07 : 0))
-                        .padding(.horizontal, -6)
-                }
-            }
-            .buttonStyle(.plain)
-            .onHover { hovered = $0 }
-            .accessibilityRepresentation {
-                DisclosureGroup(isExpanded: group.$isExpanded) {
-                    EmptyView()
-                } label: {
-                    group.label.accessibilityElement(children: .combine)
-                }
-                .disclosureGroupStyle(.automatic)
-            }
-        }
-    }
-}
-
 struct PanelSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Toggle(isOn: configuration.$isOn) {

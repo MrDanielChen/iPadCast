@@ -127,25 +127,24 @@ private struct SourceControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SoundSourcePicker(input: input, excluding: excluding)
+            HStack(spacing: 6) {
+                SoundSourcePicker(input: input, excluding: excluding)
+                if !input.name.isEmpty && !obs.active && input.step == nil {
+                    let test = input.source == .microphone ? loc("Test Mic") : loc("Test iPad")
+                    Button(loc("Test")) { obs.startCheck(input) }
+                        .accessibilityLabel(test)
+                        .help(test)
+                        .disabled(!input.available || input.muted || input.adjusting || obs.busy)
+                }
+            }
             if !input.name.isEmpty {
                 SoundReadout(input: input)
-                HStack(spacing: 8) {
-                    if !obs.active && input.step == nil {
-                        Button { obs.startCheck(input) } label: {
-                            Label(input.source == .microphone ? loc("Test Mic") : loc("Test iPad"), systemImage: "waveform")
-                        }
-                        .disabled(!input.available || input.muted || input.adjusting || obs.busy)
-                    }
-                    Spacer(minLength: 0)
-                    Toggle(isOn: $sync.expanded) {
-                        Label(loc("Tracks & Sync"), systemImage: "slider.horizontal.3")
-                    }
-                    .toggleStyle(.button)
-                    .help(loc("Tracks & Sync"))
-                    .accessibilityLabel(input.title(loc) + " · " + loc("Tracks & Sync"))
+                DisclosureGroup(isExpanded: $sync.expanded) {
+                    syncControls.padding(.top, 6)
+                } label: {
+                    Text(loc("Tracks & Sync"))
+                        .accessibilityLabel(input.title(loc) + " · " + loc("Tracks & Sync"))
                 }
-                if sync.expanded { syncControls }
             }
         }
         .smoothChange(sync.expanded)

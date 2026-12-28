@@ -113,7 +113,6 @@ struct RecordingView: View {
                     .transition(.opacity)
             }
         }
-        .disclosureGroupStyle(PanelDisclosureStyle())
         .onChange(of: obs.recording) { _, recording in
             if !recording { confirmStop = false }
         }

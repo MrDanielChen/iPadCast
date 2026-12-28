@@ -14,13 +14,12 @@ concurrency:
 
 jobs:
   interface:
-    # Leave the Apple silicon pool to the native build and recording tests.
-    # These SwiftUI fixtures need a window server on both versions of macOS.
+    # Match the package architecture. Intel VMs can abort in Metal at window creation.
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}-intel
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer

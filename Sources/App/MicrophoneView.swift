@@ -106,6 +106,7 @@ struct MicrophoneView: View {
                     Text(verbatim: device.name).lineLimit(1).truncationMode(.middle).tag(device.id)
                 }
             }
+            .pickerStyle(.menu)
             if profile.devices.isEmpty {
                 Text(loc("No devices found. Check microphone access for OBS in System Settings, then reload."))
                     .supportingText()
@@ -132,7 +133,6 @@ struct MicrophoneView: View {
             } label: {
                 Text(loc("Adjust effects")).fontWeight(.semibold)
             }
-            .disclosureGroupStyle(PanelDisclosureStyle())
         }
     }
 

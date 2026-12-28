@@ -44,8 +44,9 @@ struct LocalRecordingView: View {
                             folder
                         }
                         Divider()
-                        VStack(spacing: 6) {
+                        VStack(alignment: .leading, spacing: 12) {
                             if recorder.hasMic { voiceSettings }
+                            if recorder.includePad { padSettings }
                             DisclosureGroup(isExpanded: $options) {
                                 fileOptions.padding(.top, 8)
                             } label: {
@@ -184,6 +185,7 @@ struct LocalRecordingView: View {
                 }
                 ForEach(recorder.devices) { device in Text(verbatim: device.name).tag(device.id) }
             }
+            .pickerStyle(.menu)
             .labelsHidden().accessibilityLabel(loc("Input device"))
             .frame(maxWidth: .infinity).lineLimit(1).truncationMode(.middle)
             if !recorder.micAvailable {
@@ -254,31 +256,16 @@ struct LocalRecordingView: View {
     }
 
     private var pad: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                rowLabel(loc("iPad audio"), "speaker.wave.2").accessibilityHidden(true)
-                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture { recorder.includePad.toggle() }
-                if recorder.includePad {
-                    Button {
-                        padLevels.toggle()
-                    } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
-                            .foregroundStyle(padLevels ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(loc("iPad audio") + " · " + loc("Volume"))
-                    .accessibilityValue(String(format: "%+.1f dB", recorder.iPadDB))
-                    .accessibilityAddTraits(padLevels ? .isSelected : [])
-                    .help(loc("Volume"))
-                }
-                Toggle(loc("iPad audio"), isOn: $recorder.includePad)
-                    .labelsHidden().accessibilityLabel(loc("iPad audio"))
-                    .toggleStyle(.switch).controlSize(.small)
-            }
-            if recorder.includePad && padLevels {
+        Toggle(isOn: $recorder.includePad) {
+            rowLabel(loc("iPad audio"), "speaker.wave.2")
+        }
+        .toggleStyle(PanelSwitchStyle())
+        .frame(minHeight: 32)
+    }
+
+    private var padSettings: some View {
+        DisclosureGroup(isExpanded: $padLevels) {
+            VStack(alignment: .leading, spacing: 8) {
                 LevelSlider(title: loc("Volume"), value: $recorder.iPadDB, range: -36...6)
                 HStack {
                     Button { recorder.start(check: .iPad) } label: {
@@ -302,6 +289,9 @@ struct LocalRecordingView: View {
                     }
                 }
             }
+            .padding(.top, 8)
+        } label: {
+            Text(loc("iPad volume")).fontWeight(.medium)
         }
     }
 

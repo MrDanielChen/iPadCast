@@ -28,7 +28,7 @@ Changes persist in OBS and affect every scene that shares the source. iPadCast m
 
 ## Check both sources
 
-- Choose the iPad capture source under **iPad audio**. Click **Test iPad** and play a typical clip for five seconds. The target of **−18 to −12 dBFS** leaves room for narration. If playback is arriving in iPadCast but OBS stays silent, reselect the app in the OBS capture source.
+- Choose the iPad capture source under **iPad audio**. Click **Test** beside the iPad source and play a typical clip for five seconds. The target of **−18 to −12 dBFS** leaves room for narration. If playback is arriving in iPadCast but OBS stays silent, reselect the app in the OBS capture source.
 - **Set OBS fader** is an optional adjustment. iPadCast checks the original level before writing, then reads back the result. Retest after applying. **Restore OBS fader** undoes the last adjustment for that selection. A gain increase is limited to 6 dB per step and a final fader value of +6 dB. The app avoids boosting very weak signals or loud backgrounds.
 - **Recording tracks** lists the source's mixer tracks that are also selected for recording in the current OBS profile. **Mixer tracks** means iPadCast could only check the source assignments. Verify Output settings manually for custom outputs. Monitor Only, no assigned tracks and a known mismatch with the recording profile all trigger warnings.
 - Select **Checks off** for any unused source. This stops its checks and leaves OBS settings, filters and mute state alone. The live checks use numerical OBS levels. In OBS mode the microphone and recording are handled by OBS.

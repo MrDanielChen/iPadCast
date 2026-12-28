@@ -2,6 +2,11 @@
 
 ## Recording controls candidate for 0.2.12 (build 22)
 
+Use system menus and disclosure controls throughout. Device, connection
+and language pickers use the macOS menu style. The quality menu groups
+its two pickers inline. Verify the native keyboard behavior, checkmarks,
+label truncation, VoiceOver names and the expanded OBS offset fields.
+
 The expanded panel uses 328–368 pt with a single mode picker. Verify
 the toolbar Record action with live video, a missing input, both sources
 off, a paused mirror and OBS. With the panel hidden or folded, Stop and
