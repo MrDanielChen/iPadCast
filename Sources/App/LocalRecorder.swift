@@ -43,6 +43,7 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var tuned = false
     @Published var matchVolume = true { didSet { stopListening() } }
     @Published private(set) var lastFile: URL?
+    @Published private(set) var earlierMovie: URL?
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
     @Published private(set) var verified: RecordingLevels?
@@ -200,7 +201,8 @@ final class LocalRecorder: ObservableObject {
                 if !granted { complete(.failure(TakeError.permission)); return }
             }
             guard token == id else { return }
-            let capture = TakeSession(plan: plan, feed: feed) { [weak self] event in
+            let log = check == nil ? RecordingDiagnostics(defaults: defaults) : nil
+            let capture = TakeSession(plan: plan, feed: feed, diagnostics: log) { [weak self] event in
                 DispatchQueue.main.async { [weak self] in
                     guard let self, id == self.token else { return }
                     self.handle(event)
@@ -228,11 +230,22 @@ final class LocalRecorder: ObservableObject {
                 step = SoundCheck(source: checking, start: 0).step(at: 0)
             } else {
                 state = .recording
+                verification?.cancel()
+                verifying = false
+                verified = nil
+                lastFile = nil
+                earlierMovie = nil
+                originals = []
+                loudness = nil
+                normalizationFailed = false
+                silent = []
                 example = 0
                 markers = []
                 markerFile = nil
             }
             resetMeters()
+        case .continued(let detail):
+            notice = "Recording switched to a new file. Check for a gap after saving." + " · " + detail
         case .paused(let paused):
             if state != .saving { state = paused ? .paused : .recording }
             if !paused { resetMeters() }
@@ -303,6 +316,11 @@ final class LocalRecorder: ObservableObject {
                 case .storage: notice = "Not enough free space. Choose another folder."
                 default: notice = "Couldn’t save the recording. Check space and folder access."
                 }
+            } else if checking == nil, (error as NSError).domain == AVFoundationErrorDomain {
+                let message = (error as NSError).code == AVError.diskFull.rawValue
+                    ? "Not enough free space. Choose another folder."
+                    : "Recording failed. Check the recording folder."
+                notice = message + " · " + MovieRecovery.diagnostic(error)
             } else { notice = error.localizedDescription }
         case .success(let take):
             if let reason = take.interruption {
@@ -314,10 +332,17 @@ final class LocalRecorder: ObservableObject {
                 case .incomplete: notice = "Recording interrupted. Check the saved portion and available disk space."
                 }
             }
+            if let detail = take.writerDiagnostic {
+                if take.interruption == nil {
+                    notice = "Recording continued in a new file. Check for a gap."
+                }
+                notice += " · " + detail
+            }
             if let url = take.url {
                 loudness = take.loudness
                 normalizationFailed = take.normalizationFailed
                 originals = take.originals
+                earlierMovie = take.earlierMovie
                 silent = take.silent
                 verify(url)
             } else if !cancelCheck && take.interruption == nil {

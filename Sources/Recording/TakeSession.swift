@@ -40,6 +40,8 @@ struct TakeResult {
     var rawMic: [Float] = []
     var report: SoundCheck.Report?
     var originals = [URL]()
+    var earlierMovie: URL?
+    var writerDiagnostic: String?
     var loudness: (integrated: Double, peak: Double)?
     var normalizationFailed = false
     var silent = [SoundSource]()
@@ -51,16 +53,22 @@ struct TakeResult {
 final class TakeSession: @unchecked Sendable {
     enum Event {
         case started, paused(Bool), progress(TakeProgress), finishing, complete(Result<TakeResult, Error>)
+        case continued(String)
     }
 
     private let queue = DispatchQueue(label: "iPadCast.recording", qos: .userInitiated)
     private let feed: RecordingFeed
     let plan: TakePlan
+    private let diagnostics: RecordingDiagnostics?
     private let notify: (Event) -> Void
     private let packetSlots = DispatchSemaphore(value: 128)
     private var timer: DispatchSourceTimer?
     private var activity: NSObjectProtocol?
     private var writer: TakeWriter?
+    private var recovery: MovieRecovery?
+    private var movieBase = 0
+    private var replayMix: [Float]?
+    private var pendingMix: [Float]?
     private var micFile: WaveTrack?
     private var padFile: WaveTrack?
     private var microphone: MicrophoneCapture?
@@ -89,9 +97,11 @@ final class TakeSession: @unchecked Sendable {
     private var cut: (frame: Int, time: Double)?
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
-    init(plan: TakePlan, feed: RecordingFeed, event: @escaping (Event) -> Void) {
+    init(plan: TakePlan, feed: RecordingFeed, diagnostics: RecordingDiagnostics? = nil,
+         event: @escaping (Event) -> Void) {
         self.plan = plan
         self.feed = feed
+        self.diagnostics = diagnostics
         notify = event
         program = plan.normalize && plan.url != nil ? ProgramMeter() : nil
         cadence = VideoCadence(fps: plan.fps)
@@ -125,6 +135,7 @@ final class TakeSession: @unchecked Sendable {
         if plan.mode == .movie && first == nil { throw TakeError.noPicture }
         if let url = plan.url {
             writer = try TakeWriter(url: url, first: first?.image, fps: plan.fps)
+            if first != nil { recovery = MovieRecovery() }
             if plan.keepSources {
                 let parent = url.deletingLastPathComponent()
                 let name = url.deletingPathExtension().lastPathComponent
@@ -175,7 +186,7 @@ final class TakeSession: @unchecked Sendable {
             let samples = try iPadBridge.samples(pcm)
             let start = arrival - origin - Double(pcm.frameLength) / pcm.format.sampleRate
             mixer.iPad?.add(samples, at: start, rtp: rtp, sourceFrames: Int(pcm.frameLength))
-        } catch { interrupt(.audio) }
+        } catch { interrupt(.audio, error: error) }
     }
 
     private func acceptMicrophone(_ buffer: CMSampleBuffer, at time: Double) {
@@ -185,7 +196,7 @@ final class TakeSession: @unchecked Sendable {
             guard time + Double(pcm.frameLength) / pcm.format.sampleRate > origin else { return }
             lastMic = now
             mixer.mic?.add(try micBridge.samples(pcm), at: time - origin)
-        } catch { interrupt(.audio) }
+        } catch { interrupt(.audio, error: error) }
     }
 
     #if CAPTURE_TEST
@@ -193,6 +204,9 @@ final class TakeSession: @unchecked Sendable {
     func inject(_ sample: CMSampleBuffer, at time: Double) {
         queue.async { self.acceptMicrophone(sample, at: time) }
     }
+
+    func injectLateFrame() { queue.async { self.writer?.injectLateFrame = true } }
+    func deferNextAudio() { queue.async { self.writer?.deferNextAudio = true } }
     #endif
 
     func setPaused(_ pause: Bool) {
@@ -216,8 +230,14 @@ final class TakeSession: @unchecked Sendable {
 
     func stop() { queue.async { self.endSegment(stop: true) } }
 
-    private func interrupt(_ reason: TakeResult.Interruption) {
+    private var elapsedFrames: Int {
+        if paused || origin == 0 { return segmentBase }
+        return segmentBase + (cut?.frame ?? max(0, Int((now - origin) * 48_000)))
+    }
+
+    private func interrupt(_ reason: TakeResult.Interruption, error: Error? = nil) {
         guard !completed, !stopping else { return }
+        diagnostics?.record(.interrupted, frames: elapsedFrames, reason: reason, error: error)
         result.interruption = reason
         endSegment(stop: true)
     }
@@ -253,7 +273,7 @@ final class TakeSession: @unchecked Sendable {
         let elapsed = max(0, Int((time - origin) * 48_000))
         if let duration = plan.duration, elapsed >= duration && cut == nil { endSegment(stop: true) }
         if plan.mode == .movie, cut == nil, let generation, let picture = feed.frame, picture.generation == generation {
-            if let frame = cadence.next(at: segmentBase + elapsed, after: videoFrame,
+            if let frame = cadence.next(at: segmentBase + elapsed - movieBase, after: videoFrame,
                                         changed: picture.sequence != sequence),
                try writer?.image(picture.image, at: frame) == true {
                 sequence = picture.sequence
@@ -268,15 +288,26 @@ final class TakeSession: @unchecked Sendable {
         let limit = cut?.frame ?? elapsed
         let ready = closing ? limit : max(0, limit - 9_600)
         if ready - mixer.frame > 96_000 { throw TakeError.timeout }
-        while mixer.frame < ready && (closing || mixer.frame + VoiceStrip.frames <= ready) {
-            if let writer, try !writer.acceptsAudio() {
-                if let cut, time - cut.time > 4 { throw TakeError.timeout }
-                break
+        if let cut, time - cut.time > 4 { throw TakeError.timeout }
+        // Backfill the new part before live audio. These samples already went
+        // to the meter and original WAVs. Respect backpressure on this input too.
+        if let replayMix, let writer {
+            guard try writer.acceptsAudio(), try writer.write(replayMix) else { return }
+            self.replayMix = nil
+        }
+        while pendingMix != nil || (mixer.frame < ready && (closing || mixer.frame + VoiceStrip.frames <= ready)) {
+            if let writer, try !writer.acceptsAudio() { break }
+            // Rendering advances the mixer. Commit this exact block (including
+            // the raw tracks and meter) once, even if append needs a retry.
+            let samples = pendingMix ?? mixer.render(until: cut?.frame ?? .max)
+            if let writer {
+                pendingMix = samples
+                guard try writer.write(samples) else { break }
+                pendingMix = nil
+                recovery?.remember(samples)
             }
-            let samples = mixer.render(until: cut?.frame ?? .max)
             let count = samples.count / 2
             if plan.mode == .checkMic { result.rawMic.append(contentsOf: mixer.rawMic.prefix(count)) }
-            try writer?.write(samples)
             program?.add(samples)
             try micFile?.write(mixer.rawMic, frames: count)
             try padFile?.write(mixer.rawPad, frames: count)
@@ -293,7 +324,7 @@ final class TakeSession: @unchecked Sendable {
                 notify(.progress(TakeProgress(seconds: seconds, reading: reading, capacity: capacity)))
             }
         }
-        if closing, mixer.frame >= limit {
+        if closing, pendingMix == nil, mixer.frame >= limit {
             segmentBase += limit
             cut = nil
             if stopping { finish() }
@@ -306,6 +337,9 @@ final class TakeSession: @unchecked Sendable {
 
     private func releaseInputs() {
         completed = true
+        recovery = nil
+        replayMix = nil
+        pendingMix = nil
         timer?.cancel()
         timer = nil
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
@@ -324,43 +358,110 @@ final class TakeSession: @unchecked Sendable {
             if plan.voice != nil && !micHeard { result.silent.append(.microphone) }
             if plan.iPadDB != nil && !padHeard { result.silent.append(.iPad) }
             let frames = writer.frames
-            writer.finish { [notify, result, program, queue] saved in
+            writer.finish { [self, url = writer.url] saved in
                 // The WAV writer calls back inline. Let it close the file and
                 // keep AVFoundation completion callbacks free of disk work.
-                queue.async {
-                    notify(.complete(saved.map { url in
-                        var copy = result
-                        copy.url = url
-                        if let program {
-                            program.finish()
-                            do {
-                                let output = try MixLoudness(program).save(url, frames: frames)
-                                if let level = output.integrated, let peak = output.truePeak {
-                                    copy.loudness = (level, peak)
-                                }
-                            } catch {
-                                // The verified replacement is atomic. Keep the playable original.
-                                copy.normalizationFailed = true
-                            }
-                        }
-                        return copy
-                    }))
+                queue.async { [self] in
+                    notify(.complete(finalize(saved, at: url, frames: frames)))
                 }
             }
         } else { notify(.complete(.success(result))) }
         writer = nil
     }
 
+    private func finalize(_ saved: Result<URL, Error>, at url: URL, frames: Int) -> Result<TakeResult, Error> {
+        let duration = movieBase + frames
+        switch saved {
+        case .success(let file):
+            result.url = file
+            if let reason = result.interruption {
+                diagnostics?.record(.savedPartial, frames: duration, reason: reason)
+            } else if result.writerDiagnostic != nil {
+                diagnostics?.record(.savedAfterRecovery, frames: duration)
+            }
+        case .failure(let error):
+            // Never overwrite a failed file. Only offer playable fragments.
+            if plan.mode == .movie, MovieRecovery.playableFrames(url) != nil {
+                result.url = url
+            } else if let earlier = result.earlierMovie {
+                result.url = earlier
+                result.earlierMovie = nil
+            } else {
+                diagnostics?.record(.failed, frames: duration, reason: result.interruption, error: error)
+                return .failure(error)
+            }
+            result.interruption = result.interruption ?? .incomplete
+            result.writerDiagnostic = MovieRecovery.diagnostic(error)
+            diagnostics?.record(.savedPartial, frames: duration, reason: result.interruption, error: error)
+        }
+        guard let program else { return .success(result) }
+        // A whole-take gain curve cannot be applied to one part. Keep the
+        // original mix consistent across the split and any surviving fragment.
+        guard result.writerDiagnostic == nil else {
+            result.normalizationFailed = true
+            return .success(result)
+        }
+        program.finish()
+        do {
+            let output = try MixLoudness(program).save(url, frames: frames)
+            if let level = output.integrated, let peak = output.truePeak {
+                result.loudness = (level, peak)
+            }
+        } catch {
+            // The verified replacement is atomic. Keep the playable original.
+            result.normalizationFailed = true
+        }
+        return .success(result)
+    }
+
+    /// A failed AVAssetWriter is terminal. Continue once in a sibling MOV
+    /// without restarting inputs, effects, pause accounting, markers or WAVs.
+    private func continueMovie(_ old: TakeWriter, after error: Error) -> Bool {
+        guard let recovery, !stopping, !paused, cut == nil, old.frames > 0,
+              MovieRecovery.canContinue(error),
+              let picture = feed.frame, picture.generation == generation else { return false }
+        let folder = old.url.deletingLastPathComponent()
+        if let free = TakePlan.freeSpace(folder), free < 150_000_000 { return false }
+        let prefix = MovieRecovery.playableFrames(old.url)
+        let audio = recovery.tail(frames: old.frames - (prefix ?? 0))
+        let name = old.url.deletingPathExtension().lastPathComponent
+        let url = folder.appendingPathComponent(name + " - Part 2.mov")
+        let next: TakeWriter
+        do { next = try TakeWriter(url: url, first: picture.image, fps: plan.fps) }
+        catch {
+            diagnostics?.record(.couldNotContinue, frames: elapsedFrames, error: error)
+            return false
+        }
+
+        // Hold the new picture over any replayed PCM. New video PTS start
+        // at zero in the part, while progress stays on the full timeline.
+        movieBase = old.frames - audio.count / 2
+        replayMix = audio.isEmpty ? nil : audio
+        videoFrame = 0
+        sequence = picture.sequence
+        writer = next
+        self.recovery = nil
+        if prefix != nil { result.earlierMovie = old.url }
+        let detail = MovieRecovery.diagnostic(error)
+        result.writerDiagnostic = detail
+        diagnostics?.record(.continuedInNewFile, frames: elapsedFrames, error: error)
+        notify(.continued(detail))
+        return true
+    }
+
     private func fail(_ error: Error) {
         guard !completed else { return }
-        if let writer, writer.frames > 0 {
+        if let writer, writer.movieFailed, continueMovie(writer, after: error) { return }
+        if let writer, writer.frames > 0 || result.earlierMovie != nil {
             // An error on an optional source file or a slow disk shouldn't
             // discard an otherwise readable movie. Finish at the last write.
-            result.interruption = .incomplete
-            result.originals = []
+            result.interruption = result.interruption ?? .incomplete
+            diagnostics?.record(.interrupted, frames: elapsedFrames, reason: result.interruption, error: error)
+            if !writer.movieFailed { result.originals = [] }
             finish()
             return
         }
+        diagnostics?.record(.failed, frames: elapsedFrames, error: error)
         releaseInputs()
         writer = nil
         notify(.complete(.failure(error)))

@@ -23,9 +23,9 @@ https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
 
 **[下載 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [版本說明](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.10（版本編號 19）適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。在 Finder 按兩下 ZIP 檔案，將 **iPadCast.app** 拖至「應用程式」。鏡像輸出和錄影均毋須安裝 OBS 或開發工具。
+iPadCast 0.2.11（版本編號 20）適用於配備 Apple 晶片、使用 macOS 14 或以上版本的 Mac。在 Finder 按兩下 ZIP 檔案，將 **iPadCast.app** 拖至「應用程式」。鏡像輸出和錄影均毋須安裝 OBS 或開發工具。
 
-如要在視像通話中分享畫面，可下載 [DMG 磁碟映像檔](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.10/iPadCast-VirtualCamera-macOS-arm64.dmg)。將 **iPadCast** 和 **VirtualCamera4Mac** 拖至「應用程式」，然後在每部 Mac 上[啟用攝影機](CAMERA.md)。
+如要在視像通話中分享畫面，可下載 [DMG 磁碟映像檔](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.11/iPadCast-VirtualCamera-macOS-arm64.dmg)。將 **iPadCast** 和 **VirtualCamera4Mac** 拖至「應用程式」，然後在每部 Mac 上[啟用攝影機](CAMERA.md)。
 
 ### 更新 iPadCast
 
@@ -127,6 +127,10 @@ iPadCast 支援第三方 app [VirtualCamera4Mac v0.0.7](https://github.com/m96-c
 5. 按紅色錄影按鈕開始錄影。按 **⌥⌘P** 暫停或繼續，按方形停止按鈕或 **⇧⌘S** 停止並儲存。iPadCast 會檢查首 30 秒的聲音，按一下播放按鈕便可重溫片段。
 
 MOV 只包含 iPad 畫面，使用 H.264 編碼。MOV 和 WAV 均使用 48 kHz、24 位元 PCM 立體聲混音。詳情請參閱[音訊說明](AUDIO.md)。
+
+錄影期間如遇可復原的 MOV 寫入錯誤，iPadCast 會嘗試繼續錄影一次，檔案名稱以 **Part 2.mov** 結尾。按一下「在 Finder 顯示」即可找到可播放的片段。請檢查接駁位置有沒有定格或遺漏畫面。裝置中斷連線或儲存空間不足時，錄影仍會停止。
+
+如要查明中斷原因，請選擇「輔助說明」→「匯出錄影診斷記錄…」。本機會保留最近 20 項異常和復原記錄，包括發生時間、錄影時長、版本、錯誤碼和處理結果。記錄不含影音、檔案路徑或裝置識別碼，亦不會自動上載。在 GitHub 回報問題前，請先檢查打算分享的內容。
 
 ## 配合 OBS 錄影
 

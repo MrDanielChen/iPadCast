@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var engine: Engine?
@@ -24,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct IPadCastApp: App {
+    private static let repository = URL(string: "https://github.com/MrDanielChen/iPadCast")!
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var engine: Engine
     @StateObject private var recorder: LocalRecorder
@@ -44,6 +46,31 @@ struct IPadCastApp: App {
     private func mark(_ kind: OBSMarkKind) {
         if recorder.recording { recorder.mark(kind) }
         else { obs.mark(kind) }
+    }
+
+    private func exportRecordingLog() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.plainText]
+        panel.nameFieldStringValue = "iPadCast-Diagnostics.txt"
+        panel.canCreateDirectories = true
+        panel.prompt = loc("Export")
+        panel.message = loc("The log contains no audio, video, or personal file paths. iPadCast saves it only where you choose.")
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+
+        let report = RecordingDiagnostics.report()
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try report.write(to: url, atomically: true, encoding: .utf8)
+                }.value
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = loc("Couldn’t save the diagnostic log.")
+                alert.informativeText = loc("Check the available space or choose another folder.")
+                alert.addButton(withTitle: loc("Close"))
+                alert.runModal()
+            }
+        }
     }
 
     var body: some Scene {
@@ -134,6 +161,14 @@ struct IPadCastApp: App {
                 Button(loc("Mark Slip")) { mark(.mistake) }
                     .keyboardShortcut("3", modifiers: [.command, .option])
                     .disabled(!canMark)
+            }
+            CommandGroup(replacing: .help) {
+                Button(loc("Export Recording Diagnostic Log…")) { exportRecordingLog() }
+                Divider()
+                Button(loc("Star iPadCast on GitHub")) { NSWorkspace.shared.open(Self.repository) }
+                Button(loc("View or Report Issues on GitHub")) {
+                    NSWorkspace.shared.open(Self.repository.appendingPathComponent("issues"))
+                }
             }
         }
 

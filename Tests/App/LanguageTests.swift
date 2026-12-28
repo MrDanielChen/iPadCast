@@ -54,6 +54,12 @@ import Foundation
             }
             precondition(loc.nativeName("zh-HK") == rows["English"]?[1])
             precondition(loc.nativeName("zh-Hans") == rows["English"]?[2])
+            let export = loc("Export Recording Diagnostic Log…")
+            precondition(export.hasPrefix(loc("Export")) && export.hasSuffix("…"))
+            let star = loc("Star iPadCast on GitHub")
+            let issues = loc("View or Report Issues on GitHub")
+            precondition(star.contains("iPadCast") && star.contains("GitHub") && issues.contains("GitHub"))
+            precondition(star != issues && !star.hasSuffix("…") && !issues.hasSuffix("…"))
             func expected(_ key: String) -> String { rows[key]![index] }
             let example = expected("Example {}").replacingOccurrences(of: "{}", with: "17")
             let retry = expected("Retrying in {}s").replacingOccurrences(of: "{}", with: "15")
@@ -61,6 +67,12 @@ import Foundation
             precondition(loc("Slip · CSV only · OBS rejected the chapter") ==
                          [expected("Slip"), expected("CSV only"), expected("OBS rejected the chapter")].joined(separator: " · "))
             precondition(loc("OBS timed out · Retrying in 15s") == expected("OBS timed out") + " · " + retry)
+            for message in ["Recording switched to a new file. Check for a gap after saving.",
+                            "Recording continued in a new file. Check for a gap.",
+                            "Recording failed. Check the recording folder."] {
+                let detail = " · AVFoundation -11800 (OSStatus -16364)"
+                precondition(loc(message + detail) == expected(message) + detail)
+            }
             precondition(loc("Example external") == "Example external" && loc("HEVC") == "HEVC")
         }
         loc.choice = "auto"

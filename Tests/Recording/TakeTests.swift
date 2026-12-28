@@ -64,6 +64,7 @@ import AVFoundation
         let session = TakeSession(plan: plan, feed: feed) { event in
             switch event {
             case .started: started.signal()
+            case .continued: fatalError("Unexpected movie recovery")
             case .paused: transition.signal()
             case .progress(let sample):
                 if (sample.reading.mic?.peak ?? -100) > -30 { hasMic = true }
@@ -120,25 +121,7 @@ import AVFoundation
         let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(desc[0])!.pointee
         precondition(asbd.mFormatID == kAudioFormatLinearPCM && asbd.mSampleRate == rate)
         precondition(asbd.mChannelsPerFrame == 2 && asbd.mBitsPerChannel == 24)
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: sound[0], outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: true,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsNonInterleaved: false
-        ])
-        reader.add(output)
-        precondition(reader.startReading())
-        var audio = [Float]()
-        while let sample = output.copyNextSampleBuffer() {
-            let block = CMSampleBufferGetDataBuffer(sample)!
-            let bytes = CMBlockBufferGetDataLength(block)
-            var chunk = [Float](repeating: 0, count: bytes / 4)
-            let status = chunk.withUnsafeMutableBytes {
-                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: $0.baseAddress!)
-            }
-            precondition(status == noErr)
-            audio += chunk
-        }
-        precondition(reader.status == .completed)
+        let audio = try readMix(asset, sound[0])
         func amplitude(_ hz: Double, _ channel: Int, _ start: Int) -> Double {
             var x = 0.0, y = 0.0
             for i in start..<(start + 14_400) {
@@ -158,26 +141,148 @@ import AVFoundation
         }
         let tracks = try await asset.loadTracks(withMediaType: .video)
         precondition(tracks.count == (video ? 1 : 0))
-        if video {
-            let picture = try AVAssetReader(asset: asset)
-            let frames = AVAssetReaderTrackOutput(track: tracks[0], outputSettings: [
-                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-            ])
-            picture.add(frames)
-            precondition(picture.startReading())
-            var blue = false, red = false
-            while let sample = frames.copyNextSampleBuffer() {
-                let pixel = CMSampleBufferGetImageBuffer(sample)!
-                precondition(CVPixelBufferGetWidth(pixel) == 320 && CVPixelBufferGetHeight(pixel) == 180)
-                CVPixelBufferLockBaseAddress(pixel, .readOnly)
-                let center = CVPixelBufferGetBaseAddress(pixel)!.advanced(by: CVPixelBufferGetBytesPerRow(pixel)*90 + 4*160)
-                let color = center.assumingMemoryBound(to: UInt8.self)
-                if color[0] > 140 && color[2] < 100 { blue = true }
-                if color[2] > 140 && color[0] < 100 { red = true }
-                CVPixelBufferUnlockBaseAddress(pixel, .readOnly)
+        if video { try checkPicture(asset, tracks[0]) }
+    }
+
+    static func readMix(_ asset: AVAsset, _ sound: AVAssetTrack) throws -> [Float] {
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: sound, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsNonInterleaved: false
+        ])
+        reader.add(output)
+        precondition(reader.startReading())
+        var audio = [Float]()
+        while let sample = output.copyNextSampleBuffer() {
+            let block = CMSampleBufferGetDataBuffer(sample)!
+            let bytes = CMBlockBufferGetDataLength(block)
+            var chunk = [Float](repeating: 0, count: bytes / 4)
+            let status = chunk.withUnsafeMutableBytes {
+                CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: $0.baseAddress!)
             }
-            precondition(picture.status == .completed && red && blue)
+            precondition(status == noErr)
+            audio += chunk
         }
+        precondition(reader.status == .completed)
+        return audio
+    }
+
+    static func checkPicture(_ asset: AVAsset, _ track: AVAssetTrack) throws {
+        let picture = try AVAssetReader(asset: asset)
+        let frames = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ])
+        picture.add(frames)
+        precondition(picture.startReading())
+        var blue = false, red = false
+        while let sample = frames.copyNextSampleBuffer() {
+            let pixel = CMSampleBufferGetImageBuffer(sample)!
+            precondition(CVPixelBufferGetWidth(pixel) == 320 && CVPixelBufferGetHeight(pixel) == 180)
+            CVPixelBufferLockBaseAddress(pixel, .readOnly)
+            let center = CVPixelBufferGetBaseAddress(pixel)!.advanced(by: CVPixelBufferGetBytesPerRow(pixel)*90 + 4*160)
+            let color = center.assumingMemoryBound(to: UInt8.self)
+            if color[0] > 140 && color[2] < 100 { blue = true }
+            if color[2] > 140 && color[0] < 100 { red = true }
+            CVPixelBufferUnlockBaseAddress(pixel, .readOnly)
+        }
+        precondition(picture.status == .completed && red && blue)
+    }
+
+    static func interruptedMovie(_ folder: URL) async throws {
+        let disk = NSError(domain: AVFoundationErrorDomain, code: AVError.diskFull.rawValue)
+        precondition(!MovieRecovery.canContinue(disk))
+        let io = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOSPC))
+        let wrapped = NSError(domain: AVFoundationErrorDomain, code: AVError.unknown.rawValue,
+                              userInfo: [NSUnderlyingErrorKey: io, NSFilePathErrorKey: "private-path"])
+        precondition(!MovieRecovery.canContinue(wrapped))
+        let nested = NSError(domain: AVFoundationErrorDomain, code: AVError.unknown.rawValue,
+                             userInfo: [NSUnderlyingErrorKey: wrapped])
+        precondition(!MovieRecovery.canContinue(nested))
+        precondition(!MovieRecovery.diagnostic(wrapped).contains("private-path"))
+
+        let suite = "iPadCast.Test.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let log = RecordingDiagnostics(defaults: defaults)
+        precondition(RecordingDiagnostics.report(defaults: defaults).contains("No recording incidents"))
+        let privateError = NSError(domain: "secret-device-id", code: -9, userInfo: [
+            NSLocalizedDescriptionKey: "pairing-code", NSUnderlyingErrorKey: wrapped
+        ])
+        for i in 0...20 {
+            log.record(.interrupted, frames: (i + 1) * 48_000, reason: .storage, error: privateError)
+        }
+        let history = RecordingDiagnostics.report(defaults: defaults)
+        precondition(history.components(separatedBy: "outcome=").count == 21)
+        precondition(!history.contains("elapsed_ms=1000 |") && history.contains("elapsed_ms=21000 |"))
+        precondition(history.contains("reason=storage") && history.contains("Error -9 (AVFoundation -11800)"))
+        for key in ["pairing-code", "secret-device-id", "private-path"] { precondition(!history.contains(key)) }
+        defaults.removePersistentDomain(forName: suite)
+
+        let url = folder.appendingPathComponent("interrupted.mov")
+        var dry = VoiceSettings()
+        dry.bypass()
+        let plan = TakePlan(mode: .movie, url: url, voice: dry, keepSources: true, normalize: true)
+        let feed = RecordingFeed()
+        let blue = image(320, 180), red = image(320, 180, red: true)
+        feed.show(blue)
+        let started = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
+        var saved: Result<TakeResult, Error>?
+        var resumes = 0, progress = 0.0
+        let session = TakeSession(plan: plan, feed: feed, diagnostics: log) { event in
+            switch event {
+            case .started: started.signal()
+            case .progress(let p):
+                precondition(p.seconds >= progress)
+                progress = p.seconds
+            case .continued(let detail):
+                precondition(detail.hasPrefix("AVFoundation "))
+                resumes += 1
+            case .complete(let value):
+                saved = value
+                finished.signal()
+            default: break
+            }
+        }
+        session.start()
+        precondition(started.wait(timeout: .now() + 10) == .success)
+        let start = ProcessInfo.processInfo.systemUptime
+        for i in 0..<810 {
+            let time = start + Double(i) / 100
+            session.inject(microphone(i * 480), at: time)
+            if i == 100 { feed.show(red) }
+            if i == 205 || i == 775 { session.deferNextAudio() }
+            if i == 650 { session.injectLateFrame(); feed.show(red) }
+            if i == 745 { feed.show(blue) }
+            let remaining = time + 0.01 - ProcessInfo.processInfo.systemUptime
+            if remaining > 0 { try await Task.sleep(nanoseconds: UInt64(remaining * 1e9)) }
+        }
+        session.stop()
+        precondition(finished.wait(timeout: .now() + 10) == .success)
+        let take = try saved!.get()
+        precondition(resumes == 1 && progress > 8 && take.interruption == nil)
+        precondition(take.earlierMovie == url && take.url?.lastPathComponent == "interrupted - Part 2.mov")
+        precondition(take.writerDiagnostic != nil && take.loudness == nil && take.normalizationFailed)
+        let report = RecordingDiagnostics.report(defaults: UserDefaults(suiteName: suite)!)
+        precondition(report.contains("outcome=continuedInNewFile") && report.contains("outcome=savedAfterRecovery"))
+        precondition(report.contains("macOS") && report.contains("error=\(take.writerDiagnostic!)"))
+        precondition(!report.contains(folder.path) && !report.contains(url.lastPathComponent))
+        print("Local diagnostics preserved timing, recovery and error codes without recording paths or device details.")
+        let mic = try AVAudioFile(forReading: take.originals[0])
+        let raw = AVAudioPCMBuffer(pcmFormat: mic.processingFormat, frameCapacity: UInt32(mic.length))!
+        try mic.read(into: raw)
+        var mix = [Float]()
+        for part in [url, take.url!] {
+            let asset = AVURLAsset(url: part)
+            let audio = try await asset.loadTracks(withMediaType: .audio)
+            let video = try await asset.loadTracks(withMediaType: .video)
+            try checkPicture(asset, video[0])
+            mix += try readMix(asset, audio[0])
+        }
+        precondition(mix.count == Int(raw.frameLength) * 2)
+        for i in 0..<Int(raw.frameLength) {
+            precondition(abs(mix[i * 2] - raw.floatChannelData![0][i]) < 0.00001)
+        }
+        print("Continued after writer failure, both movies decoded and \(raw.frameLength) mixed frames matched the mic.")
     }
 
     static func mastering(_ folder: URL) throws {
@@ -343,6 +448,7 @@ import AVFoundation
         precondition(check.rawMic.count == 336_000 && check.url == nil && check.report?.advice == .low)
         print("Seven-second in-memory microphone check passed without a device.")
         try mastering(folder)
+        try await interruptedMovie(folder)
         try await controller(folder)
     }
 }

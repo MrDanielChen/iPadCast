@@ -1,37 +1,58 @@
 import SwiftUI
 
-/// The toolbar and inspector report the same confirmed state. A disconnected
-/// controller can estimate marker times, but it can't say OBS is recording.
+private extension OBSController {
+    var elapsedTime: String {
+        let s = Int(max(0, elapsed))
+        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+    }
+}
+
+/// Only confirmed recording gets a red dot. A disconnected OBS controller
+/// can estimate marker times without knowing whether capture is still live.
 struct RecordingStatus: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var obs: OBSController
     @EnvironmentObject private var loc: Language
 
-    var showElapsed = true
+    var prominent = false
 
     var body: some View {
-        HStack(spacing: 6) {
-            if obs.estimated {
-                Label(loc("Estimated"), systemImage: "clock.badge.exclamationmark")
-            } else if obs.localTimer {
-                Label(loc("Timer Only"), systemImage: "timer")
-            } else if recorder.recording ? recorder.paused : obs.paused {
-                Label(loc("Paused"), systemImage: "pause.fill")
-            } else if recorder.recording || obs.recording {
-                Label {
-                    Text(loc("Recording"))
-                } icon: {
-                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
+        if obs.localTimer {
+            VStack(alignment: .leading, spacing: 2) {
+                Label(obs.estimated ? loc("Estimated") : loc("Timer Only"),
+                      systemImage: obs.estimated ? "clock.badge.exclamationmark" : "timer")
+                    .labelStyle(.titleAndIcon)
+                    .font(.callout.weight(.semibold))
+                if prominent {
+                    Text(verbatim: obs.elapsedTime)
+                        .font(.largeTitle.weight(.medium).monospacedDigit())
+                        .lineLimit(1)
+                        .accessibilityLabel(loc("Elapsed time"))
+                        .accessibilityValue(obs.elapsedTime)
                 }
             }
-            if showElapsed && recorder.recording {
-                Text(verbatim: recorder.time).monospacedDigit()
-                    .accessibilityLabel(loc("Elapsed time"))
-                    .accessibilityValue(recorder.time)
+        } else if recorder.recording || obs.recording {
+            let paused = recorder.recording ? recorder.paused : obs.paused
+            let time = recorder.recording ? recorder.time : obs.elapsedTime
+            let state = paused ? loc("Paused") : loc("Recording")
+            let size: CGFloat = prominent ? 12 : 8
+            HStack(spacing: prominent ? 9 : 6) {
+                if paused {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: size, weight: .bold))
+                        .frame(width: size)
+                } else {
+                    Circle().fill(.red).frame(width: size, height: size)
+                }
+                Text(verbatim: time)
+                    .font(prominent ? .largeTitle.weight(.medium) : .callout.weight(.semibold))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(state)
+            .accessibilityValue(time)
+            .help(state)
         }
-        .labelStyle(.titleAndIcon)
-        .font(.callout.weight(.semibold))
     }
 }
 
@@ -133,10 +154,7 @@ struct RecordingView: View {
     private var header: some View {
         HStack(spacing: 8) {
             if obs.active || recorder.recording {
-                VStack(alignment: .leading, spacing: 2) {
-                    RecordingStatus(showElapsed: false).accessibilityAddTraits(.isHeader)
-                    clock
-                }
+                RecordingStatus(prominent: true).accessibilityAddTraits(.isHeader)
             } else {
                 Text(external ? loc("OBS & Timer") : recorder.movie ? loc("iPad video") : loc("Audio only"))
                     .font(.headline)
@@ -279,9 +297,9 @@ struct RecordingView: View {
                 Text(feedback).supportingText()
             }
             if !obs.active && obs.elapsed > 0 {
-                Text(verbatim: time).monospacedDigit()
+                Text(verbatim: obs.elapsedTime).monospacedDigit()
                     .accessibilityLabel(loc("Elapsed time"))
-                    .accessibilityValue(time)
+                    .accessibilityValue(obs.elapsedTime)
             }
         }
     }
@@ -295,20 +313,6 @@ struct RecordingView: View {
         if obs.paused && obs.recording { return loc("Resume recording to mark") }
         if engine.testing && obs.connected && !obs.recording { return loc("Exit the test card to start recording.") }
         return nil
-    }
-
-    private var clock: some View {
-        Text(verbatim: time)
-            .font(.largeTitle.weight(.medium).monospacedDigit())
-            .lineLimit(1)
-            .accessibilityLabel(loc("Elapsed time"))
-            .accessibilityValue(time)
-    }
-
-    private var time: String {
-        if !external { return recorder.time }
-        let s = Int(max(0, obs.elapsed))
-        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
 
     @ViewBuilder private var transportActions: some View {

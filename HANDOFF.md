@@ -1,5 +1,25 @@
 # iPadCast handoff
 
+## Recording recovery in 0.2.11 (build 20)
+
+The generic error in #4 does not identify the cause. An out-of-order
+test frame reproduces an AVFoundation -11800 failure. A failed writer
+cannot finish normally. Check the actual fragment tracks before offering
+the first file, continue in a new file once, and backfill up to six
+seconds of mixed PCM. Never replay raw WAV writes, counters or meters.
+The image can freeze at the join. Skip whole-take normalization after a
+split. Storage, permission and input failures must still stop the take.
+
+TakeTests exercises a real writer failure and a blocked audio input.
+Decode both parts and compare the PCM with the original mic track when
+changing timing. Keep fault injection behind CAPTURE_TEST. The local log
+keeps the last 20 incident events. Only export known fields and numeric
+codes. Never include NSError descriptions, arbitrary domains or userInfo.
+
+The inspector and compact status share one dot and elapsed time. A
+paused take has a pause glyph. Keep estimated OBS time and timer-only
+mode distinct from active capture. Test all three languages in both sizes.
+
 ## Sparkle updates in 0.2.10 (build 19)
 
 A running 0.2.9 can only prepare the verified ZIP in Finder. Replace it

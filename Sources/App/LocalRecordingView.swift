@@ -75,7 +75,7 @@ struct LocalRecordingView: View {
 
     private var notice: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(loc(recorder.notice), systemImage: "exclamationmark.triangle")
+            Label(loc(recorder.notice).replacingOccurrences(of: " · ", with: "\n"), systemImage: "exclamationmark.triangle")
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             if recorder.permissionDenied {
                 Button(loc("Open microphone settings")) {
@@ -376,11 +376,12 @@ struct LocalRecordingView: View {
                       " · " + loc("No sound detected. Check the input."), systemImage: "exclamationmark.triangle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
+            if recorder.earlierMovie != nil { caption(loc("Show in Finder selects both video files.")) }
             if !recorder.originals.isEmpty { caption(loc("Original WAVs saved beside the mix.")) }
             HStack {
                 SymbolButton(loc("Play"), "play.fill") { recorder.stopListening(); replay = true }
                 SymbolButton(loc("Show in Finder"), "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([url] + recorder.originals)
+                    NSWorkspace.shared.activateFileViewerSelecting([url, recorder.earlierMovie].compactMap { $0 } + recorder.originals)
                 }
             }.buttonStyle(.link)
         }

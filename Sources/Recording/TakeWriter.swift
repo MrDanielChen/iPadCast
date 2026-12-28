@@ -55,6 +55,14 @@ final class TakeWriter {
     private(set) var frames = 0
     private var lastImageTime: CMTime = .invalid
     let url: URL
+    var movieFailed: Bool { movie?.status == .failed }
+
+    #if CAPTURE_TEST
+    // Bypass the normal monotonic timestamp guard to exercise a terminal
+    // AVAssetWriter error with real on-disk fragments.
+    var injectLateFrame = false
+    var deferNextAudio = false
+    #endif
 
     init(url: URL, first: CVPixelBuffer?, fps: Int32) throws {
         self.url = url
@@ -72,7 +80,7 @@ final class TakeWriter {
 
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         movie = writer
-        writer.movieFragmentInterval = CMTime(value: 5, timescale: 1)
+        writer.movieFragmentInterval = CMTime(value: Int64(MovieRecovery.fragmentSeconds), timescale: 1)
         let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: WaveTrack.format(2),
                                        sourceFormatHint: stereo.formatDescription)
         sound.expectsMediaDataInRealTime = true
@@ -137,7 +145,18 @@ final class TakeWriter {
         guard movie.status == .writing else { throw movie.error ?? TakeError.videoOutput }
         let time = CMTime(value: Int64(frame), timescale: 48_000)
         guard !lastImageTime.isValid || time > lastImageTime, video.isReadyForMoreMediaData else { return false }
-        guard adaptor.append(try fitted(image), withPresentationTime: time) else {
+        let pixel = try fitted(image)
+        // Fitting a rotated picture can take long enough for readiness to change.
+        guard video.isReadyForMoreMediaData else { return false }
+        #if CAPTURE_TEST
+        if injectLateFrame {
+            injectLateFrame = false
+            return adaptor.append(pixel, withPresentationTime: .zero)
+        }
+        #endif
+        guard adaptor.append(pixel, withPresentationTime: time) else {
+            // Bound retries if the encoder never accepts another picture.
+            if movie.status == .writing && movie.error == nil && (time - lastImageTime).seconds < 2 { return false }
             throw movie.error ?? TakeError.videoOutput
         }
         lastImageTime = time
@@ -150,12 +169,15 @@ final class TakeWriter {
         return audio.isReadyForMoreMediaData
     }
 
-    func write(_ samples: [Float]) throws {
+    func write(_ samples: [Float]) throws -> Bool {
         let count = samples.count / 2
-        guard count > 0 else { return }
+        guard count > 0 else { return true }
         if let wave {
             try wave.write(samples, frames: count)
         } else if let movie, let audio {
+            #if CAPTURE_TEST
+            if deferNextAudio { deferNextAudio = false; return false }
+            #endif
             let bytes = samples.count * MemoryLayout<Float>.size
             var storage: CMBlockBuffer?
             guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes,
@@ -175,9 +197,14 @@ final class TakeWriter {
                     sampleCount: count, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
                     sampleSizeEntryCount: 1, sampleSizeArray: &stride, sampleBufferOut: &buffer) == noErr,
                   let buffer else { throw TakeError.audioOutput }
-            guard audio.append(buffer) else { throw movie.error ?? TakeError.audioOutput }
+            guard audio.isReadyForMoreMediaData else { return false }
+            guard audio.append(buffer) else {
+                if movie.status == .writing && movie.error == nil { return false }
+                throw movie.error ?? TakeError.audioOutput
+            }
         } else { throw TakeError.saving }
         frames += count
+        return true
     }
 
     func finish(_ completion: @escaping (Result<URL, Error>) -> Void) {

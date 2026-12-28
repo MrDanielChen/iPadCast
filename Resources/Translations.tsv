@@ -70,6 +70,13 @@ OBS accepted the audio offset	OBS 已套用聲畫同步設定	OBS 已应用音�
 OBS could not set the audio offset	未能更改 OBS 的聲畫同步設定	OBS 无法设置音频偏移量
 English	繁體中文（香港）	简体中文
 Settings…	設定…	设置…
+Export Recording Diagnostic Log…	匯出錄影診斷記錄…	导出录制诊断日志…
+Export	匯出	导出
+The log contains no audio, video, or personal file paths. iPadCast saves it only where you choose.	記錄不含音訊、影片或個人檔案路徑。iPadCast 只會將記錄儲存到你選擇的位置。	日志不含音频、视频或个人文件路径。iPadCast 只将日志保存到你选择的位置。
+Couldn’t save the diagnostic log.	未能儲存診斷記錄。	无法保存诊断日志。
+Check the available space or choose another folder.	請檢查可用空間，或選擇其他資料夾。	请检查可用空间或选择其他文件夹。
+Star iPadCast on GitHub	在 GitHub 為 iPadCast 加星	在 GitHub 上给 iPadCast 加星
+View or Report Issues on GitHub	在 GitHub 查看或回報問題	在 GitHub 上查看或反馈问题
 Check for Updates…	檢查更新…	检查更新…
 Check for Updates	檢查更新	检查更新
 Checking for updates…	正在檢查更新…	正在检查更新…
@@ -322,6 +329,10 @@ Volume	音量	音量
 iPad disconnected. Recording stopped.	iPad 已斷線，已停止錄製。	iPad 已断开，已停止录制。
 iPad video	iPad 畫面	iPad 画面
 Recording interrupted. Check the saved portion and available disk space.	錄製中斷。請檢查已儲存的部分和磁碟空間。	录制中断。请检查已保存的部分和磁盘空间。
+Recording switched to a new file. Check for a gap after saving.	已切換檔案，錄影仍在繼續。儲存後請檢查銜接處。	已切换文件，录制仍在继续。保存后请检查衔接处。
+Recording continued in a new file. Check for a gap.	已轉用新檔案完成錄影，請檢查銜接處的畫面和聲音。	已换用新文件完成录制，请检查衔接处的画面和声音。
+Recording failed. Check the recording folder.	錄製失敗。請檢查儲存位置。	录制失败。请检查录制文件夹。
+Show in Finder selects both video files.	按「在 Finder 顯示」可選取兩個影片檔案。	点按“在访达中显示”可选中两个视频文件。
 Normalize mix to −16 LUFS	將混音響度調至 −16 LUFS	将混音响度调整至 −16 LUFS
 Limits true peaks to −1 dBTP. Separate WAVs keep their original levels.	真峰值上限為 −1 dBTP。另存的 WAV 檔案會保留原有電平。	真峰值上限为 −1 dBTP。单独保存的 WAV 文件保留原始电平。
 Saved the original mix. Loudness adjustment could not finish.	已儲存原來的混音。未能完成響度調整。	已保存原始混音。未能完成响度调整。

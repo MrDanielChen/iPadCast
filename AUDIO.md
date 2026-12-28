@@ -32,6 +32,8 @@ The recorder writes 48 kHz, 24-bit PCM. Each stereo stream uses about 1.04 GB pe
 
 The recorder samples the current decoded picture and aligns both audio inputs to a monotonic sample timeline. It commits audio about 200 ms behind the live edge to absorb short bursts without moving the saved audio timestamps. RTP gaps preserve missing time. A new segment on resume excludes paused time. The MOV keeps its initial canvas if the iPad rotates. A source disconnect ends the take. Stop normally so the writer can finish its header.
 
+If the video writer fails during capture, iPadCast can continue once in a **Part 2.mov** file. Keep recording until you want to stop. **Show in Finder** selects both movies if the first has a playable portion. Check the join for missing or frozen video. iPadCast keeps up to six seconds of mixed audio in memory to restore sound from the unfinished fragment. When editing, align the second file to the end of the first file’s audio. The timer, markers and separate WAVs continue across the split. Split recordings keep the original mix levels. If recording stops, note the error codes shown in the inspector.
+
 After saving, iPadCast checks up to the first 30 seconds of the mix for silent, clipped, low or unusually brief signals. It separately flags an enabled input that never registered sound during capture. **Verify Recording…** also checks a file you choose. A successful signal check does not establish intelligibility, sync or absence of room echo. Listen to confirm those.
 
 ## Optional OBS routing
