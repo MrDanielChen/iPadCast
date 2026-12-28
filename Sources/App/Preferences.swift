@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct Preferences: View {
-    static let windowSize = CGSize(width: 500, height: 348)
+    static let windowSize = CGSize(width: 500, height: 324)
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
@@ -217,9 +217,9 @@ struct Preferences: View {
             }
         case .failed:
             Button(loc("View Release on GitHub")) { openURL(UpdateChecker.latestPage) }.buttonStyle(.link)
-            SymbolButton(loc("Try Again"), "arrow.clockwise") { Task { await updates.check() } }
+            Button(loc("Try Again")) { Task { await updates.check() } }
         case .idle, .upToDate:
-            SymbolButton(loc("Check for Updates"), "arrow.clockwise") { Task { await updates.check() } }
+            Button(loc("Check for Updates")) { Task { await updates.check() } }
         }
     }
 

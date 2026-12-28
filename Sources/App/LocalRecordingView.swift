@@ -180,8 +180,7 @@ struct LocalRecordingView: View {
                 Text(loc("Mic off")).tag(MicDevice.off)
                 Text(loc("System default")).tag(MicDevice.system)
                 if !recorder.micAvailable {
-                    Text(recorder.discoveredDevices ? loc("Device unavailable") : loc("Checking devices…"))
-                        .tag(recorder.deviceID)
+                    Text(loc("Choose a Microphone")).tag(recorder.deviceID)
                 }
                 ForEach(recorder.devices) { device in Text(verbatim: device.name).tag(device.id) }
             }

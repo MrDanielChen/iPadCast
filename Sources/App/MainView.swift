@@ -10,6 +10,18 @@ extension Scene {
     }
 }
 
+extension MirrorPresentation {
+    /// The toolbar shortcut is for a live, local video take. Mode changes
+    /// and device selection stay in the inspector and never start capture.
+    @MainActor func offersVideoRecording(engine: Engine, recorder: LocalRecorder,
+                                         obs: OBSController, external: Bool) -> Bool {
+        guard !hidesControls, !showsInspector, !external, !obs.active, !obs.busy,
+              !obs.connected, !obs.connecting, !recorder.active, recorder.movie,
+              !engine.testing, engine.canSharePicture, !engine.metrics.stale else { return false }
+        return recorder.micAvailable && (recorder.hasMic || recorder.includePad)
+    }
+}
+
 struct MainView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var recorder: LocalRecorder
@@ -32,10 +44,7 @@ struct MainView: View {
             (recorder.checking == .microphone || (!recorder.movie && recorder.recording))
     }
     private var canQuickRecord: Bool {
-        !presentation.showsInspector && !focus && !externalTools && !obs.active && !obs.busy &&
-            !obs.connected && !obs.connecting && !recorder.active && recorder.movie &&
-            engine.active && hasPicture && !engine.testing && !engine.metrics.stale &&
-            recorder.micAvailable && (recorder.hasMic || recorder.includePad)
+        presentation.offersVideoRecording(engine: engine, recorder: recorder, obs: obs, external: externalTools)
     }
 
     private var warning: String? {

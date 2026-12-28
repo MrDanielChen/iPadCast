@@ -46,9 +46,11 @@ struct RecordingSound: View {
                     HStack {
                         Text(loc("Sound")).sectionHeading()
                         Spacer()
-                        SymbolButton(loc("Mic Setup…"), "slider.horizontal.3",
-                                     hint: loc("Microphone, noise reduction, EQ and compressor")) { setup = true }
-                            .disabled(obs.busy || microphone.adjusting || microphone.step != nil)
+                        Button { setup = true } label: {
+                            Label(loc("Mic Setup…"), systemImage: "slider.horizontal.3")
+                        }
+                        .help(loc("Microphone, noise reduction, EQ and compressor"))
+                        .disabled(obs.busy || microphone.adjusting || microphone.step != nil)
                     }
                 }
                 SourceControls(input: microphone, excluding: iPad.name, sync: $microphoneSync)
@@ -130,18 +132,18 @@ private struct SourceControls: View {
                 SoundReadout(input: input)
                 HStack(spacing: 8) {
                     if !obs.active && input.step == nil {
-                        SymbolButton(input.source == .microphone ? loc("Test Mic") : loc("Test iPad"), "waveform") {
-                            obs.startCheck(input)
+                        Button { obs.startCheck(input) } label: {
+                            Label(input.source == .microphone ? loc("Test Mic") : loc("Test iPad"), systemImage: "waveform")
                         }
                         .disabled(!input.available || input.muted || input.adjusting || obs.busy)
                     }
                     Spacer(minLength: 0)
                     Toggle(isOn: $sync.expanded) {
-                        Label(loc("Tracks & Sync"), systemImage: "slider.horizontal.3").labelStyle(.iconOnly)
+                        Label(loc("Tracks & Sync"), systemImage: "slider.horizontal.3")
                     }
                     .toggleStyle(.button)
                     .help(loc("Tracks & Sync"))
-                        .accessibilityLabel(input.title(loc) + " · " + loc("Tracks & Sync"))
+                    .accessibilityLabel(input.title(loc) + " · " + loc("Tracks & Sync"))
                 }
                 if sync.expanded { syncControls }
             }

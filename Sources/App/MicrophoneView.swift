@@ -27,7 +27,7 @@ struct MicrophoneView: View {
                             .accessibilityLabel(loc("Updating microphone settings"))
                     }
                     Button { Task { await load() } } label: {
-                        Label(loc("Reload from OBS"), systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                        Label(loc("Reload from OBS"), systemImage: "arrow.clockwise")
                     }
                     .disabled(working || input.step != nil)
                     .help(loc("Reload from OBS"))

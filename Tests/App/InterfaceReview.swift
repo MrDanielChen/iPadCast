@@ -10,7 +10,9 @@ final class Engine: ObservableObject {
     let mirror = MirrorLayer(feed: RecordingFeed())
     let audio = CastAudio()
     let camera = VirtualCamera(frames: nil)
-    var canSharePicture: Bool { false }
+    var canSharePicture: Bool {
+        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != "iPad paused mirroring."))
+    }
     var name = macName()
     var options = Options(customName: macName())
     let link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
@@ -164,6 +166,9 @@ struct InterfaceReview {
         try await Task.sleep(for: .milliseconds(70))
         presentation.wrappedValue.toggleInspector()
         try await capture("tools")
+        language.choice = "zh-HK"
+        try await capture("tools")
+        language.choice = "en"
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.showsInspector)
         presentation.wrappedValue.toggleRail()
         try await capture("rail")
@@ -184,6 +189,11 @@ struct InterfaceReview {
         shell.active = true
         shell.metrics = Metrics(pictureSize: CGSize(width: 1920, height: 1080), fps: 30, frames: 90)
         try await capture("mirror-compact")
+        language.choice = "zh-HK"
+        window.setContentSize(NSSize(width: 1060, height: 640))
+        try await capture("mirror")
+        window.setContentSize(NSSize(width: 480, height: 390))
+        language.choice = "en"
         recorder.previewTake(.recording)
         try await capture("take-compact")
         window.setContentSize(NSSize(width: 1060, height: 640))
@@ -258,12 +268,20 @@ struct InterfaceReview {
         engine.active = true
         engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
                                  fps: 29.8, mbps: 12.4, frames: 100)
+        checkToolbar()
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
             let panel = RecordingView(draft: .constant(RecordingDraft()), external: .constant(false),
                                       close: {}).environmentObject(local)
             try await render("ready", 328, 366, panel)
+            local.deviceID = "missing-input"
+            try await render("missing-input", 328, 366, panel, dark: true)
+            local.deviceID = MicDevice.off
+            local.includePad = false
+            try await render("no-input", 328, 366, panel)
+            local.includePad = true
+            local.deviceID = MicDevice.system
             local.previewTake(.recording)
             try await render("local", 328, 366, panel, dark: true)
             local.previewTake(.paused)
@@ -330,6 +348,47 @@ struct InterfaceReview {
         try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)))
         try await render("paused", 328, 366, inspector())
         obs.disconnect()
+    }
+
+    private func checkToolbar() {
+        var tools = MirrorPresentation()
+        let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
+        func offered(external: Bool = false) -> Bool {
+            tools.offersVideoRecording(engine: engine, recorder: local, obs: obs, external: external)
+        }
+        precondition(offered() && !offered(external: true))
+        tools.showInspector()
+        precondition(!offered())
+        tools.toggleRail()
+        precondition(offered())
+        tools.toggleControls()
+        precondition(!offered())
+        tools.toggleControls()
+        engine.testing = true
+        precondition(!offered())
+        engine.testing = false
+        engine.metrics.stale = true
+        precondition(!offered())
+        engine.metrics.stale = false
+        engine.status = "iPad paused mirroring."
+        precondition(!offered())
+        engine.status = "Ready to mirror"
+        local.movie = false
+        precondition(!offered())
+        local.movie = true
+        local.deviceID = "missing-input"
+        precondition(!offered())
+        local.deviceID = MicDevice.off
+        local.includePad = false
+        precondition(!offered())
+        local.includePad = true
+        precondition(offered())
+        local.deviceID = MicDevice.system
+        local.previewTake(.recording)
+        precondition(!offered())
+        local.previewTake(.paused)
+        precondition(!offered())
+        print("Verified toolbar actions for live, unavailable, hidden and busy states")
     }
 
     // Use an isolated checker with a simulated release. Exercise both actions
