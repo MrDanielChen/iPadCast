@@ -8,14 +8,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: interface-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   interface:
-    # Check both the fallback material and the native Liquid Glass controls.
+    # Leave the Apple silicon pool to the native build and recording tests.
+    # These SwiftUI fixtures need a window server on both versions of macOS.
     strategy:
       fail-fast: false
       matrix:
         os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}-intel
     timeout-minutes: 10
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
