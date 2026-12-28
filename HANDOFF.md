@@ -1,5 +1,19 @@
 # iPadCast handoff
 
+## Recording sidebar candidate for 0.2.12 (build 21)
+
+Use ⇧⌘R to show or hide both sizes. Fold with the arrow, then select a
+mode to expand without starting a take. During capture, test Pause,
+Resume and all three markers. Confirm the count against the CSV and
+the latest marker tooltip. The blue edge reflects the loudest available
+input on the inspector scale. It stays still with Reduce Motion.
+
+Run the interface review on the Mac. Check 480 × 390, all three
+languages, a live USB mirror, fullscreen and a timer disconnected from
+OBS. Confirm a folded panel does not intercept clicks on the picture or
+lose an uncommitted sync offset. Verify the app with the Mac's actual
+display, mic and Metal device before promoting this build.
+
 ## Recording recovery in 0.2.11 (build 20)
 
 The generic error in #4 does not identify the cause. An out-of-order

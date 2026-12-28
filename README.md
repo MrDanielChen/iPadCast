@@ -115,8 +115,8 @@ stay visible while you scroll. Hiding the tools preserves pending
 connection and audio sync edits for the current session. The iPad, microphone
 and timer icons select the recording mode. Click the arrow at the top right to fold the
 panel into a narrow strip. Select a mode to reopen it. During a recording,
-the strip offers pause, resume and three marker buttons. The number at
-the bottom counts markers. Expand the panel to stop and save.
+the strip offers pause, resume and three marker buttons. The count shows how many markers
+you have added. The blue wave at the bottom follows the input level. Expand the panel to stop and save.
 
 | Action | Shortcut |
 | --- | --- |

@@ -10,6 +10,7 @@ struct RecordingRail: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var obs: OBSController
     @EnvironmentObject private var loc: Language
+    @Environment(\.colorScheme) private var scheme
     @Namespace private var selection
     @Binding var mode: RecordingMode
     let folded: Bool
@@ -40,7 +41,8 @@ struct RecordingRail: View {
             }
             Spacer(minLength: 4)
             if active {
-                let count = recorder.recording ? recorder.markers.count : obs.markers.count
+                let markers = recorder.recording ? recorder.markers : obs.markers
+                let count = markers.count
                 Text(verbatim: String(count))
                     .font(.callout.weight(.semibold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.65)
@@ -49,7 +51,7 @@ struct RecordingRail: View {
                     .contentTransition(.numericText()).smoothChange(count)
                     .accessibilityLabel(loc("Markers"))
                     .accessibilityValue(String(count))
-                    .help(loc("Markers"))
+                    .help(markers.last.map { loc($0.title) + "  " + $0.timecode } ?? loc("Markers"))
             }
             RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
                 .keyboardShortcut(canDismiss ? .cancelAction : nil)
@@ -68,7 +70,8 @@ struct RecordingRail: View {
         .background {
             if selected {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.accentColor.opacity(0.18))
+                    .fill(Color.white.opacity(scheme == .light ? 0.88 : 0.18))
+                    .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                     .overlay(alignment: .trailing) {
                         Capsule().fill(Color.accentColor).frame(width: 3, height: 14)
                     }
@@ -132,5 +135,65 @@ private struct RailButton: View {
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .help(hint.map { title + "  " + $0 } ?? title)
+    }
+}
+
+/// Use the same -60...0 dBFS scale as the inspector. Only the small footer
+/// responds to meter updates. It has no clock, animation loop or audio tap.
+struct RecordingWaterline: View {
+    @EnvironmentObject private var recorder: LocalRecorder
+    @EnvironmentObject private var obs: OBSController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        if !reduceTransparency && contrast != .increased {
+            if reduceMotion || (!recorder.recording && !obs.recording) || recorder.paused || obs.paused {
+                Waterline(level: -60)
+            } else if recorder.recording {
+                Waterline(level: max(recorder.hasMic ? recorder.mic.db ?? -60 : -60,
+                                     recorder.includePad ? recorder.iPad.db ?? -60 : -60))
+            } else {
+                OBSWaterline(mic: obs.microphone, pad: obs.iPadAudio)
+            }
+        }
+    }
+
+    private struct OBSWaterline: View {
+        @ObservedObject var mic: OBSAudioInput
+        @ObservedObject var pad: OBSAudioInput
+
+        var body: some View {
+            Waterline(level: max(mic.available && !mic.muted ? mic.reading.db ?? -60 : -60,
+                                 pad.available && !pad.muted ? pad.reading.db ?? -60 : -60))
+        }
+    }
+
+    private struct Waterline: View {
+        let level: Double
+
+        var body: some View {
+            let amount = min(1, max(0, (level + 60) / 60))
+            Canvas { context, size in
+                let width = size.width
+                let y = size.height - 16 - 28 * CGFloat(amount)
+                var path = Path()
+                path.move(to: CGPoint(x: 0, y: y))
+                path.addCurve(to: CGPoint(x: width, y: y - 1),
+                              control1: CGPoint(x: width * 0.38, y: y + 12),
+                              control2: CGPoint(x: width * 0.61, y: y - 10))
+                path.addLine(to: CGPoint(x: width, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: size.height))
+                path.closeSubpath()
+                let tint = Color(red: 0.21, green: 0.53, blue: 0.76)
+                context.fill(path, with: .linearGradient(Gradient(colors: [tint.opacity(0.22), tint.opacity(0.1)]),
+                                                        startPoint: CGPoint(x: 0, y: y),
+                                                        endPoint: CGPoint(x: 0, y: size.height)))
+            }
+            .frame(height: 52)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }

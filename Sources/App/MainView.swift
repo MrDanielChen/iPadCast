@@ -87,6 +87,9 @@ struct MainView: View {
                 .frame(width: layout.inspectorWidth, alignment: .trailing)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
+                .background(alignment: .bottom) {
+                    if visible { RecordingWaterline() }
+                }
                 .recordingPanel()
                 .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
                 .padding(.vertical, MirrorLayout.inset)
