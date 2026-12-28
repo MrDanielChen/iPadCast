@@ -285,6 +285,37 @@ struct MainView: View {
         return ([loc("iPad video")] + sources.compactMap { $0 }).joined(separator: " · ")
     }
 
+    @ViewBuilder private var recordingAction: some View {
+        if recorder.recording {
+            Button {
+                guard recorder.recording else { return }
+                recorder.stop()
+                presentation.showInspector()
+            } label: {
+                Label(loc("Stop and save"), systemImage: "stop.fill").labelStyle(.titleAndIcon)
+            }
+            .help(loc("Stop and save") + "  ⇧⌘S")
+        } else if canQuickRecord {
+            Button {
+                guard canQuickRecord else { return }
+                recorder.start(fps: engine.options.fps)
+            } label: {
+                Label {
+                    Text(loc("Record"))
+                } icon: {
+                    Image(systemName: "circle.fill").foregroundStyle(.red)
+                }
+                .labelStyle(.titleAndIcon)
+            }
+            .help(recordHint)
+            .accessibilityLabel(loc("Start Recording"))
+            .accessibilityHint(recordHint)
+        } else if recorder.state == .starting || recorder.state == .saving {
+            ProgressView().controlSize(.small)
+                .accessibilityLabel(recorder.state == .saving ? loc("Saving…") : loc("Preparing…"))
+        }
+    }
+
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
            engine.pin.isEmpty, !obs.active, !recorder.active {
@@ -306,42 +337,6 @@ struct MainView: View {
         if (recorder.recording || obs.active) && !presentation.showsInspector && !audioStage {
             ToolbarItem(placement: .status) { RecordingStatus() }
         }
-        if !presentation.showsInspector {
-            if recorder.recording {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        guard recorder.recording else { return }
-                        recorder.stop()
-                        presentation.showInspector()
-                    } label: {
-                        Label(loc("Stop and save"), systemImage: "stop.fill").labelStyle(.titleAndIcon)
-                    }
-                    .help(loc("Stop and save") + "  ⇧⌘S")
-                }
-            } else if canQuickRecord {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        guard canQuickRecord else { return }
-                        recorder.start(fps: engine.options.fps)
-                    } label: {
-                        Label {
-                            Text(loc("Record"))
-                        } icon: {
-                            Image(systemName: "circle.fill").foregroundStyle(.red)
-                        }
-                        .labelStyle(.titleAndIcon)
-                    }
-                    .help(recordHint)
-                    .accessibilityLabel(loc("Start Recording"))
-                    .accessibilityHint(recordHint)
-                }
-            } else if recorder.state == .starting || recorder.state == .saving {
-                ToolbarItem(placement: .status) {
-                    ProgressView().controlSize(.small)
-                        .accessibilityLabel(recorder.state == .saving ? loc("Saving…") : loc("Preparing…"))
-                }
-            }
-        }
         if hasPicture {
             ToolbarItemGroup(placement: .primaryAction) {
                 tool(engine.muted ? loc("Unmute iPad Audio") : loc("Mute iPad Audio"),
@@ -351,7 +346,8 @@ struct MainView: View {
                 }
             }
         }
-        ToolbarItem(placement: .primaryAction) {
+        ToolbarItemGroup(placement: .primaryAction) {
+            if !presentation.showsInspector { recordingAction }
             CameraButton(camera: engine.camera, showingCamera: $presentation.showingCamera, hasPicture: hasPicture)
         }
         ToolbarItemGroup(placement: .primaryAction) {
