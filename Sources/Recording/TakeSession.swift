@@ -18,7 +18,7 @@ struct TakePlan {
         default: return nil
         }
     }
-    var duration: Int? { check.map { ($0 == .microphone ? 7 : 5) * 48_000 } }
+    var duration: Int? { check.map { Int(SoundCheck.seconds(for: $0)) * 48_000 } }
 
     static func freeSpace(_ url: URL) -> Int64? {
         let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]

@@ -28,6 +28,12 @@ extension OBSAudioInput {
     }
 }
 
+/// Every level meter shows the top 60 dB. A peak of −100 is digital silence.
+enum MeterScale {
+    static func fraction(_ db: Double) -> Double { min(1, max(0, (db + 60) / 60)) }
+    static func label(_ db: Double) -> String { db > -100 ? String(format: "%.1f dBFS", db) : "−∞ dBFS" }
+}
+
 struct RecordingSound: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var obs: OBSController
@@ -219,8 +225,7 @@ struct SoundReadout: View {
     @ObservedObject var input: OBSAudioInput
 
     private func level(_ db: Double?) -> String {
-        guard let db else { return loc("No meter") }
-        return db <= -100 ? "−∞ dBFS" : String(format: "%.1f dBFS", db)
+        db.map(MeterScale.label) ?? loc("No meter")
     }
 
     var body: some View {
@@ -229,7 +234,7 @@ struct SoundReadout: View {
             let reading = input.muted ? loc("Muted") : level(db)
             HStack(spacing: 8) {
                 if let db, !input.muted {
-                    ProgressView(value: min(1, max(0, (db + 60) / 60)))
+                    ProgressView(value: MeterScale.fraction(db))
                         .tint(input.reading.hot ? Color.red : Color.accentColor)
                 } else {
                     Spacer(minLength: 0)

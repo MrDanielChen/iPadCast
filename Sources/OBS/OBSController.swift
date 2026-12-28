@@ -148,14 +148,7 @@ final class OBSController: ObservableObject {
     func mark(_ kind: OBSMarkKind) {
         guard active else { message = "Start a recording or timer first"; return }
         guard !paused else { message = "Resume recording to mark"; return }
-        let title: String
-        switch kind {
-        case .example:
-            exampleNumber += 1
-            title = "Example \(exampleNumber)"
-        case .retake: title = "Retake"
-        case .mistake: title = "Slip"
-        }
+        let title = kind.title(numbering: &exampleNumber)
         let marker = OBSMarker(title: title, seconds: max(0, now - started),
                                source: recording ? "OBS" : (fallback ? "Estimated" : "Local"))
         markers.append(marker)

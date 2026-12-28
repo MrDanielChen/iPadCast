@@ -78,6 +78,13 @@ struct SoundCheck {
         var adjustment: Double? = nil
     }
 
+    /// A microphone check starts with a quiet reference for the room.
+    static let roomSeconds = 2.0
+    static let programSeconds = 5.0
+    static func seconds(for source: SoundSource) -> Double {
+        (source == .microphone ? roomSeconds : 0) + programSeconds
+    }
+
     let source: SoundSource
     let start: Double
     private var room = [Double]()
@@ -85,7 +92,7 @@ struct SoundCheck {
     private var lastProgramTime: Double?
     private var interrupted = false
 
-    private var programStart: Double { start + (source == .microphone ? 2 : 0) }
+    private var programStart: Double { start + (source == .microphone ? Self.roomSeconds : 0) }
 
     init(source: SoundSource, start: Double) {
         self.source = source
@@ -95,10 +102,10 @@ struct SoundCheck {
     func step(at now: Double) -> Step? {
         let elapsed = now - start
         guard elapsed >= 0 else { return nil }
-        if source == .microphone && elapsed < 2 {
-            return Step(phase: .room, secondsLeft: Int(ceil(2 - elapsed)))
+        if source == .microphone && elapsed < Self.roomSeconds {
+            return Step(phase: .room, secondsLeft: Int(ceil(Self.roomSeconds - elapsed)))
         }
-        let remaining = programStart + 5 - now
+        let remaining = programStart + Self.programSeconds - now
         guard remaining > 0 else { return nil }
         return Step(phase: source == .microphone ? .speech : .playback, secondsLeft: Int(ceil(remaining)))
     }

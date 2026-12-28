@@ -30,7 +30,7 @@ struct MainView: View {
 
     private var warning: String? {
         if recorder.state == .recording {
-            if (recorder.freeGB ?? 100) < 5 { return loc("Less than 5 GB left on the recording drive") }
+            if (recorder.freeGB ?? 100) < RecordingSpace.warningGB { return loc("Less than 5 GB left on the recording drive") }
             if recorder.hasMic {
                 if recorder.mic.inputHot { return loc("Input at full scale. Lower the mic gain.") }
                 if recorder.mic.hot { return loc("Microphone") + " · " + loc("Near clipping") }
@@ -43,7 +43,7 @@ struct MainView: View {
             if let mic = obs.microphone.warning(loc, engine: engine, recording: true) { return mic }
             if let iPad = obs.iPadAudio.warning(loc, engine: engine, recording: true) { return iPad }
         }
-        if let gb = obs.freeGB, gb < 5 { return loc("Less than 5 GB left on the recording drive") }
+        if let gb = obs.freeGB, gb < RecordingSpace.warningGB { return loc("Less than 5 GB left on the recording drive") }
         if obs.recording && !obs.paused && engine.metrics.stale { return loc("No new frames for 6 seconds") }
         if engine.metrics.errors > 0 && !hasPicture { return loc("Cannot decode video. Try H.264.") }
         return nil

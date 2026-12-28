@@ -133,7 +133,7 @@ struct LocalRecordingView: View {
                     Text("\(step.secondsLeft) s").monospacedDigit()
                     SymbolButton(loc("Cancel"), "xmark.circle", action: recorder.stop).controlSize(.regular)
                 }
-                ProgressView(value: min(recorder.elapsed / (recorder.checking == .microphone ? 7 : 5), 1))
+                ProgressView(value: min(recorder.elapsed / SoundCheck.seconds(for: recorder.checking ?? .iPad), 1))
             }
         case .saving, .starting, .tuning:
             let label = recorder.state == .saving ? loc("Saving…") :
@@ -164,7 +164,7 @@ struct LocalRecordingView: View {
                 Spacer()
                 Text(db(reading.db)).monospacedDigit().foregroundStyle(.supportingLabel)
             }
-            ProgressView(value: min(1, max(0, ((reading.db ?? -60) + 60) / 60)))
+            ProgressView(value: MeterScale.fraction(reading.db ?? -60))
                 .tint(reading.hot || reading.inputHot ? Color.red : Color.accentColor)
                 .accessibilityHidden(true)
             if !recorder.paused && (reading.hot || reading.inputHot || reading.quiet) {
@@ -326,7 +326,7 @@ struct LocalRecordingView: View {
             HStack {
                 caption(format)
                 Spacer(minLength: 2)
-                if let gb = recorder.freeGB, gb >= 5 {
+                if let gb = recorder.freeGB, gb >= RecordingSpace.warningGB {
                     Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit().supportingText()
                         .help(loc("Free space on the recording drive"))
                         .accessibilityLabel(loc("Free space on the recording drive"))
@@ -389,10 +389,7 @@ struct LocalRecordingView: View {
         .sheet(isPresented: $replay) { TakePlayback(url: url) }
     }
 
-    private func db(_ value: Double?) -> String {
-        guard let value, value > -100 else { return "−∞ dBFS" }
-        return String(format: "%.1f dBFS", value)
-    }
+    private func db(_ value: Double?) -> String { MeterScale.label(value ?? -100) }
 
     private func caption(_ text: String) -> some View {
         Text(text).supportingText()

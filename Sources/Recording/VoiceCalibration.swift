@@ -113,7 +113,7 @@ struct VoiceCalibration {
         func unchanged() -> Self {
             Self(settings: existing, output: samples, report: report, adjusted: false)
         }
-        guard samples.count == 7 * 48_000, let room = report.roomLevel,
+        guard samples.count == Int(SoundCheck.seconds(for: .microphone)) * 48_000, let room = report.roomLevel,
               original.voicePower > 0, original.level(0.8) >= -48 else { return unchanged() }
         switch report.advice {
         case .reduceInput, .noMeter, .noSignal, .tooBrief, .noisyRoom: return unchanged()

@@ -6,6 +6,14 @@ import Combine
 final class LocalRecorder: ObservableObject {
     enum State { case idle, starting, recording, pausing, paused, checking, tuning, saving }
     enum Listen { case original, processed }
+    private enum Key {
+        static let device = "localMic"
+        static let style = "localStyle"
+        static let voice = "localVoice"
+        static let iPadDB = "localPadDB"
+        static let normalize = "normalizeMix"
+        static let folder = "localRecordingDirectory"
+    }
 
     private let feed: RecordingFeed
     private let defaults: UserDefaults
@@ -61,20 +69,20 @@ final class LocalRecorder: ObservableObject {
     @Published var keepSources = false
     @Published var normalize = true {
         didSet {
-            defaults.set(normalize, forKey: "normalizeMix")
+            defaults.set(normalize, forKey: Key.normalize)
             if canListen && !active { updateSample() }
         }
     }
     @Published var iPadDB = -6.0 {
         didSet {
-            defaults.set(iPadDB, forKey: "localPadDB")
+            defaults.set(iPadDB, forKey: Key.iPadDB)
             if checkedSource == .iPad { report = nil }
         }
     }
     @Published var deviceID: String {
         didSet {
             guard deviceID != oldValue else { return }
-            defaults.set(deviceID, forKey: "localMic")
+            defaults.set(deviceID, forKey: Key.device)
             clearCheck()
             // A room profile is specific to the signal that was measured.
             if voice.roomSpectrum != nil { voice.roomSpectrum = nil }
@@ -85,7 +93,7 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var style: VoiceStyle
     @Published var voice: VoiceSettings {
         didSet {
-            if let data = try? JSONEncoder().encode(voice) { defaults.set(data, forKey: "localVoice") }
+            if let data = try? JSONEncoder().encode(voice) { defaults.set(data, forKey: Key.voice) }
             if voice != oldValue && !active && checkedSource == .microphone { updateSample() }
         }
     }
@@ -93,15 +101,15 @@ final class LocalRecorder: ObservableObject {
     init(feed: RecordingFeed, defaults: UserDefaults = .standard) {
         self.feed = feed
         self.defaults = defaults
-        deviceID = defaults.string(forKey: "localMic") ?? MicDevice.system
-        let current = VoiceStyle(rawValue: defaults.string(forKey: "localStyle") ?? "") ?? .speech
+        deviceID = defaults.string(forKey: Key.device) ?? MicDevice.system
+        let current = VoiceStyle(rawValue: defaults.string(forKey: Key.style) ?? "") ?? .speech
         style = current
-        voice = defaults.data(forKey: "localVoice").flatMap {
+        voice = defaults.data(forKey: Key.voice).flatMap {
             try? JSONDecoder().decode(VoiceSettings.self, from: $0)
         } ?? current.preset
-        normalize = defaults.object(forKey: "normalizeMix") as? Bool ?? true
-        if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = min(6, max(-36, level)) }
-        folder = defaults.url(forKey: "localRecordingDirectory") ??
+        normalize = defaults.object(forKey: Key.normalize) as? Bool ?? true
+        if let level = defaults.object(forKey: Key.iPadDB) as? Double { iPadDB = min(6, max(-36, level)) }
+        folder = defaults.url(forKey: Key.folder) ??
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/iPadCast", isDirectory: true)
     }
 
@@ -118,10 +126,7 @@ final class LocalRecorder: ObservableObject {
         !hasMic || deviceID == MicDevice.system || devices.contains { $0.id == deviceID }
     }
     var canListen: Bool { !raw.isEmpty && !processed.isEmpty }
-    var time: String {
-        let s = Int(max(0, elapsed))
-        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-    }
+    var time: String { OBSMarker.clock(elapsed) }
 
     // Device discovery and volume queries can block for several frames.
     // Keep the last good values while refreshing. An older scan must never
@@ -154,14 +159,14 @@ final class LocalRecorder: ObservableObject {
         panel.directoryURL = folder
         if panel.runModal() == .OK, let url = panel.url {
             folder = url
-            defaults.set(url, forKey: "localRecordingDirectory")
+            defaults.set(url, forKey: Key.folder)
             refresh()
         }
     }
 
     func select(_ preset: VoiceStyle) {
         style = preset
-        defaults.set(style.rawValue, forKey: "localStyle")
+        defaults.set(style.rawValue, forKey: Key.style)
         clearCheck()
         voice = style.preset
     }
@@ -499,13 +504,7 @@ final class LocalRecorder: ObservableObject {
 
     func mark(_ kind: OBSMarkKind) {
         guard state == .recording else { return }
-        let title: String
-        switch kind {
-        case .example: example += 1; title = "Example \(example)"
-        case .retake: title = "Retake"
-        case .mistake: title = "Slip"
-        }
-        markers.append(OBSMarker(title: title, seconds: elapsed, source: "iPadCast"))
+        markers.append(OBSMarker(title: kind.title(numbering: &example), seconds: elapsed, source: "iPadCast"))
         do { markerFile = try OBSMarker.save(markers, in: folder, file: markerFile) }
         catch { notice = "CSV write failed. Check space and Movies access." }
     }

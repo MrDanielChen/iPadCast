@@ -1,6 +1,19 @@
 import Foundation
 
-enum OBSMarkKind { case example, retake, mistake }
+enum OBSMarkKind {
+    case example, retake, mistake
+
+    /// The English title goes into the CSV and OBS. Examples are numbered per take.
+    func title(numbering examples: inout Int) -> String {
+        switch self {
+        case .example:
+            examples += 1
+            return "Example \(examples)"
+        case .retake: return "Retake"
+        case .mistake: return "Slip"
+        }
+    }
+}
 
 struct OBSMarker: Identifiable {
     let id = UUID()
@@ -11,6 +24,12 @@ struct OBSMarker: Identifiable {
     var timecode: String {
         let ms = Int((seconds * 1_000).rounded())
         return String(format: "%02d:%02d:%02d.%03d", ms / 3_600_000, ms / 60_000 % 60, ms / 1_000 % 60, ms % 1_000)
+    }
+
+    /// Whole seconds for a running clock.
+    static func clock(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds))
+        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
     }
 
     static var defaultDirectory: URL {

@@ -1,10 +1,12 @@
 import SwiftUI
 
 private extension OBSController {
-    var elapsedTime: String {
-        let s = Int(max(0, elapsed))
-        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-    }
+    var elapsedTime: String { OBSMarker.clock(elapsed) }
+}
+
+/// Warn below this much free space. The translated warning names the same amount.
+enum RecordingSpace {
+    static let warningGB = 5.0
 }
 
 /// Only confirmed recording gets a red dot. A disconnected OBS controller
@@ -177,7 +179,7 @@ struct RecordingView: View {
                 .frame(width: 126)
                 .disabled(obs.busy)
             }
-            if let gb = external ? obs.freeGB : recorder.freeGB, gb < 5 {
+            if let gb = external ? obs.freeGB : recorder.freeGB, gb < RecordingSpace.warningGB {
                 freeSpace(gb)
             }
             Button(action: close) {
@@ -198,7 +200,7 @@ struct RecordingView: View {
 
     private func freeSpace(_ gb: Double) -> some View {
         let amount = String(format: "%.1f GB", gb)
-        return Label(amount, systemImage: gb < 5 ? "exclamationmark.triangle" : "internaldrive")
+        return Label(amount, systemImage: gb < RecordingSpace.warningGB ? "exclamationmark.triangle" : "internaldrive")
             .font(.callout.monospacedDigit())
             .help(loc("Free space on the recording drive"))
             .accessibilityLabel(loc("Free space on the recording drive"))
@@ -209,7 +211,7 @@ struct RecordingView: View {
         if obs.connected {
             DisclosureGroup(isExpanded: $showConnection) {
                 HStack {
-                    if let gb = obs.freeGB, gb >= 5 { freeSpace(gb) }
+                    if let gb = obs.freeGB, gb >= RecordingSpace.warningGB { freeSpace(gb) }
                     Spacer(minLength: 0)
                     Button(loc("Disconnect")) { obs.disconnect() }
                         .disabled(obs.busy)

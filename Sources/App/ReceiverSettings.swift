@@ -15,19 +15,27 @@ struct Options: Equatable {
 
     var requestedFormat: String { "\(size.title) · \(fps) fps" }
 
+    private enum Key {
+        static let name = "receiverName"
+        static let policy = "policy"
+        static let height = "height"
+        static let fps = "fps"
+        static let hevc = "hevc"
+    }
+
     static func load() -> Self {
         let d = UserDefaults.standard
-        return Options(customName: d.string(forKey: "receiverName") ?? "", policy: Policy(rawValue: d.string(forKey: "policy") ?? "") ?? .auto,
-                       size: Size(rawValue: Int32(clamping: d.integer(forKey: "height"))) ?? .qhd,
-                       fps: d.integer(forKey: "fps") == 60 ? 60 : 30, hevc: d.object(forKey: "hevc") as? Bool ?? true)
+        return Options(customName: d.string(forKey: Key.name) ?? "", policy: Policy(rawValue: d.string(forKey: Key.policy) ?? "") ?? .auto,
+                       size: Size(rawValue: Int32(clamping: d.integer(forKey: Key.height))) ?? .qhd,
+                       fps: d.integer(forKey: Key.fps) == 60 ? 60 : 30, hevc: d.object(forKey: Key.hevc) as? Bool ?? true)
     }
     func save() {
         let d = UserDefaults.standard
-        d.set(customName, forKey: "receiverName")
-        d.set(policy.rawValue, forKey: "policy")
-        d.set(Int(size.rawValue), forKey: "height")
-        d.set(Int(fps), forKey: "fps")
-        d.set(hevc, forKey: "hevc")
+        d.set(customName, forKey: Key.name)
+        d.set(policy.rawValue, forKey: Key.policy)
+        d.set(Int(size.rawValue), forKey: Key.height)
+        d.set(Int(fps), forKey: Key.fps)
+        d.set(hevc, forKey: Key.hevc)
     }
 }
 

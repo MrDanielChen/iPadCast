@@ -13,9 +13,7 @@ struct AudioStage: View {
         return max(recorder.mic.db ?? -100, recorder.iPad.db ?? -100)
     }
 
-    private var levelText: String {
-        level > -100 ? String(format: "%.1f dBFS", level) : "−∞ dBFS"
-    }
+    private var levelText: String { MeterScale.label(level) }
 
     var body: some View {
         VStack(spacing: 18) {
@@ -39,7 +37,7 @@ struct AudioStage: View {
                     for i in 0..<60 {
                         let index = history.count - 60 + i
                         let db = index >= 0 ? history[index] : -100
-                        let fraction = CGFloat(min(1, max(0, (db + 60) / 60)))
+                        let fraction = CGFloat(MeterScale.fraction(db))
                         let height = max(3, fraction * size.height)
                         let bar = CGRect(x: CGFloat(i) * step, y: (size.height - height) / 2,
                                          width: step * 0.62, height: height)
