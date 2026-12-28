@@ -1,0 +1,33 @@
+name: Review macOS interface
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['release/compact-sidebar-*']
+
+permissions:
+  contents: read
+
+jobs:
+  interface:
+    runs-on: macos-15
+    timeout-minutes: 10
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render local SwiftUI fixtures in all three languages
+        run: |
+          set -euo pipefail
+          python3 -m venv .build/venv
+          .build/venv/bin/pip install aiohttp
+          .build/venv/bin/python Tests/App/review.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interface-review
+          path: .build/interface-review/*.png
+          if-no-files-found: error
+          retention-days: 7
