@@ -42,7 +42,6 @@ Connecting to OBS…	正在連接 OBS…	正在连接 OBS…
 Checking recording status…	正在檢查 OBS 的錄影狀態…	正在检查录制状态…
 Connection lost. New markers use estimated times.	與 OBS 的連線已中斷。新標記的時間只供參考。	连接中断，新标记将使用估算时间。
 Retrying in {}s	{} 秒後再試	{} 秒后重试
-Timer only. Start recording separately in OBS.	目前只計時。如要錄影，請另行在 OBS 啟動錄影。	仅启动了计时器，请另行在 OBS 中开始录制。
 Timer stopped. OBS recording is unchanged.	已停止計時，OBS 的錄影狀態不受影響。	计时器已停止，OBS 录制状态不变。
 Start a recording or timer first	請先開始錄影或計時	请先开始录制或启动计时器
 Resume recording to mark	請先繼續錄影，再加入標記	请先继续录制，再添加标记
@@ -63,11 +62,8 @@ Reconnected. Review markers made offline.	已重新連接 OBS。請核對連線�
 OBS is idle. Timer stopped.	OBS 目前沒有錄影，計時器已停止。	OBS 未在录制，计时器已停止。
 OBS recording stopped	OBS 已停止錄影	OBS 已停止录制
 No change detected. Check OBS.	錄影狀態未有改變。請檢查 OBS。	未检测到变化，请检查 OBS。
-Input missing. Select a microphone in OBS.	找不到所選的咪高峰。請在 OBS 檢查音訊來源。	找不到输入源，请在 OBS 中选择麦克风。
 Choose an available OBS audio input first	請先選擇可用的 OBS 音訊來源	请先选择可用的 OBS 音频输入
 Offset range is −950 to 20000 ms	請輸入 −950 至 20,000 毫秒之間的數值	偏移量范围为 −950 至 20000 毫秒
-OBS accepted the audio offset	OBS 已套用聲畫同步設定	OBS 已应用音频偏移量
-OBS could not set the audio offset	未能更改 OBS 的聲畫同步設定	OBS 无法设置音频偏移量
 English	繁體中文（香港）	简体中文
 Settings…	設定…	设置…
 Export Recording Diagnostic Log…	匯出錄影診斷記錄…	导出录制诊断日志…
@@ -100,95 +96,49 @@ Release Notes	版本說明	发行说明
 Prepare Update	準備更新	准备更新
 View Release on GitHub	在 GitHub 查看新版本	在 GitHub 上查看新版本
 Mirror	鏡像輸出	投屏
-Turn receiver off	關閉接收器	关闭接收器
-Start receiver	啟動接收器	启动接收器
-Restart receiver	重新啟動接收器	重启接收器
-Exit test card	關閉測試圖	退出测试图
-Show test card	顯示測試圖	显示测试图
-Unmute	取消靜音	取消静音
 Mute	靜音	静音
-Always on top	視窗置頂	窗口置顶
-Hide controls	隱藏控制項	隐藏控件
-Full screen	全螢幕	全屏
 Recording	錄影	录制
-Recording tools	錄影工具	录制工具
 Example	例題	例题
 No new frames for 6 seconds	畫面已持續 6 秒沒有更新	画面已 6 秒未更新
 Recording without a mirror signal	正在錄影，但未收到 iPad 畫面	正在录制，但未收到投屏信号
-Check microphone · silent or muted	未有收音，請檢查咪高峰是否已靜音	请检查麦克风，未收到声音或已静音
 Less than 5 GB left on the recording drive	錄影用的磁碟剩餘空間不足 5 GB	录制磁盘的可用空间不足 5 GB
 Cannot decode video. Try H.264.	影片解碼失敗。請改用 H.264 再試。	无法解码视频，请尝试使用 H.264。
 iPad display	iPad 螢幕	iPad 屏幕
-Mirroring	正在鏡像輸出	正在投屏
 Paused	已暫停	已暂停
-Timer	計時器	计时器
-On your iPad, open Control Center and tap Screen Mirroring.	請在 iPad 上開啟「控制中心」，點一下「螢幕鏡像輸出」。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”。
-USB disconnected. Wi-Fi is ready. Select this Mac again if needed.	已轉用 Wi-Fi。如畫面未有恢復，請在 iPad 上重新選擇這部 Mac。	USB 已断开，Wi-Fi 已就绪。必要时请重新选择这台 Mac。
 Keep both devices on the same Wi-Fi network.	請確保 iPad 和 Mac 連接至同一個 Wi-Fi 網絡。	请将两台设备连接到同一个 Wi-Fi 网络。
 Requested	畫質設定	请求规格
 Dropped	遺失影格數	丢帧
 Syphon connected	已連接 Syphon	Syphon 已连接
 Syphon ready	Syphon 已準備就緒	Syphon 已就绪
 In OBS, add a Syphon Client and choose iPadCast.	請在 OBS 加入「Syphon 用戶端」來源，再選擇 iPadCast。	在 OBS 中添加“Syphon客户端”来源，然后选择 iPadCast。
-Settings	設定	设置
 Language	語言	语言
 System default	跟隨系統	跟随系统
 Connection	連線方式	连接方式
 Resolution	解像度	分辨率
-Frame rate	影格率	帧率
-Video	畫面	视频
 Allow HEVC when available	如裝置支援，使用 HEVC	可用时允许使用 HEVC
-Prefer USB switches to Wi-Fi when the cable disconnects. A new AirPlay session may require another tap on the iPad.	選用「優先使用 USB」時，拔掉 USB 線後會自動轉用 Wi-Fi。如畫面中斷，請在 iPad 上重新選擇這部 Mac。	选择“优先使用 USB”后，拔线时会切换至 Wi-Fi。你可能需要在 iPad 上重新选择 AirPlay 接收器。
-Your iPad chooses the actual resolution and frame rate. Changing the connection or video settings restarts the receiver.	實際解像度和影格率由 iPad 決定。更改連線或畫面設定後，接收器會重新啟動。	实际分辨率和帧率由 iPad 决定。更改连接或视频设置会重启接收器。
-Double-click the picture to hide or restore controls.	按兩下畫面即可隱藏控制項，再按兩下即可還原。	双击画面即可隐藏或显示控件。
 Cancel	取消	取消
-Apply	套用	应用
 Stop recording in OBS?	確定要停止 OBS 錄影嗎？	要停止 OBS 录制吗？
-Stop recording	停止錄影	停止录制
 Disconnect	中斷連線	断开连接
-Enable WebSocket Server in OBS → Tools.	請在 OBS 的「工具」選單中啟用 WebSocket 伺服器。	在 OBS 的“工具”中开启 WebSocket 服务器。
 Port	連接埠	端口
-Password	密碼	密码
 Connect	連接	连接
-Timer only	只計時	仅计时
-Stop timer	停止計時	停止计时
 Resume	繼續錄影	继续录制
 Pause	暫停錄影	暂停录制
-Start recording	開始錄影	开始录制
-Start marker timer	開始計時	开始标记计时
 Microphone	咪高峰	麦克风
-Off	不檢查	关闭
 Checks off	不檢查	关闭检查
 Input level	輸入音量	输入电平
-Audio sync	聲畫同步	音画同步
-Tap the screen in a test recording. If sound comes first, delay the mic by 33 ms per frame at 30 fps.	試錄時輕敲螢幕。以每秒 30 格為例，若聲音比畫面早一格，就將原有的偏移量增加約 33 毫秒。	试录时轻敲屏幕。若声音早于画面，在 30 fps 下每相差一帧，就将麦克风延迟 33 毫秒。
-Offset	聲音偏移量	偏移量
 Apply to OBS	套用至 OBS	应用到 OBS
 Markers	標記	标记
 Show CSV	顯示 CSV 檔案	显示 CSV 文件
-Markers are saved to CSV. Use Hybrid MP4 for OBS chapters.	標記會存入 CSV 檔案。如要在影片中加入章節，請在 OBS 選用 Hybrid MP4 格式。	标记会保存为 CSV 文件。如需在 OBS 中添加章节，请选择 Hybrid MP4。
 Could not save this Mac’s pairing identity.	未能儲存這部 Mac 的配對資料。	无法保存这台 Mac 的配对信息。
-Could not remember this iPad. You may need a code next time.	未能儲存這部 iPad 的配對資料。下次連線時，你可能需要再次輸入配對碼。	未能记住这台 iPad，下次可能需要重新输入代码。
-OK	好	好
 Receiver name	接收器名稱	接收器名称
 Leave blank to use the Mac’s computer name.	留空便會沿用這部 Mac 的電腦名稱。	留空则使用 Mac 的电脑名称。
 Use 50 bytes or fewer for the receiver name.	接收器名稱不可超過 50 個位元組。	接收器名称最多可用 50 个字节。
-Show controls	顯示控制項	显示控件
-Exit full screen	退出全螢幕	退出全屏
-Receiver	接收器	接收器
 Video Quality	畫質	视频质量
 The iPad chooses the final resolution and frame rate.	實際解像度和影格率由 iPad 決定。	iPad 会决定实际分辨率和帧率。
-Applying these changes restarts the receiver.	套用新設定後，接收器會重新啟動。	应用这些更改会重启接收器。
-Stream details	串流資料	视频流详情
 Bitrate	位元速率	码率
 Codec	編解碼器	编解码器
 If USB disconnects, this Mac switches to Wi-Fi. Select it again if needed.	拔掉 USB 線後，Mac 會轉用 Wi-Fi。如畫面中斷，請重新選擇這部 Mac。	拔线后，Mac 会切换到 Wi-Fi。必要时请重新选择这台 Mac。
-Connection Settings…	連線設定…	连接设置…
-Close recording tools	關閉錄影工具	关闭录制工具
-On your iPad, select this Mac in Control Center → Screen Mirroring.	在 iPad 的「控制中心」點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 的“控制中心”→“屏幕镜像”中选择这台 Mac。
 Sound	聲音	声音
-Mic setup…	設定咪高峰…	麦克风设置…
-Microphone setup	咪高峰設定	麦克风设置
 Microphone, noise reduction, EQ and compressor	咪高峰、降噪、均衡器和壓縮器	麦克风、降噪、均衡器和压缩器
 iPad audio	iPad 聲音	iPad 音频
 Source missing. Select another input.	找不到來源，請選擇其他輸入。	找不到来源，请选择其他输入。
@@ -205,7 +155,6 @@ OBS is silent. Reselect iPadCast in OBS.	OBS 未收到聲音，請在 OBS 重新
 Unmute iPadCast for app capture.	請取消 iPadCast 靜音，讓 OBS 擷取聲音。	请取消 iPadCast 静音，以便 OBS 采集声音。
 Audio packets dropped. Check the connection.	音訊封包遺失，請檢查連線。	音频丢包，请检查连接。
 For iPad sound, add macOS Audio Capture in OBS and choose iPadCast.	如要錄下 iPad 的聲音，請在 OBS 加入「macOS 音訊擷取」，然後選擇 iPadCast。	要录制 iPad 声音，请在 OBS 中添加“macOS 音频采集”并选择 iPadCast。
-Connect to OBS to choose a mic, reduce noise and check levels.	連接 OBS 後，即可選擇咪高峰、設定降噪和檢查音量。	连接 OBS 后即可选择麦克风、设置降噪并检查电平。
 Buffer iPad audio for recording	錄影時緩衝 iPad 聲音	录制时缓冲 iPad 音频
 Adds about 180 ms to absorb dropouts. Check iPad sync before recording.	增加約 180 毫秒延遲，減少聲音中斷。錄影前請檢查 iPad 的聲畫同步。	增加约 180 毫秒延迟，减少声音中断。录制前请检查 iPad 的音画同步。
 Choose an OBS audio source to check.	選擇要檢查的 OBS 音訊來源。	选择要检查的 OBS 音频来源。
@@ -214,10 +163,7 @@ Mixer track	混音器音軌	混音器音轨
 Recording track	錄影音軌	录制音轨
 Recording tracks	錄影音軌	录制音轨
 Check which tracks OBS writes in Output settings.	請在 OBS 的「輸出」設定核對錄影所用的音軌。	请在 OBS 的“输出”设置中核对录制使用的音轨。
-Test mic	測試咪高峰	测试麦克风
 Test iPad	測試 iPad	测试 iPad
-Sync…	聲畫同步…	音画同步…
-If sound is early, add time. If late, subtract time. One frame is 33 ms at 30 fps or 17 ms at 60 fps.	聲音太早便增加偏移量，太遲則減少。每秒 30 格時，每格約 33 毫秒；每秒 60 格時，每格約 17 毫秒。	声音提前就增加偏移量，滞后就减小。30 fps 时每帧约 33 毫秒，60 fps 时每帧约 17 毫秒。
 No meter	未有讀數	暂无电平
 Peak	峰值	峰值
 Room	背景	环境
@@ -244,8 +190,6 @@ Device unavailable	裝置無法使用	设备不可用
 No devices found. Check microphone access for OBS in System Settings, then reload.	找不到輸入裝置。請在「系統設定」確認 OBS 有權使用咪高峰，再重新讀取。	未找到输入设备。请在“系统设置”中确认 OBS 有权使用麦克风，然后重新读取。
 Applying changes affects every OBS scene that uses this microphone.	套用更改會影響所有使用這支咪高峰的 OBS 場景。	应用更改会影响所有使用此麦克风的 OBS 场景。
 Voice processing	人聲處理	人声处理
-Speech preset	講解預設	讲解预设
-Bypass effects	停用效果	停用效果
 Disable only the filters added by iPadCast.	只停用 iPadCast 加入的濾鏡。	仅停用 iPadCast 添加的滤镜。
 Noise reduction	降噪	降噪
 Method	方式	方式
@@ -261,14 +205,11 @@ Ratio	壓縮比	压缩比
 Managed in OBS	由 OBS 管理	由 OBS 管理
 Unavailable	無法使用	不可用
 Done	完成	完成
-Apply and check	套用並測試	应用并测试
 Select an OBS Audio Input Capture source to edit the mic.	請選擇 OBS 的「音訊輸入擷取」來源，以調校咪高峰。	请选择 OBS 的“音频输入采集”来源来调整麦克风。
 Reconnect to OBS and stop recording before editing the mic.	請先重新連接 OBS 並停止錄影，再調校咪高峰。	请先重新连接 OBS 并停止录制，再调整麦克风。
 Could not read mic settings. Check OBS and reload.	未能讀取咪高峰設定，請檢查 OBS 並重新讀取。	无法读取麦克风设置，请检查 OBS 并重新读取。
 Device or filters changed in OBS. Reload before applying.	OBS 的裝置或濾鏡已更改，請重新讀取再套用。	OBS 的设备或滤镜已更改，请重新读取后再应用。
 Could not verify all changes. Some may be active. Reload and check OBS.	未能核對所有更改，部分設定可能已生效。請重新讀取並檢查 OBS。	无法核对所有更改，部分设置可能已生效。请重新读取并检查 OBS。
-Verify recording…	檢查錄影檔案…	检查录制文件…
-Recording audio	錄影檔案的聲音	录制文件的音频
 First 30 seconds of each audio track. Play the file to check clarity and sync.	檢查每條音軌的首 30 秒。請播放檔案，確認聲音清晰和聲畫同步。	检查每条音轨的前 30 秒。请播放文件，确认声音清晰且音画同步。
 Checking audio…	正在檢查聲音…	正在检查音频…
 Track	音軌	音轨
@@ -295,7 +236,6 @@ Couldn’t verify audio. Play the file to check.	未能驗證聲音。請播放�
 Isolation	人聲分離	人声分离
 Low cut	低頻截止	低频切除
 Low disk space. Recording stopped.	磁碟空間不足，已停止錄製。	磁盘空间不足，已停止录制。
-Markers save as a CSV beside your recording.	標記會以 CSV 檔儲存在同一資料夾。	标记会以 CSV 文件保存到录制文件所在的文件夹。
 Mic gain	咪高峰增益	麦克风增益
 Mic off	關閉咪高峰	关闭麦克风
 Microphone disconnected. Capture stopped.	咪高峰已斷線，已停止錄製。	麦克风已断开，已停止录制。
@@ -346,7 +286,6 @@ Only affects playback during the comparison.	只影響比較時的播放音量�
 Audio recording…	錄音⋯	录音…
 Always on Top	視窗置頂	窗口置顶
 Apply and Check	套用並測試	应用并测试
-Audio Sync	聲畫同步	音画同步
 Bypass Effects	停用效果	停用效果
 Exit Full Screen	退出全螢幕	退出全屏
 Exit Test Card	關閉測試圖	退出测试图
@@ -369,13 +308,10 @@ Test Mic	測試咪高峰	测试麦克风
 Timer Only	只計時	仅计时
 Turn Receiver Off	關閉接收器	关闭接收器
 Verify Recording…	檢查錄影檔案…	检查录制文件…
-Voice Processing	人聲處理	人声处理
 Add time if the sound is early. Subtract time if it’s late.	聲音太早便增加偏移量，太遲則減少。	声音提前就增大偏移量，滞后就减小。
-Clear	清除	清除
 Clear audio results	清除聲音檢查結果	清除音频检查结果
 Loading microphone settings	正在讀取咪高峰設定	正在读取麦克风设置
 OBS Fader	OBS 音量	OBS 音量
-Sync	聲畫同步	音画同步
 Apply Changes	套用更改	应用更改
 Apply and Restart Receiver	套用並重新啟動接收器	应用并重启接收器
 Restarting the receiver disconnects your iPad.	重新啟動接收器時，iPad 會中斷連線。	重启接收器时，iPad 会断开连接。
@@ -398,9 +334,7 @@ Markers are saved to a CSV file.	標記會儲存至 CSV 檔案。	标记会保�
 Mirroring over USB	正透過 USB 鏡像輸出	正在通过 USB 投屏
 Mirroring over Wi-Fi	正透過 Wi-Fi 鏡像輸出	正在通过 Wi-Fi 投屏
 Mute iPad Audio	將 iPad 靜音	将 iPad 静音
-Name	名稱	名称
 Offset (ms)	偏移量（毫秒）	偏移量（毫秒）
-On your iPad, open Control Center, tap Screen Mirroring, then select this Mac.	在 iPad 打開「控制中心」，點一下「螢幕鏡像輸出」，再選擇這部 Mac。	在 iPad 上打开“控制中心”，轻点“屏幕镜像”，然后选择这台 Mac。
 Open receiver settings	開啟接收器設定	打开接收器设置
 Ready on USB	正等候 USB 連線	已准备好通过 USB 投屏
 Ready on Wi-Fi	正等候 Wi-Fi 連線	已准备好通过 Wi-Fi 投屏
@@ -409,7 +343,6 @@ Recent Markers	最近的標記	最近的标记
 Screen Mirroring	螢幕鏡像輸出	屏幕镜像
 Show Recording Tools	顯示錄影工具	显示录制工具
 Show stream details	顯示串流資料	显示视频流详情
-Software Update	軟件更新	软件更新
 This iPad may need a pairing code again next time.	下次連接這部 iPad 時，可能要再次輸入配對碼。	下次连接这台 iPad 时，可能需要再次输入配对码。
 Timecode Copied	已複製時間碼	已复制时间码
 USB disconnected. Select this Mac again in Screen Mirroring.	USB 已中斷。請在「螢幕鏡像輸出」中重新選擇這部 Mac。	USB 已断开。请在“屏幕镜像”中重新选择这台 Mac。
@@ -421,13 +354,11 @@ OBS Password	OBS 密碼	OBS 密码
 The timer saves markers without recording video.	計時器只儲存標記，不會錄影。	计时器只保存标记，不会录制视频。
 Choose a Microphone	選擇咪高峰	选择麦克风
 No Microphone Source	未有咪高峰來源	没有麦克风来源
-Select an OBS source above to choose a device and adjust your voice.	請在上方選擇 OBS 來源，即可選用輸入裝置和調校人聲。	请在上方选择 OBS 来源，然后选择输入设备并调整人声。
 Microphone Settings Unavailable	未能讀取咪高峰設定	无法读取麦克风设置
 Updating microphone settings	正在更新咪高峰設定	正在更新麦克风设置
 Checking the offset in OBS…	正在核對 OBS 的偏移量…	正在核对 OBS 偏移量…
 Offset verified in OBS	已核對 OBS 的偏移量	已核对 OBS 偏移量
 Offset not confirmed. Check the source in OBS.	未能核對偏移量。請在 OBS 檢查音訊來源。	未能确认偏移量。请在 OBS 中检查音频来源。
-Virtual Camera	虛擬攝影機	虚拟摄像头
 Virtual Camera…	虛擬攝影機…	虚拟摄像头…
 Enable Camera	啟用攝影機	启用摄像头
 Start Virtual Camera	啟動虛擬攝影機	启动虚拟摄像头
@@ -441,20 +372,13 @@ Open iPadCast from Applications, then enable the camera extension. You’ll choo
 Allow the iPadCast camera extension in System Settings, then return here.	請在「系統設定」允許 iPadCast 攝影機延伸功能，然後返回此處。	请在“系统设置”中允许 iPadCast 摄像头扩展，然后返回此处。
 Open System Settings	開啟系統設定	打开系统设置
 Restart your Mac to finish updating the camera extension.	請重新啟動 Mac 以完成攝影機延伸功能的更新。	请重新启动 Mac 以完成摄像头扩展的更新。
-Share the mirror with apps that use iPadCast Camera. Only video is sent. Choose a microphone separately in your call.	與使用 iPadCast Camera 的 app 分享鏡像畫面。攝影機只傳送影像。請在通話中另選咪高峰。	向使用 iPadCast Camera 的应用共享投屏画面。摄像头仅发送视频。请在通话中另选麦克风。
-Mirror your iPad or show the test card before starting the camera.	啟動攝影機前，請先同步顯示 iPad 畫面或顯示測試圖。	启动摄像头前，请先将 iPad 投屏或显示测试图。
 Starting camera…	正在啟動攝影機…	正在启动摄像头…
-Sharing video. Select iPadCast Camera in your call. Sharing stops when the mirror disconnects.	正在分享畫面。請在通話中選擇 iPadCast Camera。鏡像輸出中斷時，分享會自動停止。	正在共享画面。请在通话中选择 iPadCast Camera。投屏断开时将自动停止共享。
 Camera output stopped. Check the extension in System Settings and try again.	攝影機輸出已停止。請在「系統設定」檢查延伸功能，然後再試。	摄像头输出已停止。请在“系统设置”中检查扩展，然后重试。
 Download Camera ZIP	下載攝影機版 ZIP	下载摄像头版 ZIP
 Use only the camera ZIP to keep the built-in iPadCast Camera extension.	請只使用攝影機版 ZIP，以保留內置的 iPadCast Camera 延伸功能。	请仅使用摄像头版 ZIP，以保留内置的 iPadCast Camera 扩展。
 Get VirtualCamera4Mac	取得 VirtualCamera4Mac	获取 VirtualCamera4Mac
 Open VirtualCamera4Mac	開啟 VirtualCamera4Mac	打开 VirtualCamera4Mac
 Check Again	再次檢查	重新检查
-Move VirtualCamera4Mac to Applications to set up this camera. You can find it on the iPadCast disk image or download it separately.	請將 VirtualCamera4Mac 移至「應用程式」資料夾，以設定這部攝影機。你可在 iPadCast 磁碟映像檔中找到此 app，或另行下載。	请将 VirtualCamera4Mac 移到“应用程序”文件夹以设置此摄像头。你可以在 iPadCast 磁盘映像中找到这个应用，也可以单独下载。
-Choose Install / Activate from the VirtualCamera4Mac menu bar icon. Allow the extension in System Settings. If the camera is still missing, quit and reopen iPadCast.	在選單列的 VirtualCamera4Mac 選單選擇「Install / Activate」，再到「系統設定」允許延伸功能。若仍找不到攝影機，請結束並重新開啟 iPadCast。	在菜单栏的 VirtualCamera4Mac 菜单中选择“Install / Activate”，再到“系统设置”中允许扩展。如果仍找不到摄像头，请退出并重新打开 iPadCast。
-Select VirtualCamera4Mac in your call. Choose a microphone separately.	請在通話中選擇 VirtualCamera4Mac，並另選咪高峰。	请在通话中选择 VirtualCamera4Mac，并另选麦克风。
-Sharing video through VirtualCamera4Mac. Disconnecting the mirror stops sharing.	正在透過 VirtualCamera4Mac 分享畫面。鏡像輸出中斷時，分享會自動停止。	正在通过 VirtualCamera4Mac 共享画面。投屏断开时将自动停止共享。
 Couldn’t send video to VirtualCamera4Mac. Check the extension and stop any other video source before retrying.	未能將畫面傳送至 VirtualCamera4Mac。請檢查攝影機延伸功能，並停止其他影像來源後再試。	无法将画面发送到 VirtualCamera4Mac。请检查摄像头扩展，停止其他视频源后再试。
 Select this Mac in Screen Mirroring on your iPad.	在 iPad 的「螢幕鏡像輸出」選擇這部 Mac。	在 iPad 的“屏幕镜像”中选择这台 Mac。
 Checking devices…	正在檢查裝置…	正在检查设备…
