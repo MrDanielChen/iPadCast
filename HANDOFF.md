@@ -223,6 +223,9 @@ verify the original state on exit. Keep test images outside the repository.
 - `LC_ERROR` makes the app restart the receiver and drop the iPad. Hold a
   Bonjour failure until mirroring stops. Don't register again mid-session.
   The RTSP thread reads the same TXT records without a lock.
+- UxPlay 026f9ba stores a device key even if the client skipped the proof of
+  the code. Keep the `proven` check in the patch until upstream has its own.
+  Run `Tests/Receiver/PairingCodes.c` after every dependency upgrade.
 - The SwiftUI preview and Syphon use the decoded buffer. Keep the Syphon
   server alive on reset and clear the previous image. Test the OBS row
   order and all four corners after rendering changes.

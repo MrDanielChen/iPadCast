@@ -10,7 +10,10 @@ extern "C" {
 typedef void (*LCVideoCallback)(void *ctx, const uint8_t *data, int length, int hevc);
 typedef void (*LCAudioCallback)(void *ctx, const uint8_t *data, int length, int ct, uint32_t rtp_time);
 typedef void (*LCEventCallback)(void *ctx, int event, const char *message);
-enum { LC_READY = 1, LC_CONNECTED, LC_DISCONNECTED, LC_PIN, LC_ERROR, LC_INFO, LC_NAME };
+enum { LC_READY = 1, LC_CONNECTED, LC_DISCONNECTED, LC_PIN, LC_ERROR, LC_INFO, LC_NAME, LC_PIN_WAIT };
+// A code expires as the app hides it. LC_PIN_WAIT carries the seconds until
+// the receiver shows another code after too many wrong ones.
+enum { LC_PIN_SECONDS = 90 };
 
 // Optional persistent identity. Set before starting, while stopped.
 typedef void (*LCRegistration)(const char *identifier);

@@ -94,14 +94,23 @@ struct ReceiverWelcome: View {
             .help(loc("Receiver Settings…"))
             .accessibilityHint(loc("Open receiver settings"))
             .accessibilityAddTraits(.isHeader)
-            Text(engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
-                    loc("Select this Mac in Screen Mirroring on your iPad."))
+            Text(guidance)
+                .monospacedDigit()
                 .font(.body)
                 .foregroundStyle(.supportingLabel)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 380, minHeight: 20)
         }
+    }
+
+    private var guidance: String {
+        let wait = engine.pairingWait
+        if wait > 0 {
+            return loc("Too many incorrect codes. Try again in") + String(format: " %d:%02d", wait / 60, wait % 60)
+        }
+        return engine.fallback ? loc("USB disconnected. Select this Mac again in Screen Mirroring.") :
+            loc("Select this Mac in Screen Mirroring on your iPad.")
     }
 
     private var unavailable: some View {

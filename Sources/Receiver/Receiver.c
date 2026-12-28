@@ -10,6 +10,7 @@
 #include <limits.h>
 #include <sys/stat.h>
 #include <poll.h>
+#include <time.h>
 #include <dns_sd.h>
 #include "netutils.h"
 
@@ -85,6 +86,47 @@ void lc_receiver_poll(void) {
 static void pin(void *ctx, char *value) {
     trace("pair.prompt");
     notify(LC_PIN, value);
+}
+
+// Four digits are safe only if guessing takes years. Allow a few typing
+// mistakes, then double the wait up to an hour. Keep the count when the
+// receiver restarts, as interfering with Wi-Fi can cause that remotely.
+static const uint64_t second = 1000000000;
+static unsigned int wrongCodes;
+static uint64_t codeExpires, codeWait;
+
+// The same clock as ProcessInfo.systemUptime in the app.
+static uint64_t uptime(void) { return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+
+static void reportWait(uint64_t now) {
+    char left[8];
+    snprintf(left, sizeof left, "%d", (int)((codeWait - now + second - 1) / second));
+    trace("pair.wait");
+    notify(LC_PIN_WAIT, left);
+}
+
+int lc_code_request(void) {
+    uint64_t now = uptime();
+    if (now < codeWait) {
+        reportWait(now);
+        return -1;
+    }
+    codeExpires = now + LC_PIN_SECONDS * second;
+    return 0;
+}
+
+int lc_code_current(void) { return uptime() < codeExpires; }
+
+void lc_code_checked(int correct) {
+    codeExpires = 0;
+    if (correct) {
+        wrongCodes = 0;
+        return;
+    }
+    if (++wrongCodes < 3) return;
+    uint64_t now = uptime();
+    codeWait = now + (wrongCodes < 12 ? 1 << wrongCodes : 3600) * second;
+    reportWait(now);
 }
 
 static void remember(void *ctx, const char *device, const char *publicKey, const char *name) {

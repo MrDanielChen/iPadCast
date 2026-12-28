@@ -70,9 +70,10 @@ still block it. Check the source and SHA-256 checksum and follow
 3. On the iPad, choose **Control Center → Screen Mirroring** and select the
    name shown by iPadCast. It defaults to the Mac's computer name. Choose a
    distinct name in Settings if another receiver has the same name.
-4. Enter the code displayed on the Mac for the first pairing. The receiver
-   remembers registered devices across restarts and route changes. If either
-   device forgets the pairing, pair again.
+4. Enter the code displayed on the Mac for the first pairing. It expires after
+   90 seconds. After three wrong codes, wait for the time shown on the Mac.
+   The receiver remembers registered devices across restarts and route
+   changes. If either device forgets the pairing, pair again.
 
 Double-click the picture or press **⇧⌘H** to hide the controls. The window
 fits the incoming picture and adjusts when the iPad or iPhone rotates.

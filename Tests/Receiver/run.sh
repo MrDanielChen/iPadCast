@@ -20,3 +20,8 @@ clang -Wall -Werror -g -DEXTERNAL_DNS_SD -DUXPLAY_HAVE_APPLE_P2P \
     -I .build/receiver/libplist-2.8.1/include Tests/Receiver/ServiceLoss.c \
     .build/libReceiver.a -o .build/ServiceLoss
 .build/ServiceLoss
+clang -Wall -Werror -g -DEXTERNAL_DNS_SD -DUXPLAY_HAVE_APPLE_P2P \
+    -I Sources/Receiver -I .build/receiver/UxPlay-026f9ba0a59d41002958e32f594c50d4be12c687/lib \
+    -I .build/receiver/libplist-2.8.1/include -I .build/receiver/openssl-openssl-3.5.10/include \
+    Tests/Receiver/PairingCodes.c .build/libReceiver.a -o .build/PairingCodes
+.build/PairingCodes

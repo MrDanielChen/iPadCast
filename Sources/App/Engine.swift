@@ -104,6 +104,7 @@ final class Engine: ObservableObject {
     @Published private(set) var link: Link?
     @Published private(set) var status = "Starting receiver"
     @Published private(set) var pin = ""
+    @Published private(set) var pairingWait = 0
     @Published private(set) var metrics = Metrics()
     @Published private(set) var testing = false
     @Published private(set) var enabled = true
@@ -124,6 +125,7 @@ final class Engine: ObservableObject {
     private var started = false
     private var retry: TimeInterval?
     private var clearPin: TimeInterval?
+    private var waitEnds: TimeInterval = 0
     private var lastTick: TimeInterval = 0
     private var lastFrame: TimeInterval = 0
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -255,8 +257,13 @@ final class Engine: ObservableObject {
         case LC_PIN:
             camera.sourceEnded()
             pin = message
-            clearPin = now + 90
+            clearPin = now + TimeInterval(LC_PIN_SECONDS)
             status = "Enter this code on your iPad"
+        case LC_PIN_WAIT:
+            // Too many wrong codes. The last one no longer works.
+            if !pin.isEmpty { pin = ""; status = "Ready to mirror" }
+            pairingWait = Int(message) ?? 0
+            waitEnds = now + TimeInterval(pairingWait)
         case LC_ERROR:
             camera.sourceEnded()
             ready = false
@@ -274,6 +281,7 @@ final class Engine: ObservableObject {
         scan()
         if ready { worker.queue.async { lc_receiver_poll() } }
         if let clearPin, now >= clearPin, !pin.isEmpty { pin = ""; status = "Ready to mirror" }
+        if pairingWait > 0 { pairingWait = max(0, Int((waitEnds - now).rounded(.up))) }
         guard let stream, let video, testing || ready else { return }
         let stats = LCVideoGetStats(video)
         let interval = max(now - lastTick, 0.001)

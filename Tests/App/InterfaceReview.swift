@@ -17,6 +17,7 @@ final class Engine: ObservableObject {
     var status = "Ready to mirror"
     var ready = true
     @Published var pin = ""
+    var pairingWait = 0
     var metrics = Metrics()
     var active = false
     var testing = false
@@ -214,6 +215,13 @@ struct InterfaceReview {
         engine.pin = "0427"
         try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
         engine.pin = ""
+        engine.pairingWait = 128
+        for locale in ["en", "zh-HK", "zh-Hans"] {
+            language.choice = locale
+            try await render("pairing-wait", 480, 354, ReceiverWelcome())
+        }
+        language.choice = "en"
+        engine.pairingWait = 0
         engine.ready = false
         engine.enabled = false
         engine.status = "Receiver off"

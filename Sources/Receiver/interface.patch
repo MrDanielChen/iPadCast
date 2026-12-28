@@ -204,3 +204,38 @@
 +        /* Release the contiguous run in this same dequeue loop. */
 +        raop_buffer->first_seqnum = next;
      }
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -21,0 +22 @@
++#include "Interface.h"
+@@ -256,0 +258,5 @@
++    if (lc_code_request() != 0) {
++        http_response_init(response, "RTSP/1.0", 403, "Forbidden");
++        http_response_set_disconnect(response, 1);
++        return;
++    }
+@@ -328 +334 @@
+-        if (!raop->pin) {
++        if (!raop->pin || !lc_code_current()) {
+@@ -375 +381 @@
+-        if (client_proof_len == SRP_PROOF_SIZE) {
++        if (client_proof_len == SRP_PROOF_SIZE && lc_code_current()) {
+--- a/lib/pairing.c
++++ b/lib/pairing.c
+@@ -27,0 +28 @@
++#include "Interface.h"
+@@ -36,0 +38 @@
++    bool proven;
+@@ -605,2 +607,5 @@
+-    srp_verifier_verify_session(verifier, proof, &M2);
+-    authenticated = srp_verifier_is_authenticated(verifier);
++    if (verifier) {
++        srp_verifier_verify_session(verifier, proof, &M2);
++        authenticated = srp_verifier_is_authenticated(verifier);
++    }
++    lc_code_checked(authenticated);
+@@ -618,0 +624 @@
++    session->srp->proven = true;
+@@ -628,0 +635,2 @@
++    /* the session key is all zeros until the client proves the code */
++    if (!session->srp || !session->srp->proven) return -1;
