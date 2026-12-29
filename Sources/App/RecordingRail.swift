@@ -123,8 +123,8 @@ struct RailButton: View {
         self.action = action
     }
 
-    // Dynamic label colours can invert independently on macOS 26 glass.
-    // Resolve all symbols against the same surface, including selection.
+    // The automatic foreground on macOS 26 can turn the trailing symbol
+    // white on light material. Use its alpha mask with a fixed surface ink.
     private var ink: Color {
         let strong = contrast == .increased
         return Color(white: scheme == .dark ? (strong ? 1 : 0.94) : (strong ? 0 : 0.13))
@@ -139,11 +139,13 @@ struct RailButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .symbolRenderingMode(.monochrome)
-                .font(.system(size: 16, weight: selected ? .semibold : .regular))
-                .foregroundStyle(ink)
+            ink
                 .frame(width: 40, height: 40)
+                .mask {
+                    Image(systemName: symbol)
+                        .symbolRenderingMode(.monochrome)
+                        .font(.system(size: 16, weight: selected ? .semibold : .regular))
+                }
                 .background(Color.primary.opacity(hovered ? 0.065 : 0), in: Self.tile)
                 .contentShape(Rectangle())
         }
