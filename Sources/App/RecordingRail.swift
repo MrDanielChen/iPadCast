@@ -103,7 +103,6 @@ struct RailButton: View {
     let hint: String?
     let action: () -> Void
     @FocusState private var focused: Bool
-    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(_ title: String, _ symbol: String, selected: Bool = false, hint: String? = nil,
@@ -115,13 +114,6 @@ struct RailButton: View {
         self.action = action
     }
 
-    // The automatic foreground on macOS 26 can turn the trailing symbol
-    // white on light material. Use its alpha mask with a fixed surface ink.
-    private var ink: Color {
-        let strong = contrast == .increased
-        return Color(white: scheme == .dark ? (strong ? 1 : 0.94) : (strong ? 0 : 0.13))
-    }
-
     #if INTERFACE_REVIEW
     @Environment(\.reviewRailFocus) private var reviewFocus
     private var showsFocus: Bool { focused || (reviewFocus && symbol == "chevron.left") }
@@ -131,13 +123,8 @@ struct RailButton: View {
 
     var body: some View {
         Button(action: action) {
-            ink
-                .frame(width: 40, height: 40)
-                .mask {
-                    Image(systemName: symbol)
-                        .symbolRenderingMode(.monochrome)
-                        .font(.system(size: 16, weight: selected ? .semibold : .regular))
-                }
+            GlassSymbol(name: symbol, side: 40)
+                .font(.system(size: 16, weight: selected ? .semibold : .regular))
                 .contentShape(Rectangle())
         }
         .buttonStyle(LiquidButtonStyle(compact: true, bare: true, drawsFocus: false, radius: 12))

@@ -63,6 +63,28 @@ extension View {
     }
 }
 
+/// macOS 26 can resolve an SF Symbol to white on light glass. Draw its
+/// silhouette using the panel's appearance, including increased contrast.
+struct GlassSymbol: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    let name: String
+    var color: Color? = nil
+    var side: CGFloat = 22
+
+    private var ink: Color {
+        let strong = contrast == .increased
+        return Color(white: scheme == .dark ? (strong ? 1 : 0.94) : (strong ? 0 : 0.13))
+    }
+
+    var body: some View {
+        (color ?? ink)
+            .frame(width: side, height: side)
+            .mask { Image(systemName: name).symbolRenderingMode(.monochrome) }
+            .accessibilityHidden(true)
+    }
+}
+
 /// Preserve a real Button, focus ring, tooltip and spoken name even where
 /// the symbol alone is sufficient visually.
 struct SymbolButton: View {
@@ -101,20 +123,18 @@ struct TransportButton: View {
 
     private var start: Bool { symbol == "circle.fill" || symbol == "timer" }
 
-    private var ink: Color {
-        if !enabled { return .primary }
+    private var ink: Color? {
+        if !enabled { return nil }
         if symbol == "circle.fill" || symbol == "stop.fill" { return .red }
         if symbol == "play.fill" { return .accentColor }
-        return .primary
+        return nil
     }
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
-                Image(systemName: symbol)
+                GlassSymbol(name: symbol, color: ink, side: start ? 18 : 22)
                     .font(.system(size: start ? 13 : 16, weight: .semibold))
-                    .foregroundStyle(ink)
-                    .accessibilityHidden(true)
                 if start {
                     Text(title).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.9)
                 }

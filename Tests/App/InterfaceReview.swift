@@ -541,6 +541,38 @@ struct InterfaceReview {
         let data = bitmap.representation(using: .png, properties: [:])!
         let file = "\(name)-\(code).png"
         try data.write(to: output.appendingPathComponent(file))
+        checkIcons(bitmap, name: name, scale: CGFloat(bitmap.pixelsWide) / bounds.width)
         print("\(file) \(bitmap.pixelsWide) × \(bitmap.pixelsHigh)")
+    }
+
+    // Sample only the symbol interiors of our fixed 328 pt fixtures. The
+    // surrounding button outline must not make an invisible symbol pass.
+    private func checkIcons(_ bitmap: NSBitmapImageRep, name: String, scale: CGFloat) {
+        func visible(_ x: CGFloat, _ y: CGFloat) {
+            let rect = CGRect(x: (x - 9) * scale, y: (y - 9) * scale,
+                              width: 18 * scale, height: 18 * scale)
+            let patch = bitmap.cgImage!.cropping(to: rect)!
+            var samples = [UInt8](repeating: 0, count: 18 * 18)
+            samples.withUnsafeMutableBytes { data in
+                let context = CGContext(data: data.baseAddress, width: 18, height: 18, bitsPerComponent: 8,
+                                        bytesPerRow: 18, space: CGColorSpaceCreateDeviceGray(),
+                                        bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+                context.draw(patch, in: CGRect(x: 0, y: 0, width: 18, height: 18))
+            }
+            precondition(samples.max()! - samples.min()! >= 45,
+                         "Low symbol contrast in \(name) at \(x), \(y)")
+        }
+        switch name {
+        case "first-use", "video-only", "audio", "ready", "marker-tools":
+            visible(137, 28)
+            visible(191, 28)
+            if name == "first-use" || name == "video-only" || name == "audio" {
+                visible(name == "audio" ? 95 : 119, 194)
+                visible(name == "first-use" ? 232 : 208, 194)
+            }
+        case "local", "local-paused", "live-alert":
+            for x: CGFloat in [51, 103, 174, 226, 278] { visible(x, 79) }
+        default: break
+        }
     }
 }

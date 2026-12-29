@@ -146,7 +146,7 @@ struct GlassSegments<Value: Hashable>: View {
                 } label: {
                     Group {
                         if let symbol = item.symbol {
-                            Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                            GlassSymbol(name: symbol).font(.system(size: 14, weight: .medium))
                         } else {
                             Text(verbatim: item.name).font(.callout.weight(active ? .semibold : .regular))
                                 .lineLimit(1).minimumScaleFactor(0.83)

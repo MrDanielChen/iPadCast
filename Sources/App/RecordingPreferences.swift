@@ -260,10 +260,8 @@ private struct SourceSwitch: ToggleStyle {
                         .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.75))
                         .frame(width: 36, height: 28)
                         .overlay {
-                            Image(systemName: configuration.isOn ? on : off)
+                            GlassSymbol(name: configuration.isOn ? on : off, color: Color(white: 0.16))
                                 .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(Color(white: 0.16))
-                                .accessibilityHidden(true)
                         }
                         .padding(2)
                 }
