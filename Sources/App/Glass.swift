@@ -35,7 +35,7 @@ extension View {
 
     /// Let the system own the shape and title bar of sheets and popovers.
     func frostedWindow() -> some View {
-        background { FrostedLight().background(.thinMaterial) }
+        background { FrostedLight(windowMaterial: true) }
     }
 
     func markerCount() -> some View {
@@ -53,27 +53,41 @@ struct FrostedLight: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     var panel = false
+    var windowMaterial = false
 
     var body: some View {
         let dark = scheme == .dark
         let ice = Color(red: 0.47, green: 0.80, blue: 0.99)
         let blue = Color(red: 0.21, green: 0.48, blue: 0.84)
-        if reduceTransparency || contrast == .increased {
+        if contrast == .increased {
             Color(nsColor: .windowBackgroundColor)
         } else {
             ZStack {
-                LinearGradient(colors: [.white.opacity(dark ? 0.09 : 0.50),
-                                        ice.opacity(dark ? 0.05 : 0.08),
-                                        blue.opacity(dark ? 0.12 : 0.17)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                EllipticalGradient(colors: [ice.opacity(dark ? 0.24 : 0.43), .clear],
-                                   center: UnitPoint(x: 1.03, y: 0.43), endRadiusFraction: 0.54)
-                EllipticalGradient(colors: [blue.opacity(dark ? 0.22 : 0.16), .clear],
-                                   center: UnitPoint(x: 0.02, y: 0.94), endRadiusFraction: 0.55)
+                // Reduce Transparency needs a completely opaque backing.
+                // Retain the same colour cues without sampling the window.
+                if reduceTransparency {
+                    Color(nsColor: panel ? .controlBackgroundColor : .windowBackgroundColor)
+                } else if windowMaterial {
+                    Rectangle().fill(.thinMaterial)
+                }
+                reflection(dark: dark, ice: ice, blue: blue)
+                    .opacity(panel ? 1 : 0.55)
             }
-            .opacity(panel ? 1 : 0.55)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+        }
+    }
+
+    private func reflection(dark: Bool, ice: Color, blue: Color) -> some View {
+        ZStack {
+            LinearGradient(colors: [.white.opacity(dark ? 0.09 : 0.50),
+                                    ice.opacity(dark ? 0.05 : 0.08),
+                                    blue.opacity(dark ? 0.12 : 0.17)],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            EllipticalGradient(colors: [ice.opacity(dark ? 0.24 : 0.43), .clear],
+                               center: UnitPoint(x: 1.03, y: 0.43), endRadiusFraction: 0.54)
+            EllipticalGradient(colors: [blue.opacity(dark ? 0.22 : 0.16), .clear],
+                               center: UnitPoint(x: 0.02, y: 0.94), endRadiusFraction: 0.55)
         }
     }
 }
@@ -105,7 +119,7 @@ private struct InspectorSurface: ViewModifier {
 
     private func surface<S: Shape, Backdrop: View>(_ content: Content, in shape: S,
                                                    @ViewBuilder backdrop: () -> Backdrop) -> some View {
-        let opaque = reduceTransparency || contrast == .increased
+        let highContrast = contrast == .increased
         let dark = scheme == .dark
         let rim = LinearGradient(colors: [.white.opacity(dark ? 0.42 : 0.96),
                                           .white.opacity(dark ? 0.09 : 0.35),
@@ -114,16 +128,16 @@ private struct InspectorSurface: ViewModifier {
         return content
             .clipShape(shape)
             .background {
-                if opaque {
+                if highContrast {
                     shape.fill(Color(nsColor: .controlBackgroundColor))
                 } else {
-                    backdrop()
+                    if !reduceTransparency { backdrop() }
                     FrostedLight(panel: true).clipShape(shape)
                         .shadow(color: .black.opacity(dark ? 0.46 : 0.23), radius: 7, y: 4)
                 }
             }
             .overlay {
-                if opaque {
+                if highContrast {
                     shape.stroke(Color(nsColor: .separatorColor)).allowsHitTesting(false)
                 } else {
                     shape.stroke(rim, lineWidth: 1).allowsHitTesting(false)

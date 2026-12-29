@@ -37,6 +37,8 @@ jobs:
         if: always()
         with:
           name: interface-review-${{ matrix.os }}
-          path: .build/interface-review/*.png
+          path: |
+            .build/interface-review/*.png
+            .build/interface-review/Tracks.mov
           if-no-files-found: error
           retention-days: 7

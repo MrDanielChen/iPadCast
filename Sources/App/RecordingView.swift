@@ -96,7 +96,10 @@ struct RecordingView: View {
         // Keep drafts, expanded settings and the scroll position alive when folded.
         ZStack(alignment: .trailing) {
             VStack(spacing: 0) {
-                header
+                // The rail supplies its own close and expand actions. Remove
+                // the duplicate header buttons from keyboard and VoiceOver
+                // navigation without unmounting the settings below.
+                if !folded { header }
                 if external {
                     obsTools.transition(.opacity)
                 } else {

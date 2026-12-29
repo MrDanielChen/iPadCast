@@ -64,7 +64,7 @@ struct RecordingRail: View {
         }
         .background {
             if selected {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                RailButton.tile
                     .fill(Color.white.opacity(scheme == .light ? 0.94 : 0.18))
                     .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                     .overlay(alignment: .trailing) {
@@ -100,6 +100,10 @@ struct RecordingRail: View {
 }
 
 struct RailButton: View {
+    fileprivate static var tile: RoundedRectangle {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+    }
+
     let title: String
     let symbol: String
     let selected: Bool
@@ -107,6 +111,7 @@ struct RailButton: View {
     let action: () -> Void
     @State private var hovered = false
     @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(_ title: String, _ symbol: String, selected: Bool = false, hint: String? = nil,
@@ -118,23 +123,39 @@ struct RailButton: View {
         self.action = action
     }
 
+    // macOS 26 can invert the dynamic label colour of a selected button.
+    // Our selection tile stays light, so resolve the ink against the tile.
+    private var ink: Color {
+        guard selected else { return Color(nsColor: .labelColor) }
+        return scheme == .dark ? .white : Color(white: contrast == .increased ? 0 : 0.13)
+    }
+
     var body: some View {
-        let tile = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button(action: action) {
             Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
                 .font(.system(size: 16, weight: selected ? .semibold : .regular))
-                .foregroundStyle(Color(nsColor: .labelColor))
+                .foregroundStyle(ink)
                 .frame(width: 40, height: 40)
-                .background(Color.primary.opacity(hovered ? 0.065 : 0), in: tile)
+                .background(Color.primary.opacity(hovered ? 0.065 : 0), in: Self.tile)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focused($focused)
         .focusEffectDisabled()
+        #if INTERFACE_REVIEW
+        // Ask SwiftUI for focus in the test window only. Leave the fixed
+        // light and dark samples unfocused for comparison.
+        .task {
+            guard symbol == "chevron.left", CommandLine.arguments.contains("--window") else { return }
+            try? await Task.sleep(for: .milliseconds(120))
+            if !Task.isCancelled { focused = true }
+        }
+        #endif
         .overlay {
             if focused {
-                tile.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
-                                  lineWidth: contrast == .increased ? 3 : 2)
+                Self.tile.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
+                                       lineWidth: contrast == .increased ? 3 : 2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -152,11 +173,10 @@ struct RecordingWaterline: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var obs: OBSController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        if !reduceTransparency && contrast != .increased {
+        if contrast != .increased {
             if reduceMotion || (!recorder.recording && !obs.recording) || recorder.paused || obs.paused {
                 Waterline(level: -60)
             } else if recorder.recording {

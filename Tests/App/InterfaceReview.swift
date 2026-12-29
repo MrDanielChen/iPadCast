@@ -45,6 +45,8 @@ struct ReviewRunner {
             return
         }
         let app = NSApplication.shared
+        print("Reduce Transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+              "Increase Contrast", NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
             do {
@@ -178,6 +180,10 @@ struct InterfaceReview {
         presentation.wrappedValue.toggleRail()
         window.setContentSize(NSSize(width: 480, height: 390))
         try await capture("rail-compact")
+        let previousAppearance = window.appearance
+        window.appearance = NSAppearance(named: .darkAqua)
+        try await capture("rail-compact-dark")
+        window.appearance = previousAppearance
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.visibleTools == .rail)
         presentation.wrappedValue.toggleRail()
         try await capture("tools-compact")
@@ -351,6 +357,7 @@ struct InterfaceReview {
         try await render("paused", 328, 366, inspector())
         obs.disconnect()
         let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
+        try Data(contentsOf: fixture).write(to: output.appendingPathComponent("Tracks.mov"), options: .atomic)
         try await render("playback", 600, nil, TakePlayback(url: fixture))
     }
 
