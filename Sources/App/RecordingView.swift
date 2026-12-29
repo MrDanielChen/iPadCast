@@ -121,8 +121,8 @@ struct RecordingView: View {
                 let amount = String(format: "%.1f GB", gb)
                 Label(amount, systemImage: "exclamationmark.triangle")
                     .font(.callout.monospacedDigit())
-                    .help(loc("Free space on the recording drive"))
-                    .accessibilityLabel(loc("Free space on the recording drive"))
+                    .help(loc("Recording space available"))
+                    .accessibilityLabel(loc("Recording space available"))
                     .accessibilityValue(amount)
             }
         }

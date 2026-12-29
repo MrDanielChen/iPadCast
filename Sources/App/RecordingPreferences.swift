@@ -164,7 +164,7 @@ struct RecordingPreferences: View {
         let enabled = Binding(get: { canSplit && recorder.separateTracks },
                               set: { value in if canSplit { recorder.separateTracks = value } })
         let hint = canSplit ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.") + "\n" +
-                              loc("Edit with the mix (1) or the two sources (2 + 3).")
+                              loc("Edit with track 1 or tracks 2 and 3.")
                             : loc("Enable video and both audio inputs to separate tracks.")
         return Toggle(loc("Separate MOV tracks"), isOn: enabled)
             .disabled(!canSplit).help(hint).accessibilityHint(hint)
@@ -270,7 +270,7 @@ struct RecordingFileInfo: View {
             if recorder.canSplit && recorder.separateTracks {
                 Divider()
                 Text(loc("1 Mix  ·  2 Voice  ·  3 iPad"))
-                Text(loc("Edit with the mix (1) or the two sources (2 + 3).")).supportingText()
+                Text(loc("Edit with track 1 or tracks 2 and 3.")).supportingText()
             }
             if recorder.keepSources {
                 Text(loc("Also saves each selected input before effects and volume changes.")).supportingText()
@@ -278,7 +278,7 @@ struct RecordingFileInfo: View {
             if let gb = recorder.freeGB {
                 Divider()
                 HStack {
-                    Text(loc("Free space on the recording drive"))
+                    Text(loc("Recording space available"))
                     Spacer(minLength: 6)
                     Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit().fixedSize()
                 }

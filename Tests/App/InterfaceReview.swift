@@ -582,24 +582,27 @@ struct InterfaceReview {
         print("\(file) \(bitmap.pixelsWide) × \(bitmap.pixelsHigh)")
     }
 
-    // Sample only the symbol interiors of our fixed 328 pt fixtures. The
+    // Sample only the symbol interiors of the fixtures. The
     // surrounding button outline must not make an invisible symbol pass.
     private func checkIcons(_ bitmap: NSBitmapImageRep, name: String, scale: CGFloat) {
-        func visible(_ x: CGFloat, _ y: CGFloat) {
-            let rect = CGRect(x: (x - 9) * scale, y: (y - 9) * scale,
-                              width: 18 * scale, height: 18 * scale)
+        func visible(_ x: CGFloat, _ y: CGFloat, height: Int = 18, contrast: UInt8 = 45) {
+            let rect = CGRect(x: (x - 9) * scale, y: (y - CGFloat(height) / 2) * scale,
+                              width: 18 * scale, height: CGFloat(height) * scale)
             let patch = bitmap.cgImage!.cropping(to: rect)!
-            var samples = [UInt8](repeating: 0, count: 18 * 18)
+            var samples = [UInt8](repeating: 0, count: 18 * height)
             samples.withUnsafeMutableBytes { data in
-                let context = CGContext(data: data.baseAddress, width: 18, height: 18, bitsPerComponent: 8,
+                let context = CGContext(data: data.baseAddress, width: 18, height: height, bitsPerComponent: 8,
                                         bytesPerRow: 18, space: CGColorSpaceCreateDeviceGray(),
                                         bitmapInfo: CGImageAlphaInfo.none.rawValue)!
-                context.draw(patch, in: CGRect(x: 0, y: 0, width: 18, height: 18))
+                context.draw(patch, in: CGRect(x: 0, y: 0, width: 18, height: CGFloat(height)))
             }
-            precondition(samples.max()! - samples.min()! >= 45,
+            precondition(samples.max()! - samples.min()! >= contrast,
                          "Low symbol contrast in \(name) at \(x), \(y)")
         }
         switch name {
+        case "devices-long":
+            // Row 12 of 14 should open on-screen, with its checkmark.
+            visible(23, 133, height: 254, contrast: 75)
         case "first-use", "video-only", "audio", "ready", "marker-tools":
             visible(137, 28)
             visible(191, 28)

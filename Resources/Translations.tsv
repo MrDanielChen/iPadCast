@@ -387,7 +387,7 @@ Dismiss Warning	關閉提示	关闭提醒
 Elapsed time	已過時間	已用时间
 Enter Full Screen	進入全螢幕	进入全屏
 Exit the test card to start recording.	請先關閉測試圖，然後開始錄影。	请先退出测试图，再开始录制。
-Free space on the recording drive	錄影磁碟的可用空間	录制磁盘的可用空间
+Recording space available	錄影磁碟的可用空間	录制磁盘的可用空间
 Collapse Recording Tools	收合錄影工具	收起录制工具
 Expand Recording Tools	展開錄影工具	展开录制工具
 Hide Recording Tools	隱藏錄影工具	隐藏录制工具
@@ -508,7 +508,7 @@ Background audible. Move closer or try Balanced.	有背景聲，請靠近收音�
 Recording defaults	錄製預設	录制默认设置
 Recording settings	錄製設定	录制设置
 Record iPad audio	錄入 iPad 聲音	录入 iPad 声音
-Edit with the mix (1) or the two sources (2 + 3).	剪輯時只開混音（1）或分軌（2、3）。	剪辑时只开混音（1）或分轨（2、3）。
+Edit with track 1 or tracks 2 and 3.	剪輯時只開混音（1）或分軌（2、3）。	剪辑时只开混音（1）或分轨（2、3）。
 Normalize loudness	統一響度	统一响度
 Save original WAVs	另存原音 WAV	另存原声 WAV
 File details	檔案資料	文件信息

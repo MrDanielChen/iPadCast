@@ -78,6 +78,18 @@ struct GlassMenuList<Value: Hashable>: View {
     @FocusState private var focused: Value?
     @State private var prefix = ""
     @State private var lastKey = Date.distantPast
+    @State private var positioned = false
+
+    private var visibleRows: Int { min(8, options.count) }
+
+    // Open on whole rows with the selection near the middle. The visible
+    // portion should not depend on whether the window already has focus.
+    private var openingAnchor: UnitPoint {
+        let range = options.count - visibleRows
+        guard range > 0, let index = options.firstIndex(where: { $0.id == selection }) else { return .top }
+        let first = min(range, max(0, index - visibleRows / 2))
+        return UnitPoint(x: 0, y: CGFloat(first) / CGFloat(range))
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -88,19 +100,23 @@ struct GlassMenuList<Value: Hashable>: View {
                     }
                 }
                 .padding(6)
-                .padding(.trailing, options.count > 8 ? 14 : 0)
+                .padding(.trailing, options.count > visibleRows ? 14 : 0)
             }
+            .defaultScrollAnchor(openingAnchor)
             .scrollBounceBehavior(.basedOnSize)
-            .frame(width: 264, height: CGFloat(min(8, options.count)) * 32 + 10)
+            .frame(width: 264, height: CGFloat(visibleRows) * 32 + 10)
             .task(id: options) {
-                // Wait for the popover to lay out the rows before revealing
-                // a selection that starts below the first eight items.
+                // On first open use the selected device, even if AppKit
+                // focused the first button. Preserve focus on hot-plug.
                 await Task.yield()
                 guard !Task.isCancelled else { return }
-                focused = GlassOption.next(in: options, from: focused ?? selection, by: 0)
-                if let focused { proxy.scrollTo(focused, anchor: .center) }
+                let current = positioned ? (focused ?? selection) : selection
+                let target = GlassOption.next(in: options, from: current, by: 0)
+                positioned = true
+                focused = target
+                if let target { proxy.scrollTo(target) }
             }
-            .onChange(of: focused) { _, id in if let id { proxy.scrollTo(id) } }
+            .onChange(of: focused) { _, id in if positioned, let id { proxy.scrollTo(id) } }
             .onKeyPress(keys: [.downArrow, .upArrow, .return]) { key in
                 if key.key == .return {
                     guard let focused else { return .ignored }
