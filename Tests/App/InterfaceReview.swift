@@ -241,8 +241,6 @@ struct InterfaceReview {
         }
         language.choice = "en"
         try await updateViews()
-        let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
-        try await render("playback", 600, nil, TakePlayback(url: fixture))
         try await render("rail-dark", 480, 390, MainView(presentation: .constant(rail)), dark: true)
         var invalid = RecordingDraft()
         invalid.port = "70000"
@@ -352,6 +350,8 @@ struct InterfaceReview {
         try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)))
         try await render("paused", 328, 366, inspector())
         obs.disconnect()
+        let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
+        try await render("playback", 600, nil, TakePlayback(url: fixture))
     }
 
     private func checkToolbar() {

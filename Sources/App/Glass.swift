@@ -111,7 +111,7 @@ private struct InspectorSurface: ViewModifier {
                                           .white.opacity(dark ? 0.09 : 0.35),
                                           .white.opacity(dark ? 0.25 : 0.67)],
                                  startPoint: .topLeading, endPoint: .bottomTrailing)
-        content
+        return content
             .clipShape(shape)
             .background {
                 if opaque {
