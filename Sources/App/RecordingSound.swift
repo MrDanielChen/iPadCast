@@ -26,16 +26,22 @@ extension SoundCheck.Advice {
 }
 
 extension RecordingAlert {
-    var sourceSymbol: String? {
+    var symbol: String {
         switch self {
-        case .silent(let source), .overload(let source): return source == .microphone ? "mic.fill" : "ipad.landscape"
-        default: return nil
+        case .silent(.microphone): return "mic.slash"
+        case .silent(.iPad), .mix(.silent), .mix(.empty): return "speaker.slash"
+        case .overload(.microphone): return "mic.fill"
+        case .overload(.iPad): return "speaker.wave.3"
+        case .dropped: return "waveform.path"
+        case .notVerified: return "questionmark.circle"
+        default: return "waveform"
         }
     }
 
     func shortTitle(_ loc: Language, live: Bool) -> String {
         switch self {
-        case .silent: return live ? loc("No sound for 8 seconds.") : loc("No sound detected")
+        case .silent(.iPad): return title(loc, live: live)
+        case .silent(.microphone): return live ? loc("No sound for 8 seconds.") : loc("No sound detected")
         case .overload: return loc("Near clipping")
         default: return title(loc, live: live)
         }
@@ -85,45 +91,47 @@ extension LocalRecorder {
 /// affected sources, action hints and, for a saved take, its measurements.
 struct SoundSummary<Details: View>: View {
     @EnvironmentObject private var loc: Language
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
     let alerts: [RecordingAlert]
     var live = false
     @ViewBuilder let details: () -> Details
     @State private var open = false
 
+    // Keep color on a single source glyph. The row uses the same clear
+    // capsule as the transport controls only when hovered or focused.
+    private var accent: Color? {
+        guard contrast != .increased else { return nil }
+        return scheme == .dark ? Color(red: 1, green: 0.73, blue: 0.28)
+                               : Color(red: 0.68, green: 0.35, blue: 0.04)
+    }
+
+    private func symbol(_ issue: RecordingAlert?) -> some View {
+        GlassSymbol(name: issue?.symbol ?? "checkmark.circle", color: issue == nil ? nil : accent)
+            .font(.system(size: 13, weight: .medium))
+            .frame(width: RecordingColumn.button)
+    }
+
     var body: some View {
         let title = alerts.first?.title(loc, live: live) ?? loc("Signal present")
         VStack(alignment: .leading, spacing: 6) {
             Button { open.toggle() } label: {
-                HStack(spacing: 8) {
-                    Group {
-                        if alerts.isEmpty {
-                            Image(systemName: "checkmark.circle").foregroundStyle(.supportingLabel)
-                        } else {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .symbolRenderingMode(.palette).foregroundStyle(.black, .orange)
-                        }
-                    }
-                    .frame(width: RecordingColumn.button)
-                    if let symbol = alerts.first?.sourceSymbol { Image(systemName: symbol) }
-                    Text(alerts.first?.shortTitle(loc, live: live) ?? title).font(.callout.weight(.medium))
+                HStack(spacing: RecordingColumn.gap) {
+                    symbol(alerts.first)
+                    Text(alerts.first?.shortTitle(loc, live: live) ?? title)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     if alerts.count > 1 {
-                        Text(verbatim: "+\(alerts.count - 1)").markerCount()
+                        Text(verbatim: "+\(alerts.count - 1)")
+                            .font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
                     }
                     Image(systemName: open ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(.supportingLabel)
                         .frame(width: RecordingColumn.button)
                 }
-                .padding(.vertical, 5)
-                .frame(minHeight: 28).contentShape(Rectangle())
+                .frame(minHeight: 28).contentShape(Capsule())
             }
-            .liquidButton(compact: true, bare: true, radius: 10)
-            .background {
-                if !alerts.isEmpty {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.orange.opacity(0.10))
-                }
-            }
+            .liquidButton(compact: true, bare: true)
             .accessibilityLabel(title)
             .accessibilityHint(loc("Audio details"))
             .accessibilityAddTraits(open ? .isSelected : [])
@@ -134,7 +142,7 @@ struct SoundSummary<Details: View>: View {
                         let issue = alerts[index]
                         if index != 0 {
                             HStack {
-                                if let symbol = issue.sourceSymbol { Image(systemName: symbol) }
+                                symbol(issue)
                                 Text(issue.shortTitle(loc, live: live)).fontWeight(.medium)
                             }
                             .accessibilityElement(children: .ignore)
@@ -144,7 +152,7 @@ struct SoundSummary<Details: View>: View {
                     }
                     details()
                 }
-                .font(.callout).padding(.horizontal, 6)
+                .font(.callout)
             }
         }
     }

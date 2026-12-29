@@ -254,6 +254,10 @@ struct InterfaceReview {
             try await render("devices", 264, nil,
                              GlassMenuList(options: inputs, selection: .constant("built-in"), dismiss: {})
                                  .frostedWindow(), dark: locale == "en")
+            let extra = (1...10).map { GlassOption("device\($0)", "External audio interface · channel \($0)") }
+            try await render("devices-long", 264, nil,
+                             GlassMenuList(options: inputs + extra, selection: .constant("device8"), dismiss: {})
+                                 .frostedWindow(), dark: locale == "zh-HK")
             try await render("quality", 292, nil,
                              VideoQualityMenu(options: .constant(engine.options)).frostedWindow(),
                              dark: locale == "zh-Hans")
@@ -325,6 +329,9 @@ struct InterfaceReview {
             try await render("track-order", 400, 490,
                              RecordingPreferences(options: true, done: {}).padding(.vertical, 14)
                                 .frostedWindow().environmentObject(local), dark: locale == "zh-HK")
+            try await render("options-small", 328, 302,
+                             RecordingPreferences(options: true, done: {}).recordingPanel().environmentObject(local),
+                             dark: locale == "zh-HK")
             local.saveRecordingDefaults()
             let reopened = LocalRecorder(feed: RecordingFeed(), defaults: defaults)
             precondition(reopened.configured && reopened.separateTracks && !reopened.active)
@@ -357,6 +364,9 @@ struct InterfaceReview {
             local.previewTake(.idle, silent: true, multiple: true)
             try await render("multi-alert", 328, 366, panel)
             try await render("warning-wide", 354, 366, panel, dark: true)
+            local.previewTake(.idle, padSilent: true)
+            try await render("ipad-silent", 328, 366, panel)
+            try await render("ipad-silent-dark", 328, 366, panel, dark: true)
             local.movie = false
             precondition(!local.includePad && local.separateTracks)
             local.movie = true
@@ -597,7 +607,7 @@ struct InterfaceReview {
             }
         case "local", "local-paused", "live-alert":
             for x: CGFloat in [51, 103, 174, 226, 278] { visible(x, 79) }
-        case "saved", "multi-alert", "saved-wide", "warning-wide":
+        case "saved", "multi-alert", "saved-wide", "warning-wide", "ipad-silent", "ipad-silent-dark":
             let column = CGFloat(bitmap.pixelsWide) / scale - 33
             visible(column, 28)
             visible(column, 79)

@@ -145,7 +145,7 @@ struct RecordingView: View {
                         .accessibilityLabel(loc("Elapsed time")).accessibilityValue(timer.time)
                 }
             }
-            ScrollView {
+            SettingsScroll {
                 VStack(spacing: 8) {
                     if timer.writeFailed {
                         Label(loc("CSV write failed. Check space and Movies access."), systemImage: "exclamationmark.triangle")
@@ -155,7 +155,6 @@ struct RecordingView: View {
                     RecordingMarkers(items: timer.markers, file: timer.markerFile)
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 20)
         .padding(.top, 6)

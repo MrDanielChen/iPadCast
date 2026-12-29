@@ -192,7 +192,7 @@ VirtualCamera4Mac instead.
    on, use **Recording options → Separate MOV tracks** to edit the sources in one movie. Track 1
    plays the mix. Editors such as Resolve may enable all three tracks on import.
    To avoid doubling or clipping, keep track 1 alone or mute it and enable **Voice** (2) and **iPad** (3).
-4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
+4. Check **Save to**. In **Recording options**, enable **Save original WAVs** if you also want the
    original inputs before effects and volume changes. Press **Done**, then **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.
    Press the red square (**⇧⌘S**) to stop and save. iPadCast checks up to the

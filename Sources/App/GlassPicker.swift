@@ -88,6 +88,7 @@ struct GlassMenuList<Value: Hashable>: View {
                     }
                 }
                 .padding(6)
+                .padding(.trailing, options.count > 8 ? 14 : 0)
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(width: 264, height: CGFloat(min(8, options.count)) * 32 + 10)

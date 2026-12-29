@@ -555,15 +555,16 @@ extension LocalRecorder {
         report = SoundCheck.Report(advice: .inRange, peak: -7, roomLevel: -48)
     }
 
-    func previewTake(_ phase: State, silent: Bool = false, multiple: Bool = false) {
+    func previewTake(_ phase: State, silent: Bool = false, multiple: Bool = false, padSilent: Bool = false) {
         state = phase
         elapsed = 83
         mic = SoundMeter.Reading(db: silent ? -100 : -14, quiet: silent)
         iPad = SoundMeter.Reading(db: -26, hot: silent)
-        self.silent = multiple ? [.microphone, .iPad] : []
+        self.silent = multiple ? [.microphone, .iPad] : (padSilent ? [.iPad] : [])
         normalizationFailed = multiple
         markers = [OBSMarker(title: "Example 1", seconds: 74.2, source: "iPadCast")]
         markerFile = folder.appendingPathComponent("Sample.csv")
+        if padSilent { markers = []; markerFile = nil }
         if phase == .idle {
             lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")
             var levels = RecordingLevels()

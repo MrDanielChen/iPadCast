@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 
 /// File selection uses the system panel. Analysis, results and retry all
 /// stay in the inspector, with one task per selection (including rechecks).
-struct VerifyRecordingButton: View {
+struct VerifyRecordingButton<Accessory: View>: View {
+    @ViewBuilder var accessory: () -> Accessory
     private struct Selection: Identifiable {
         let id = UUID()
         let url: URL
@@ -20,11 +21,13 @@ struct VerifyRecordingButton: View {
             HStack {
                 Button { selecting = true } label: {
                     Label(loc("Verify Recording…"), systemImage: "doc.text.magnifyingglass")
+                        .font(.callout).frame(minHeight: 28)
                 }
+                .liquidButton(compact: true, bare: true)
                 Spacer(minLength: 0)
                 if file != nil || error != nil {
                     SymbolButton(loc("Clear audio results"), "xmark.circle", action: clear)
-                }
+                } else { accessory() }
             }
             .frame(minHeight: 28)
             if let file {

@@ -149,6 +149,8 @@ struct TransportButton: View {
 }
 
 struct PanelSwitchStyle: ToggleStyle {
+    var rowHeight: CGFloat = 26
+
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 4) {
@@ -164,10 +166,10 @@ struct PanelSwitchStyle: ToggleStyle {
                     }
                     .smoothChange(configuration.isOn)
             }
-            .frame(minHeight: 26)
+            .frame(minHeight: rowHeight)
             .contentShape(Rectangle())
         }
-        .liquidButton(compact: true, bare: true, radius: 9)
+        .liquidButton(compact: true, bare: true)
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }

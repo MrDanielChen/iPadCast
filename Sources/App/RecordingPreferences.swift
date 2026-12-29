@@ -22,15 +22,15 @@ private struct InputObserver: ViewModifier {
     }
 }
 
-/// Put the overlay scroller inside the existing 20 pt outer margin. The
-/// controls keep the same width whether scrolling is possible or not.
+/// Give overlay scrollbars the full trailing margin outside the controls.
+/// Settings, mic setup and marker tools already inset their entire column.
 struct SettingsScroll<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        ScrollView { content().padding(.trailing, 12) }
+        ScrollView { content().padding(.trailing, RecordingColumn.margin) }
             .scrollBounceBehavior(.basedOnSize)
-            .padding(.trailing, -12)
+            .padding(.trailing, -RecordingColumn.margin)
     }
 }
 
@@ -44,6 +44,9 @@ struct RecordingPreferences: View {
     @State private var showMicrophone = false
     @State private var padLevels = false
     @State private var options: Bool
+    @State private var showingFormat = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private enum Section { case files }
 
     init(options: Bool = false, done: @escaping () -> Void) {
         self.done = done
@@ -62,25 +65,33 @@ struct RecordingPreferences: View {
                 .liquidButton(prominent: true)
                 .disabled(recorder.active || (!recorder.hasMic && !recorder.includePad))
             }
-            SettingsScroll {
-                VStack(alignment: .leading, spacing: 9) {
-                    if recorder.checking == .iPad {
-                        TestProgress()
-                        SoundSourceMeter(source: .iPad, reading: recorder.iPad)
+            ScrollViewReader { proxy in
+                SettingsScroll {
+                    VStack(alignment: .leading, spacing: 9) {
+                        if recorder.checking == .iPad {
+                            TestProgress()
+                            SoundSourceMeter(source: .iPad, reading: recorder.iPad)
+                        }
+                        if !recorder.notice.isEmpty { RecorderNotice() }
+                        fields.disabled(recorder.active)
                     }
-                    if !recorder.notice.isEmpty { RecorderNotice() }
-                    fields.disabled(recorder.active)
+                    .padding(.vertical, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    // Source changes replace the affected rows together.
+                    // Only the thumb travels between switch positions.
+                    .animation(nil, value: recorder.hasMic)
+                    .animation(nil, value: recorder.movie)
+                    .animation(nil, value: recorder.includePad)
+                    .animation(nil, value: recorder.separateTracks)
                 }
-                .padding(.vertical, 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .smoothChange(options)
-                .smoothChange(padLevels)
-                // Source changes replace the format and optional rows as
-                // one layout update. Only the switch thumb travels.
-                .animation(nil, value: recorder.hasMic)
-                .animation(nil, value: recorder.movie)
-                .animation(nil, value: recorder.includePad)
-                .animation(nil, value: recorder.separateTracks)
+                .task(id: options) {
+                    guard options else { return }
+                    await Task.yield()
+                    guard !Task.isCancelled else { return }
+                    withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) {
+                        proxy.scrollTo(Section.files, anchor: .bottom)
+                    }
+                }
             }
         }
         .padding(.horizontal, 20).padding(.top, 6)
@@ -102,7 +113,7 @@ struct RecordingPreferences: View {
         Divider()
         if recorder.includePad { padSettings }
         DisclosureGroup(isExpanded: $options) {
-            fileOptions.padding(.top, 8)
+            fileOptions.padding(.top, 4).id(Section.files)
         } label: {
             Text(loc("Recording options")).fontWeight(.medium)
         }
@@ -140,22 +151,18 @@ struct RecordingPreferences: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var canSplit: Bool {
+        recorder.movie && recorder.hasMic && recorder.micAvailable && recorder.includePad
+    }
+
     private var splitTracks: some View {
-        let available = recorder.movie && recorder.hasMic && recorder.micAvailable && recorder.includePad
         // A temporarily missing input must not erase the stored preference.
-        let enabled = Binding(get: { available && recorder.separateTracks },
-                              set: { value in if available { recorder.separateTracks = value } })
-        let hint = available ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.")
-                             : loc("Enable video and both audio inputs to separate tracks.")
-        return VStack(alignment: .leading, spacing: 4) {
-            Toggle(loc("Separate MOV tracks"), isOn: enabled)
-                .toggleStyle(PanelSwitchStyle()).disabled(!available)
-                .help(hint).accessibilityHint(hint)
-            if enabled.wrappedValue {
-                caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
-                caption(loc("To avoid doubled audio in an editor, use track 1 alone or tracks 2 and 3 together."))
-            }
-        }
+        let enabled = Binding(get: { canSplit && recorder.separateTracks },
+                              set: { value in if canSplit { recorder.separateTracks = value } })
+        let hint = canSplit ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.")
+                            : loc("Enable video and both audio inputs to separate tracks.")
+        return Toggle(loc("Separate MOV tracks"), isOn: enabled)
+            .disabled(!canSplit).help(hint).accessibilityHint(hint)
     }
 
     private var padSettings: some View {
@@ -206,33 +213,63 @@ struct RecordingPreferences: View {
             .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
-        .liquidButton(compact: true, bare: true, radius: 9).help(recorder.folder.path)
+        .liquidButton(compact: true, bare: true).help(recorder.folder.path)
         .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
     }
 
-    private var fileOptions: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack {
-                caption(format)
-                Spacer(minLength: 2)
-                if let gb = recorder.freeGB, gb >= 5 {
-                    Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit().supportingText()
-                        .help(loc("Free space on the recording drive"))
-                        .accessibilityLabel(loc("Free space on the recording drive"))
-                        .accessibilityValue(String(format: "%.1f GB", gb))
+    private var formatInfo: some View {
+        Button { showingFormat.toggle() } label: {
+            HStack(spacing: 5) {
+                Text(verbatim: recorder.movie ? "MOV" : "WAV").font(.callout)
+                Image(systemName: "info.circle")
+            }
+            .frame(minHeight: 28).contentShape(Capsule())
+        }
+        .liquidButton(compact: true, bare: true)
+        .help(format)
+        .accessibilityLabel(loc("File details")).accessibilityValue(format)
+        .preference(key: GlassMenuOpen.self, value: showingFormat)
+        .popover(isPresented: $showingFormat, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 9) {
+                Text(verbatim: format).fontWeight(.medium)
+                if canSplit && recorder.separateTracks {
+                    caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
+                }
+                if recorder.normalize { caption(loc("Normalize mix to −16 LUFS")) }
+                if let gb = recorder.freeGB {
+                    Divider()
+                    HStack {
+                        Text(loc("Free space on the recording drive"))
+                        Spacer()
+                        Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit()
+                    }
+                    .font(.callout)
                 }
             }
-            if recorder.movie { splitTracks }
-            Toggle(loc("Normalize mix to −16 LUFS"), isOn: $recorder.normalize)
-                .toggleStyle(PanelSwitchStyle())
-                .help(loc("Limits true peaks to −1 dBTP. Separate WAVs keep their original levels."))
-            Toggle(loc("Save separate WAVs"), isOn: $recorder.keepSources)
-                .toggleStyle(PanelSwitchStyle())
-            if recorder.keepSources {
-                caption(loc("Also saves each selected input before effects and volume changes."))
-            }
-            VerifyRecordingButton()
+            .padding(14).frame(width: 270).frostedWindow()
+            .onExitCommand { showingFormat = false }
         }
+    }
+
+    private var fileOptions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if recorder.movie { splitTracks }
+            Toggle(loc("Normalize loudness"), isOn: $recorder.normalize)
+                .help(loc("Normalize mix to −16 LUFS") + "\n" + loc("Limits true peaks to −1 dBTP. Separate WAVs keep their original levels."))
+                .accessibilityHint(loc("Normalize mix to −16 LUFS"))
+            Toggle(loc("Save original WAVs"), isOn: $recorder.keepSources)
+                .help(loc("Also saves each selected input before effects and volume changes."))
+            if canSplit && recorder.separateTracks {
+                caption(loc("Edit with the mix (1) or the two sources (2 + 3).")).padding(.top, 3)
+            }
+            if recorder.keepSources {
+                caption(loc("Also saves each selected input before effects and volume changes.")).padding(.top, 3)
+            }
+            Divider().padding(.top, 10).padding(.bottom, 4)
+            VerifyRecordingButton { formatInfo }
+        }
+        .toggleStyle(PanelSwitchStyle(rowHeight: 34))
+        .padding(.leading, 12)
     }
 
     private func caption(_ text: String) -> some View { Text(text).supportingText() }
