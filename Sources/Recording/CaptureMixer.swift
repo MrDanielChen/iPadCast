@@ -37,11 +37,24 @@ struct VideoCadence {
 
     // Anchor each buffered input to its nearest grid point. A late tick
     // can drain multiple distinct inputs without stamping them all "now".
-    func buffered(arrived: Int, at now: Int, after last: Int) -> Int? {
-        let nearest = (max(0, arrived) + interval / 2) / interval * interval
-        let slot = max(last + interval, nearest)
+    func buffered<T>(_ pictures: ArraySlice<T>, at now: Int, after last: Int,
+                     arrival: (T) -> Int) -> (index: Int, slot: Int)? {
+        func nearest(_ picture: T) -> Int {
+            (max(0, arrival(picture)) + interval / 2) / interval * interval
+        }
+        guard let first = pictures.first else { return nil }
+        let slot = max(last + interval, nearest(first))
         guard slot <= now else { return nil }
-        return slot
+        // A 60 Hz source can feed a 30 fps recording. Use the closest
+        // picture for this slot so surplus frames cannot accumulate lag.
+        var index = pictures.startIndex
+        while index + 1 < pictures.endIndex {
+            let next = pictures[index + 1]
+            guard nearest(next) <= slot,
+                  abs(arrival(next) - slot) <= abs(arrival(pictures[index]) - slot) else { break }
+            index += 1
+        }
+        return (index, slot)
     }
 
     func next(at now: Int, after last: Int, changed: Bool) -> Int? {

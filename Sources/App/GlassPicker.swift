@@ -86,7 +86,7 @@ struct GlassMenuButton<Items: View>: View {
 struct GlassMenuList<Value: Hashable>: View {
     let options: [GlassOption<Value>]
     @Binding var selection: Value
-    var host: GlassMenuHost? = nil
+    var host = GlassMenuHost()
     let dismiss: () -> Void
     @FocusState private var focused: Value?
     @State private var highlight: Value?
@@ -137,25 +137,23 @@ struct GlassMenuList<Value: Hashable>: View {
                 if positioned, let id { highlight = id }
             }
             .background {
-                if let host {
-                    GlassMenuKeys(host: host) { event in
-                        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
-                        switch event.keyCode {
-                        case 53: dismiss()
-                        case 36, 76, 49:
-                            if let target = highlight { choose(target) }
-                        case 125, 126:
-                            search = GlassSearch()
-                            highlight = GlassOption.next(in: options, from: highlight ?? selection,
-                                                         by: event.keyCode == 125 ? 1 : -1)
-                        default:
-                            guard let text = event.characters, !text.isEmpty,
-                                  text.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) })
-                            else { return false }
-                            if let id = search.match(text, in: options, at: event.timestamp) { highlight = id }
-                        }
-                        return true
+                GlassMenuKeys(host: host) { event in
+                    guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+                    switch event.keyCode {
+                    case 53: dismiss()
+                    case 36, 76, 49:
+                        if let target = highlight { choose(target) }
+                    case 125, 126:
+                        search = GlassSearch()
+                        highlight = GlassOption.next(in: options, from: highlight ?? selection,
+                                                     by: event.keyCode == 125 ? 1 : -1)
+                    default:
+                        guard let text = event.characters, !text.isEmpty,
+                              text.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) })
+                        else { return false }
+                        if let id = search.match(text, in: options, at: event.timestamp) { highlight = id }
                     }
+                    return true
                 }
             }
         }

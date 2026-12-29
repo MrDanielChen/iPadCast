@@ -363,11 +363,14 @@ final class TakeSession: @unchecked Sendable {
             _ = try append(picture, at: slot)
             return
         }
-        for picture in burst.pictures {
-            guard picture.generation == generation else { return }
-            let arrival = segmentBase + Int((picture.arrival - origin) * 48_000) - movieBase
-            guard let slot = cadence.buffered(arrived: arrival, at: position, after: videoFrame),
-                  try append(picture, at: slot) else { break }
+        var pending = burst.pictures[...]
+        func arrival(_ picture: RecordingFeed.Frame) -> Int {
+            segmentBase + Int((picture.arrival - origin) * 48_000) - movieBase
+        }
+        while let due = cadence.buffered(pending, at: position, after: videoFrame, arrival: arrival) {
+            let picture = pending[due.index]
+            guard picture.generation == generation, try append(picture, at: due.slot) else { break }
+            pending = pending[(due.index + 1)...]
         }
 
         func append(_ picture: RecordingFeed.Frame, at slot: Int) throws -> Bool {

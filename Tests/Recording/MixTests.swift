@@ -89,13 +89,19 @@ import Foundation
             }
             precondition(frames == fps * 10)
             // Six real frames arrive during a 200 ms stall at 30 fps.
-            var sent = 0
-            for i in 1...6 {
-                let due = clock.buffered(arrived: i * clock.interval - 12, at: 6 * clock.interval, after: sent)
-                precondition(due == i * clock.interval)
-                sent = due!
+            for rate in [1, 2] {
+                var sent = 0
+                let burst = (1...(6 * rate)).map { $0 * clock.interval / rate - 12 }
+                var pending = burst[...]
+                for i in 1...6 {
+                    let due = clock.buffered(pending, at: 6 * clock.interval, after: sent, arrival: { $0 })
+                    precondition(due?.slot == i * clock.interval && due?.index == i * rate - 1)
+                    sent = due!.slot
+                    pending = pending[(due!.index + 1)...]
+                }
+                precondition(pending.isEmpty)
+                precondition(clock.buffered(burst[...], at: sent + 1, after: sent, arrival: { $0 }) == nil)
             }
-            precondition(clock.buffered(arrived: 0, at: sent + 1, after: sent) == nil)
             precondition(clock.next(at: 23_999, after: 0, changed: false) == nil)
             precondition(clock.next(at: 24_000, after: 0, changed: false) == 24_000)
         }
@@ -209,7 +215,11 @@ import Foundation
         let after = segment(blocks: 200, voiced: false)
         let db = 10 * log10(after[50..<150].reduce(0, +) / before[1450..<1550].reduce(0, +))
         print("Balanced 503 Hz A2 resume change \(db) dB")
-        precondition(abs(db) < 0.5)
+        // Exclude the intentional 5 ms entry fade. Also catch a transient
+        // jump that would disappear in the longer comparison window.
+        let early = 10 * log10(after[1..<25].reduce(0, +) / before[1501..<1525].reduce(0, +))
+        print("Balanced A2 10–250 ms after resume change \(early) dB")
+        precondition(abs(db) < 0.5 && abs(early) < 0.5)
         mixer = mixer.resumed()
         for _ in 0..<10 {
             let block = mixer.renderBlock(until: 4_800, separate: true)
