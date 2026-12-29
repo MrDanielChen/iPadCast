@@ -9,7 +9,6 @@ struct RecordingMarkers: View {
     let mark: (OBSMarkKind) -> Void
     var chapterAccepted = false
     @State private var copied: UUID?
-    @State private var hovered: UUID?
     @State private var showHistory = false
 
     var body: some View {
@@ -100,14 +99,9 @@ struct RecordingMarkers: View {
             }
             .padding(.horizontal, 4)
             .frame(minHeight: 28)
-            .background(hovered == item.id ? Color.primary.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { inside in
-            if inside { hovered = item.id }
-            else if hovered == item.id { hovered = nil }
-        }
+        .liquidButton(compact: true, bare: true, radius: 9)
         .help(action)
         .accessibilityHint(action)
     }

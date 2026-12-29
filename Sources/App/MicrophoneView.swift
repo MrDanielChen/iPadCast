@@ -104,7 +104,7 @@ struct MicrophoneView: View {
             let placeholder = GlassOption(draft.device, loc("Device unavailable"), enabled: false)
             let devices = profile.devices.map { GlassOption($0.id, $0.name) }
             GlassPicker(title: loc("Input device"), selection: $draft.device,
-                        options: (missing ? [placeholder] : []) + devices, showsLabel: true)
+                        options: (missing ? [placeholder] : []) + devices, alignWith: loc("Microphone"))
             if profile.devices.isEmpty {
                 Text(loc("No devices found. Check microphone access for OBS in System Settings, then reload."))
                     .supportingText()

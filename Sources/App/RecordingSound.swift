@@ -108,10 +108,15 @@ struct SoundSourcePicker: View {
         return rows + sources.filter { !$0.isEmpty }.map { GlassOption($0, $0, enabled: $0 != excluding) }
     }
 
+    private var pairedTitle: String {
+        if microphonesOnly { return loc("Input device") }
+        return input.source == .microphone ? loc("iPad audio") : loc("Microphone")
+    }
+
     var body: some View {
         GlassPicker(title: input.title(loc),
                     selection: Binding(get: { input.name }, set: { obs.select($0, for: input) }),
-                    options: options, showsLabel: true)
+                    options: options, alignWith: pairedTitle)
         .disabled(obs.busy || input.adjusting)
         .help(input.name.isEmpty ? (input.source == .iPad
               ? loc("For iPad sound, add macOS Audio Capture in OBS and choose iPadCast.")

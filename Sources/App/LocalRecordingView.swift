@@ -25,9 +25,9 @@ struct LocalRecordingView: View {
     var body: some View {
         VStack(spacing: 0) {
             // The primary action stays put while checking levels or older markers.
-            controls.padding(.horizontal, 20).padding(.vertical, 8)
+            controls.padding(.horizontal, 20).padding(.vertical, 6)
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: recorder.active ? 12 : 9) {
                     if !recorder.notice.isEmpty { notice }
                     if !recorder.active, let file = recorder.lastFile { saved(file) }
                     if recorder.recording || (!recorder.active && !recorder.markers.isEmpty) {
@@ -37,14 +37,14 @@ struct LocalRecordingView: View {
                     if recorder.active {
                         liveSound
                     } else {
-                        VStack(spacing: 6) {
+                        VStack(spacing: 3) {
                             microphone
                             if recorder.movie || engine.active || recorder.includePad { pad }
                             if recorder.movie && recorder.hasMic && recorder.includePad { separateTracks }
                             folder
                         }
                         Divider()
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 9) {
                             if recorder.hasMic { voiceSettings }
                             if recorder.includePad { padSettings }
                             DisclosureGroup(isExpanded: $options) {
@@ -57,8 +57,8 @@ struct LocalRecordingView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .padding(.bottom, 20)
+                .padding(.top, 2)
+                .padding(.bottom, 4)
                 .smoothChange(effects)
                 .smoothChange(options)
                 .smoothChange(padLevels)
@@ -332,13 +332,13 @@ struct LocalRecordingView: View {
                 rowLabel(loc("Save to"), "folder")
                 Spacer(minLength: 4)
                 Text(verbatim: recorder.folder.lastPathComponent)
-                    .lineLimit(1).truncationMode(.middle).foregroundStyle(.tint)
+                    .lineLimit(1).truncationMode(.middle).foregroundStyle(.supportingLabel)
                     .privacySensitive()
             }
             .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(recorder.folder.path)
+        .liquidButton(compact: true, bare: true, radius: 9).help(recorder.folder.path)
         .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
     }
 

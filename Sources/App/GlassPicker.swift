@@ -4,13 +4,17 @@ struct GlassPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [GlassOption<Value>]
-    var showsLabel = false
+    var alignWith: String?
     @State private var presented = false
 
     var body: some View {
         HStack(spacing: 8) {
-            if showsLabel {
-                Text(title).fixedSize().accessibilityHidden(true)
+            if let alignWith {
+                ZStack(alignment: .leading) {
+                    Text(alignWith).hidden()
+                    Text(title)
+                }
+                .fixedSize().accessibilityHidden(true)
             }
             GlassMenuButton(title: title, value: options.first { $0.id == selection }?.name ?? "—",
                             presented: $presented) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One optical layer per surface. Keeping the material behind the content
+/// Keeping each material behind its content
 /// prevents the system's glass vibrancy from recolouring labels and meters.
 struct LiquidBackdrop<S: Shape>: View {
     let shape: S
@@ -72,7 +72,9 @@ struct InspectorSurface: ViewModifier {
                 ZStack {
                     shape.stroke(Color.primary.opacity(strong ? 0.64 : (dark ? 0.16 : 0.12)), lineWidth: 1)
                     if !strong {
-                        shape.stroke(.white.opacity(dark ? 0.12 : 0.84), lineWidth: 1.5)
+                        shape.stroke(.white.opacity(dark ? 0.06 : 0.36), lineWidth: 6)
+                            .clipShape(shape)
+                        shape.stroke(.white.opacity(dark ? 0.20 : 0.90), lineWidth: 2)
                             .clipShape(shape)
                         if let light, !reduceMotion {
                             shape.stroke(.white.opacity(0.90), lineWidth: 4)
@@ -96,28 +98,62 @@ struct InspectorSurface: ViewModifier {
     }
 }
 
+/// A capsule is a semicircle at each end, even in the 7 pt meter.
+/// An oversized continuous rectangle produces flat spots in its inset
+/// stroke on macOS. Use a fixed radius only for the larger panels.
+private struct LensShape: InsettableShape {
+    var radius: CGFloat?
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> Self {
+        Self(radius: radius, insetAmount: insetAmount + amount)
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard rect.width > 2 * insetAmount, rect.height > 2 * insetAmount else { return Path() }
+        let bounds = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard let radius else { return Capsule(style: .circular).path(in: bounds) }
+        return RoundedRectangle(cornerRadius: max(0, radius - insetAmount), style: .continuous).path(in: bounds)
+    }
+}
+
 /// Clear lenses on a shared sheet of glass. A fine outer line and inset
 /// reflection describe thickness without casting a shadow on the sheet.
 struct GlassLens: View {
     enum Finish { case well, clear, selected, accent }
     var finish: Finish = .clear
-    var radius: CGFloat = 32
+    var radius: CGFloat? = nil
     var lit = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let dark = scheme == .dark
         let strong = contrast == .increased
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = LensShape(radius: radius)
         shape.fill(fill(dark: dark))
+            .background {
+                #if compiler(>=6.2)
+                if #available(macOS 26, *), !opaque, !strong, finish == .clear || finish == .selected {
+                    // The native clear variant bends the edge, leaving the
+                    // broader sheet to diffuse the scene. Clip its outer glow.
+                    Color.clear.glassEffect(.clear.interactive(!reduceMotion), in: shape).clipShape(shape)
+                }
+                #endif
+            }
             .overlay {
                 if lit { shape.fill(Color.accentColor.opacity(dark ? 0.20 : 0.09)) }
                 shape.strokeBorder(Color.primary.opacity(strong ? 0.65 : (dark ? 0.14 : 0.13)),
                                    lineWidth: strong ? 1 : 0.65)
                 if !strong && finish != .well {
-                    shape.inset(by: 0.8).stroke(.white.opacity(dark ? 0.10 : 0.68), lineWidth: 0.7)
-                        .mask(alignment: .top) { Rectangle().scaleEffect(y: 0.5, anchor: .top) }
+                    shape.inset(by: 1).stroke(.white.opacity(dark ? 0.26 : 0.92), lineWidth: 0.8)
+                        .mask {
+                            // Only the sub-pixel rim fades. The fill stays neutral.
+                            LinearGradient(colors: [.white, .clear, .white.opacity(0.26)],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
                 }
             }
             .allowsHitTesting(false)
@@ -127,8 +163,8 @@ struct GlassLens: View {
     private func fill(dark: Bool) -> Color {
         switch finish {
         case .well: return Color.black.opacity(dark ? 0.16 : 0.048)
-        case .clear: return Color.white.opacity(dark ? 0.085 : 0.55)
-        case .selected: return Color.white.opacity(dark ? 0.20 : 0.93)
+        case .clear: return Color.white.opacity(dark ? 0.10 : 0.55)
+        case .selected: return Color.white.opacity(dark ? 0.22 : 0.93)
         case .accent: return .accentColor
         }
     }
@@ -139,7 +175,7 @@ struct LiquidButtonStyle: ButtonStyle {
     var bare = false
     var prominent = false
     var drawsFocus = true
-    var radius: CGFloat = 32
+    var radius: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         Face(configuration: configuration, style: self)
@@ -158,7 +194,7 @@ struct LiquidButtonStyle: ButtonStyle {
         var body: some View {
             let down = configuration.isPressed
             let active = enabled && (hovered || down)
-            let shape = RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+            let shape = LensShape(radius: style.radius)
             configuration.label
                 .foregroundStyle(style.prominent ? Color.white : configuration.role == .destructive ? Color.red : Color.primary)
                 .padding(.horizontal, style.compact ? 0 : 11)
@@ -187,7 +223,7 @@ struct LiquidButtonStyle: ButtonStyle {
 
 extension View {
     func liquidButton(compact: Bool = false, bare: Bool = false,
-                      prominent: Bool = false, radius: CGFloat = 32) -> some View {
+                      prominent: Bool = false, radius: CGFloat? = nil) -> some View {
         buttonStyle(LiquidButtonStyle(compact: compact, bare: bare, prominent: prominent, radius: radius))
             .focusEffectDisabled()
     }
