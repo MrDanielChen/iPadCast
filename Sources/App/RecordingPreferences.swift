@@ -2,29 +2,31 @@ import SwiftUI
 import AVFoundation
 
 extension View {
-    func watchInputs() -> some View {
-        modifier(InputObserver())
+    func watchInputs(enabled: Bool = true) -> some View {
+        modifier(InputObserver(enabled: enabled))
     }
 }
 
 private struct InputObserver: ViewModifier {
     @EnvironmentObject private var recorder: LocalRecorder
+    let enabled: Bool
 
     func body(content: Content) -> some View {
         content
-            .onAppear { recorder.refresh() }
+            .onChange(of: enabled, initial: true) { _, watch in
+                if watch { recorder.refresh() }
+            }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)) { _ in
-                recorder.refresh()
+                if enabled { recorder.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification)) { _ in
-                recorder.refresh()
+                if enabled { recorder.refresh() }
             }
     }
 }
 
-/// Both overlay and always-visible scroll bars use the existing right
-/// margin. The latter already reserve their own width inside the scroll
-/// view, so cap the content at the width of the non-scrolling header.
+/// Reserve both ends of the row capsule inside the scroll viewport. A
+/// permanent scroll bar can narrow the column, but never cover the ring.
 struct SettingsScroll<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
@@ -33,11 +35,39 @@ struct SettingsScroll<Content: View>: View {
             ScrollView {
                 content()
                     .frame(maxWidth: column.size.width, alignment: .leading)
+                    .padding(.horizontal, RecordingColumn.rowInset)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .padding(.leading, -RecordingColumn.rowInset)
             .padding(.trailing, -RecordingColumn.margin)
         }
+    }
+}
+
+/// DisclosureGroup clips its children at the right edge independently of
+/// the surrounding scroll view. Reserve the row halo inside that clip, then
+/// extend the group itself to keep controls on the shared trailing guide.
+struct SettingsDisclosure<Content: View>: View {
+    let title: String
+    @Binding var expanded: Bool
+    @ViewBuilder let content: () -> Content
+
+    init(_ title: String, expanded: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self._expanded = expanded
+        self.content = content
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            content()
+                .padding(.leading, 12)
+                .padding(.trailing, RecordingColumn.rowInset + 1)
+        } label: {
+            Text(title).fontWeight(.medium)
+        }
+        .padding(.trailing, -RecordingColumn.rowInset - 1)
     }
 }
 
@@ -102,7 +132,7 @@ struct RecordingPreferences: View {
                 }
             }
         }
-        .padding(.horizontal, 20).padding(.top, 6)
+        .padding(.horizontal, RecordingColumn.margin).padding(.top, 6)
         .sheet(isPresented: $showMicrophone) { MicrophoneView() }
     }
 
@@ -120,17 +150,15 @@ struct RecordingPreferences: View {
         folder
         Divider()
         if recorder.includePad { padSettings }
-        DisclosureGroup(isExpanded: $options) {
+        SettingsDisclosure(loc("Recording options"), expanded: $options) {
             fileOptions.padding(.top, 4).padding(.bottom, 6).id(Section.files)
-        } label: {
-            Text(loc("Recording options")).fontWeight(.medium)
         }
     }
 
     private var sources: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: RecordingColumn.inputGap) {
             Image(systemName: recorder.hasMic ? "mic.fill" : "mic.slash")
-                .font(.system(size: 15)).frame(width: 24)
+                .font(.system(size: 15)).frame(width: RecordingColumn.inputIcon)
                 .help(loc("Microphone")).accessibilityHidden(true)
             MicrophonePicker().frame(maxWidth: .infinity)
             SymbolButton(loc("Microphone Setup"), "slider.horizontal.3") { showMicrophone = true }
@@ -139,8 +167,8 @@ struct RecordingPreferences: View {
     }
 
     private func rowLabel(_ title: String, _ symbol: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).frame(width: 16).foregroundStyle(.supportingLabel)
+        HStack(spacing: RecordingColumn.inputGap) {
+            Image(systemName: symbol).frame(width: RecordingColumn.inputIcon).foregroundStyle(.supportingLabel)
             Text(title).lineLimit(1).fixedSize()
         }
     }
@@ -155,7 +183,8 @@ struct RecordingPreferences: View {
                 .toggleStyle(SourceSwitch(on: "speaker.wave.2.fill", off: "speaker.slash.fill"))
                 .help(loc("Record iPad audio"))
         }
-        .padding(.leading, 30).padding(.trailing, 32)
+        .padding(.leading, RecordingColumn.inputIcon + RecordingColumn.inputGap)
+        .padding(.trailing, RecordingColumn.button + RecordingColumn.inputGap)
         .accessibilityElement(children: .contain)
     }
 
@@ -216,10 +245,9 @@ struct RecordingPreferences: View {
                     .lineLimit(1).truncationMode(.middle).foregroundStyle(.supportingLabel)
                     .privacySensitive()
             }
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
+            .settingRowLabel(height: 32)
         }
-        .liquidButton(compact: true, bare: true).help(recorder.folder.path)
+        .settingRowButton().help(recorder.folder.path)
         .accessibilityLabel(loc("Save to")).accessibilityValue(recorder.folder.path)
     }
 
@@ -229,9 +257,9 @@ struct RecordingPreferences: View {
                 Text(verbatim: recorder.movie ? "MOV" : "WAV").font(.callout)
                 Image(systemName: "info.circle")
             }
-            .frame(minHeight: 28).contentShape(Capsule())
+            .settingRowLabel(height: 28)
         }
-        .liquidButton(compact: true, bare: true)
+        .settingRowButton(extending: .trailing)
         .help(recorder.fileFormat)
         .accessibilityLabel(loc("File details")).accessibilityValue(recorder.fileFormat)
         .preference(key: GlassMenuOpen.self, value: showingFormat)
@@ -241,7 +269,7 @@ struct RecordingPreferences: View {
     }
 
     private var fileOptions: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 3) {
             if recorder.movie { splitTracks }
             Toggle(loc("Normalize loudness"), isOn: $recorder.normalize)
                 .help(loc("Normalize mix to −16 LUFS") + "\n" + loc("Limits true peaks to −1 dBTP. Separate WAVs keep their original levels."))
@@ -257,7 +285,6 @@ struct RecordingPreferences: View {
             VerifyRecordingButton { formatInfo }
         }
         .toggleStyle(PanelSwitchStyle(rowHeight: 34))
-        .padding(.leading, 12)
     }
 
     private func caption(_ text: String) -> some View { Text(text).supportingText() }
@@ -328,18 +355,7 @@ private struct SourceSwitch: ToggleStyle {
             GlassLens(finish: configuration.isOn ? .accent : .well)
                 .frame(width: 64, height: 32)
                 .overlay {
-                    Capsule().fill(.white)
-                        .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.75))
-                        .frame(width: 36, height: 28)
-                        .overlay {
-                            GlassSymbol(name: configuration.isOn ? on : off, color: Color(white: 0.16))
-                                .font(.system(size: 13, weight: .medium))
-                                .contentTransition(.identity)
-                        }
-                        // Composite the symbol and capsule before moving
-                        // either. All descendants share the same transform.
-                        .compositingGroup()
-                        .offset(x: configuration.isOn ? 12 : -12)
+                    Thumb(symbol: configuration.isOn ? on : off, offset: configuration.isOn ? 12 : -12)
                 }
                 .smoothChange(configuration.isOn)
                 .frame(height: 36)
@@ -350,5 +366,34 @@ private struct SourceSwitch: ToggleStyle {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // SwiftUI can animate the old and new symbol masks in different
+    // positions. Use a single animated coordinate for the entire thumb.
+    private struct Thumb: View, Animatable {
+        let symbol: String
+        var offset: CGFloat
+
+        var animatableData: CGFloat {
+            get { offset }
+            set { offset = newValue }
+        }
+
+        var body: some View {
+            Canvas { context, size in
+                let center = CGPoint(x: size.width / 2 + offset, y: size.height / 2)
+                let bounds = CGRect(x: center.x - 18, y: center.y - 14, width: 36, height: 28)
+                let capsule = Capsule()
+                let border: CGFloat = 0.75
+                context.fill(capsule.path(in: bounds), with: .color(.white))
+                context.stroke(capsule.inset(by: border / 2).path(in: bounds),
+                               with: .color(.black.opacity(0.14)), lineWidth: border)
+                var icon = context.resolve(Image(systemName: symbol).symbolRenderingMode(.monochrome))
+                icon.shading = .color(Color(white: 0.16))
+                context.draw(icon, at: center)
+            }
+            .font(.system(size: 13, weight: .medium))
+            .accessibilityHidden(true)
+        }
     }
 }

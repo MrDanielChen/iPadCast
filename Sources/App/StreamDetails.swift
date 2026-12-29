@@ -5,38 +5,61 @@ private extension Metrics {
     var bitrate: String { String(format: "%.2f Mbps", mbps) }
 }
 
-struct StreamStatus: View {
+/// Show the actual source, never a guessed route when the receiver is off.
+struct StreamSource: View {
     @EnvironmentObject private var engine: Engine
-    @EnvironmentObject private var loc: Language
 
-    var body: some View {
-        let m = engine.metrics
-        let audio = engine.audio.status
-        HStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
-                    Text(m.dimensions)
-                    Text(m.frameRate).foregroundStyle(.supportingLabel)
-                }.fixedSize()
-                Text(m.dimensions).fixedSize()
+    @ViewBuilder var body: some View {
+        if engine.testing {
+            HStack(spacing: 0) {
+                ForEach([Color.white, .yellow, .cyan, .green, Color(nsColor: .magenta), .red, .blue, .black], id: \.self) {
+                    $0.frame(width: 2.5, height: 14)
+                }
             }
-            Spacer(minLength: 0)
-            // Keep faults visible without filling the mirror with codec or output data.
-            switch audio {
-            case "Unsupported audio", "Audio decode error", "Audio output unavailable":
-                Label(loc(audio), systemImage: "exclamationmark.triangle")
-            default:
-                EmptyView()
+            .clipShape(RoundedRectangle(cornerRadius: 3))
+            .overlay { RoundedRectangle(cornerRadius: 3).strokeBorder(.primary.opacity(0.55), lineWidth: 1) }
+        } else if engine.ready, let link = engine.link {
+            if link.wifi {
+                // The broad upper arcs pull the visual centre above the
+                // clock. Align the ink, keeping a fixed source slot.
+                Image(systemName: "wifi").offset(y: 0.5)
+            } else {
+                // The USB trident fits the same optical box as the Wi-Fi symbol.
+                Canvas { context, _ in
+                    var path = Path()
+                    path.move(to: CGPoint(x: 10, y: 17))
+                    path.addLine(to: CGPoint(x: 10, y: 3))
+                    for (x, y): (CGFloat, CGFloat) in [(5, 9), (15, 6)] {
+                        path.move(to: CGPoint(x: 10, y: y + 5))
+                        path.addCurve(to: CGPoint(x: x, y: y),
+                                      control1: CGPoint(x: 10, y: y + 2),
+                                      control2: CGPoint(x: x, y: y + 4))
+                    }
+                    context.stroke(path, with: .foreground, lineWidth: 1.5)
+                    var tips = Path()
+                    tips.addEllipse(in: CGRect(x: 7.5, y: 15, width: 5, height: 5))
+                    tips.addEllipse(in: CGRect(x: 3, y: 6, width: 4, height: 4))
+                    tips.addRect(CGRect(x: 13, y: 3, width: 4, height: 4))
+                    tips.move(to: CGPoint(x: 7.5, y: 4))
+                    tips.addLine(to: CGPoint(x: 10, y: 0))
+                    tips.addLine(to: CGPoint(x: 12.5, y: 4))
+                    tips.closeSubpath()
+                    context.fill(tips, with: .foreground)
+                }.frame(width: 20, height: 20)
             }
-            if m.drops > 0 {
-                Label(loc("Dropped") + " \(m.drops)", systemImage: "exclamationmark.triangle")
-            }
+        } else {
+            Image(systemName: "airplayvideo")
         }
-        .lineLimit(1)
-        .monospacedDigit()
-        .padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, minHeight: 36)
-        .contentShape(Rectangle())
+    }
+}
+
+/// The toolbar has one consistent source target before, during and after
+/// a take. StreamDetails owns the format, rate and diagnostics.
+struct StreamStatus: View {
+    var body: some View {
+        StreamSource()
+            .font(.system(size: 15, weight: .medium))
+            .frame(width: 20, height: 20)
     }
 }
 
@@ -45,11 +68,16 @@ struct StreamDetails: View {
     @EnvironmentObject private var loc: Language
     @EnvironmentObject private var recorder: LocalRecorder
     @Environment(\.dismiss) private var dismiss
+    var warning: String? = nil
 
     var body: some View {
         let m = engine.metrics
         VStack(alignment: .leading, spacing: 14) {
             Text(loc("Stream Details")).sectionHeading()
+            if let warning {
+                Label(warning, systemImage: "exclamationmark.triangle.fill")
+                    .labelStyle(.titleAndIcon).fixedSize(horizontal: false, vertical: true)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 if engine.testing {
                     Text(loc("Test Card"))

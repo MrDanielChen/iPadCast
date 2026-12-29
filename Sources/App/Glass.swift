@@ -12,6 +12,12 @@ extension ShapeStyle where Self == SupportingLabelStyle {
     static var supportingLabel: Self { .init() }
 }
 
+extension RecordingColumn {
+    static let rowInset: CGFloat = 10
+    static let inputIcon: CGFloat = 24
+    static let inputGap: CGFloat = 6
+}
+
 extension View {
     func sectionHeading() -> some View {
         font(.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
@@ -24,13 +30,29 @@ extension View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    func recordingPanel(visible: Bool = false, docked: Bool = false) -> some View {
+    // Keep text and switches on the same columns as adjacent sliders.
+    // The hit area, hover capsule and keyboard ring grow into the margins.
+    func settingRowLabel(height: CGFloat) -> some View {
+        padding(.horizontal, RecordingColumn.rowInset)
+            .frame(minHeight: height)
+            .contentShape(Rectangle())
+    }
+
+    func settingRowButton(extending edges: Edge.Set = .horizontal) -> some View {
+        liquidButton(compact: true, bare: true)
+            #if INTERFACE_REVIEW
+            .environment(\.reviewIsRow, true)
+            #endif
+            .padding(edges, -RecordingColumn.rowInset)
+    }
+
+    func recordingPanel(visible: Bool = false, docked: Bool = false, rail: Bool = false) -> some View {
         frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .background(alignment: .bottom) {
                 if visible { RecordingWaterline() }
             }
-            .modifier(InspectorSurface(docked: docked))
+            .modifier(InspectorSurface(docked: docked, rail: rail))
     }
 
     /// Let the system own the shape and title bar of sheets and popovers.
@@ -149,7 +171,7 @@ struct TransportButton: View {
 }
 
 struct PanelSwitchStyle: ToggleStyle {
-    var rowHeight: CGFloat = 26
+    var rowHeight: CGFloat = 30
 
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
@@ -166,10 +188,9 @@ struct PanelSwitchStyle: ToggleStyle {
                     }
                     .smoothChange(configuration.isOn)
             }
-            .frame(minHeight: rowHeight)
-            .contentShape(Rectangle())
+            .settingRowLabel(height: rowHeight)
         }
-        .liquidButton(compact: true, bare: true)
+        .settingRowButton()
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }

@@ -7,10 +7,12 @@ private final class Stream: @unchecked Sendable {
     let video: UnsafeMutableRawPointer
     let audio: CastAudio
     let report: (Int32, String) -> Void
+    let usb: Bool
     private let lock = NSLock()
     private var bytes = 0
     private var codec = ""
-    init(video: UnsafeMutableRawPointer, audio: CastAudio, report: @escaping (Int32, String) -> Void) {
+    init(video: UnsafeMutableRawPointer, audio: CastAudio, usb: Bool, report: @escaping (Int32, String) -> Void) {
+        self.usb = usb
         self.video = video
         self.audio = audio
         self.report = report
@@ -58,9 +60,10 @@ private final class Worker: @unchecked Sendable {
         }
         lc_receiver_set_audio { ctx, data, length, ct, time in
             guard let ctx else { return }
-            let audio = Unmanaged<Stream>.fromOpaque(ctx).takeUnretainedValue().audio
-            guard let data else { audio.reset(); return }
-            audio.push(data, length: Int(length), ct: Int(ct), timestamp: time)
+            let source = Unmanaged<Stream>.fromOpaque(ctx).takeUnretainedValue()
+            guard let data else { source.audio.reset(); return }
+            let start = RecordingFeed.presentation(usb: source.usb, codec: Int(ct), at: ProcessInfo.processInfo.systemUptime)
+            source.audio.push(data, length: Int(length), ct: Int(ct), timestamp: time, presentation: start)
         }
         let code = lc_receiver_start(name, options.size.width, options.size.rawValue, options.fps, options.hevc ? 1 : 0, {
             ctx, data, length, hevc in
@@ -73,12 +76,18 @@ private final class Worker: @unchecked Sendable {
         if code != 0 { current = nil }
     }
     func chart(_ stream: Stream, options: Options) {
-        let clock = DispatchSource.makeTimerSource(queue: queue)
-        let start = ProcessInfo.processInfo.systemUptime
-        clock.schedule(deadline: .now(), repeating: 1.0 / Double(options.fps), leeway: .milliseconds(1))
+        // Keep the 60 Hz test generator independent of coalesced UI timers.
+        // Mirroring continues to use the sender's own frames.
+        let fast = options.fps == 60
+        let clock = DispatchSource.makeTimerSource(flags: fast ? .strict : [], queue: queue)
+        // One distinct position per generated image, at the selected rate.
+        // Dispatch wake-up jitter must not round adjacent ticks to the same index.
+        var index: UInt64 = 0
+        clock.schedule(deadline: .now(), repeating: 1.0 / Double(options.fps),
+                       leeway: fast ? .microseconds(250) : .milliseconds(1))
         clock.setEventHandler {
-            LCVideoTest(stream.video, options.size.width, options.size.rawValue,
-                        UInt64((ProcessInfo.processInfo.systemUptime - start) * 30))
+            LCVideoTest(stream.video, options.size.width, options.size.rawValue, index)
+            index &+= 1
         }
         timer = clock
         clock.resume()
@@ -212,7 +221,7 @@ final class Engine: ObservableObject {
         status = testing ? "Test card" : !enabled ? "Receiver off" : next == nil ?
             (options.policy == .usb ? "Connect your iPad by USB" : options.policy == .wifi ? "Connect this Mac to Wi-Fi" : "Connect by USB or Wi-Fi")
             : "Starting receiver"
-        let source = Stream(video: video, audio: audio) { [weak self] code, message in
+        let source = Stream(video: video, audio: audio, usb: next?.wifi == false) { [weak self] code, message in
             DispatchQueue.main.async {
                 guard let self, self.generation == token else { return }
                 self.event(code, message)

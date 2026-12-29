@@ -74,7 +74,9 @@ final class TakeWriter {
     private let audio: [SoundTrack]
     private var nextTrack = 0
     private let video: AVAssetWriterInput?
-    private let adaptor: AVAssetWriterInputPixelBufferAdaptor?
+    private let pool: CVPixelBufferPool?
+    private var format: CMVideoFormatDescription?
+    private(set) var lastPicture: CVPixelBuffer?
     private let width: Int, height: Int
     private lazy var context = CIContext(options: [.cacheIntermediates: false])
     private(set) var frames = 0
@@ -98,7 +100,7 @@ final class TakeWriter {
             movie = nil
             audio = []
             video = nil
-            adaptor = nil
+            pool = nil
             wave = try WaveTrack(url: url, channels: 2)
             return
         }
@@ -119,7 +121,8 @@ final class TakeWriter {
         let compression: [String: Any] = [
             AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
             AVVideoAverageBitRateKey: bitRate, AVVideoExpectedSourceFrameRateKey: fps,
-            AVVideoMaxKeyFrameIntervalKey: fps * 2, AVVideoAllowFrameReorderingKey: false
+            AVVideoMaxKeyFrameIntervalKey: fps,
+            AVVideoMaxKeyFrameIntervalDurationKey: MovieRecovery.fragmentSeconds, AVVideoAllowFrameReorderingKey: false
         ]
         let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
@@ -129,11 +132,15 @@ final class TakeWriter {
         guard writer.canAdd(picture) else { throw TakeError.videoOutput }
         writer.add(picture)
         video = picture
-        adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
+        var buffers: CVPixelBufferPool?
+        let attributes: [String: Any] = [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
             kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any]
-        ])
+        ]
+        guard CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &buffers) == kCVReturnSuccess,
+              let buffers else { throw TakeError.videoOutput }
+        pool = buffers
         guard writer.startWriting() else { throw writer.error ?? TakeError.saving }
         writer.startSession(atSourceTime: .zero)
         guard try image(first, at: 0) else {
@@ -142,15 +149,32 @@ final class TakeWriter {
         }
     }
 
-    // Normal frames pass straight from VideoToolbox to the writer. If the
-    // iPad rotates, fit the new orientation into the original movie canvas.
+    // The decoder and preview share surfaces whose format extensions can
+    // change mid-take. Only submit private, fixed-format BGRA images. Never
+    // strip metadata from a surface that another consumer can still see.
     private func fitted(_ image: CVPixelBuffer) throws -> CVPixelBuffer {
         let w = CVPixelBufferGetWidth(image), h = CVPixelBufferGetHeight(image)
-        if width == w && height == h { return image }
         var destination: CVPixelBuffer?
-        guard let pool = adaptor?.pixelBufferPool,
+        guard let pool,
               CVPixelBufferPoolCreatePixelBuffer(nil, pool, &destination) == kCVReturnSuccess,
               let destination else { throw TakeError.videoOutput }
+        CVBufferRemoveAllAttachments(destination)
+        if width == w, height == h, CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA {
+            guard CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { throw TakeError.inputFormat }
+            defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+            guard CVPixelBufferLockBaseAddress(destination, []) == kCVReturnSuccess else { throw TakeError.videoOutput }
+            defer { CVPixelBufferUnlockBaseAddress(destination, []) }
+            guard let src = CVPixelBufferGetBaseAddress(image),
+                  let dst = CVPixelBufferGetBaseAddress(destination) else { throw TakeError.inputFormat }
+            let a = CVPixelBufferGetBytesPerRow(image), b = CVPixelBufferGetBytesPerRow(destination)
+            if a == b {
+                memcpy(dst, src, a * h)
+            } else {
+                for y in 0..<h { memcpy(dst + y * b, src + y * a, w * 4) }
+            }
+            return destination
+        }
+        // Fit a rotation to the original canvas.
         let scale = min(CGFloat(width) / CGFloat(w), CGFloat(height) / CGFloat(h))
         let bounds = CGRect(x: 0, y: 0, width: width, height: height)
         let scaled = CIImage(cvPixelBuffer: image).transformed(by: .init(scaleX: scale, y: scale))
@@ -159,6 +183,7 @@ final class TakeWriter {
         let background = CIImage(color: .black).cropped(to: bounds)
         context.render(centered.composited(over: background), to: destination,
                        bounds: bounds, colorSpace: CGColorSpaceCreateDeviceRGB())
+        CVBufferRemoveAllAttachments(destination)
         return destination
     }
 
@@ -166,24 +191,33 @@ final class TakeWriter {
     /// its original clock time, so a busy GPU never shifts audio or markers.
     @discardableResult
     func image(_ image: CVPixelBuffer, at frame: Int) throws -> Bool {
-        guard let video, let adaptor, let movie else { return false }
+        guard let video, let movie else { return false }
         guard movie.status == .writing else { throw movie.error ?? TakeError.videoOutput }
         let time = CMTime(value: Int64(frame), timescale: 48_000)
         guard !lastImageTime.isValid || time > lastImageTime, video.isReadyForMoreMediaData else { return false }
         let pixel = try fitted(image)
-        // Fitting a rotated picture can take long enough for readiness to change.
-        guard video.isReadyForMoreMediaData else { return false }
+        if format.map({ CMVideoFormatDescriptionMatchesImageBuffer($0, imageBuffer: pixel) }) != true {
+            guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: pixel,
+                      formatDescriptionOut: &format) == noErr else { throw TakeError.inputFormat }
+        }
+        var timing = CMSampleTimingInfo(duration: .invalid, presentationTimeStamp: time, decodeTimeStamp: .invalid)
         #if CAPTURE_TEST
         if injectLateFrame {
             injectLateFrame = false
-            return adaptor.append(pixel, withPresentationTime: .zero)
+            timing.presentationTimeStamp = .zero
         }
         #endif
-        guard adaptor.append(pixel, withPresentationTime: time) else {
+        var sample: CMSampleBuffer?
+        guard let format,
+              CMSampleBufferCreateReadyWithImageBuffer(allocator: nil, imageBuffer: pixel, formatDescription: format,
+                  sampleTiming: &timing, sampleBufferOut: &sample) == noErr, let sample else { throw TakeError.inputFormat }
+        guard video.isReadyForMoreMediaData else { return false }
+        guard video.append(sample) else {
             // Bound retries if the encoder never accepts another picture.
             if movie.status == .writing && movie.error == nil && (time - lastImageTime).seconds < 2 { return false }
             throw movie.error ?? TakeError.videoOutput
         }
+        lastPicture = pixel
         lastImageTime = time
         return true
     }

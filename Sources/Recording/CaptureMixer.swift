@@ -43,14 +43,22 @@ struct VideoCadence {
             (max(0, arrival(picture)) + interval / 2) / interval * interval
         }
         guard let first = pictures.first else { return nil }
-        let slot = max(last + interval, nearest(first))
+        // A frame a little over half a period late still belongs to the
+        // next open slot. Re-anchor on a real gap rather than accumulating
+        // credit or synthesizing frames. Selection among surplus inputs
+        // below still uses the nearest presentation time.
+        let next = last + interval
+        let slot = arrival(first) < next + interval ? next : nearest(first)
         guard slot <= now else { return nil }
         // A 60 Hz source can feed a 30 fps recording. Use the closest
         // picture for this slot so surplus frames cannot accumulate lag.
         var index = pictures.startIndex
         while index + 1 < pictures.endIndex {
             let next = pictures[index + 1]
-            guard nearest(next) <= slot,
+            // A full-period pair belongs to two output frames even
+            // when the first picture arrived just after the origin.
+            guard arrival(next) - arrival(pictures[index]) < interval * 3 / 4 || arrival(pictures[index]) <= slot - interval,
+                  nearest(next) <= slot,
                   abs(arrival(next) - slot) <= abs(arrival(pictures[index]) - slot) else { break }
             index += 1
         }

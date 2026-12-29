@@ -12,13 +12,14 @@ import Foundation
                 presentation.showInspector()
                 presentation.finishedEditing(in: layout, hasPicture: live)
                 precondition(presentation.folded == (live && width < 832))
-                if presentation.folded { presentation.toggleRail() }
+                if presentation.folded { presentation.toggleInspector() }
                 precondition(presentation.showsInspector)
                 presentation.toggleInspector()
                 presentation.finishedEditing(in: layout, hasPicture: live)
-                precondition(!presentation.showsTools)
+                precondition(presentation.visibleTools == .rail)
             }
         }
+        checkLevel()
         checkRecordingDraft()
         print("Inspector and rail layout, presentation mode, recording drafts and input validation passed.")
     }
@@ -31,12 +32,32 @@ import Foundation
             precondition((328...368).contains(layout.editorWidth))
             precondition(rail.editorWidth == layout.editorWidth)
             precondition(layout.inspectorWidth == layout.editorWidth)
-            precondition(!rail.overlaysPicture && rail.inspectorWidth == 56)
-            precondition(rail.pictureInset == 80 && CGFloat(width) - rail.pictureInset >= 400)
+            precondition(!rail.overlaysPicture && rail.inspectorWidth == 48)
+            precondition(rail.editorContentWidth == layout.editorContentWidth)
+            precondition(rail.statusEdge == layout.statusEdge)
+            precondition(rail.panelLeading == MirrorLayout.panelInset)
+            precondition(rail.panelLeading + MirrorLayout.panelRadius == 28)
+            precondition(layout.panelLeading == 8)
+            precondition(MirrorLayout.railRadius == 28)
+            precondition(rail.pictureInset == 85 && rail.pictureInset > 80)
+            precondition(rail.pictureInset - (rail.panelLeading + 2 * MirrorLayout.railRadius) >= 8)
+            precondition(CGFloat(width) - rail.pictureInset - 8 >= 387)
+            for mode in [rail, layout] {
+                for active in [false, true] {
+                    for full in [false, true] {
+                        for focus in [false, true] {
+                            let margin = mode.pictureMargin(hasPicture: active, fullscreen: full, focus: focus)
+                            precondition(margin == (active && !full && !focus ? 8 : 0))
+                        }
+                    }
+                }
+            }
             precondition(layout.inspectorWidth + MirrorLayout.inset * 2 <= CGFloat(width))
             precondition(layout.pictureInset >= previousInset)
             let liveInset = layout.pictureInset(hasPicture: true)
-            precondition(liveInset >= layout.inspectorWidth && CGFloat(width) - liveInset >= 152)
+            precondition(liveInset >= layout.inspectorWidth && CGFloat(width) - liveInset - 8 >= 136)
+            let panelEnd = layout.overlaysPicture ? layout.inspectorWidth : layout.inspectorWidth + 16
+            precondition(liveInset - panelEnd == 8)
             if layout.overlaysPicture {
                 precondition(layout.pictureInset == 0)
             } else {
@@ -45,6 +66,9 @@ import Foundation
             }
             previousInset = layout.pictureInset
         }
+        precondition(MirrorLayout(width: 480).statusEdge == 316)
+        precondition(MirrorLayout(width: 910).statusEdge == 328)
+        precondition(MirrorLayout(width: 1120).statusEdge == 368)
         precondition(MirrorLayout(width: 480).overlaysPicture)
         precondition(MirrorLayout(width: 831).overlaysPicture)
         precondition(MirrorLayout(width: 832).pictureInset == 352)
@@ -89,30 +113,48 @@ import Foundation
 
     static func checkRail() {
         var state = MirrorPresentation()
-        state.toggleRail()
-        precondition(!state.showsTools)
+        precondition(state.visibleTools == .rail && state.showsTools)
+        state.collapseInspector()
+        precondition(state.visibleTools == .rail)
         state.toggleInspector()
         state.toggleDetails()
-        state.toggleRail()
+        state.collapseInspector()
         precondition(state.showsTools && !state.showsInspector && !state.details)
         state.toggleControls()
-        precondition(!state.showsTools)
+        precondition(state.visibleTools == .hidden)
         state.toggleControls()
         precondition(state.visibleTools == .rail)
         state.enterFullScreen()
         precondition(!state.showsTools)
         state.exitFullScreen()
         precondition(state.visibleTools == .rail)
-        state.toggleRail()
-        precondition(state.showsInspector)
-        state.toggleRail()
-        state.toggleInspector()
-        precondition(!state.showsTools)
-        state.toggleInspector()
-        precondition(state.showsInspector)
-        state.toggleRail()
+        for i in 0..<100 {
+            state.toggleInspector()
+            precondition(state.visibleTools == (i.isMultiple(of: 2) ? .expanded : .rail))
+        }
         state.showInspector()
         precondition(state.showsInspector)
+    }
+
+    static func checkLevel() {
+        precondition(RailMeterMode.defaultValue == .always)
+        for recording in [false, true] {
+            precondition(!RailMeterMode.off.isVisible(recording: recording))
+            precondition(RailMeterMode.recording.isVisible(recording: recording) == recording)
+            precondition(RailMeterMode.always.isVisible(recording: recording))
+        }
+        precondition(RailLevel.fraction(mic: nil, pad: nil) == 0)
+        precondition(RailLevel.fraction(mic: -.infinity, pad: .nan) == 0)
+        precondition(RailLevel.fraction(mic: -100, pad: -60) == 0)
+        precondition(RailLevel.fraction(mic: -45, pad: -50) == 0.25)
+        precondition(RailLevel.fraction(mic: nil, pad: -30) == 0.5)
+        precondition(RailLevel.fraction(mic: -50, pad: -15) == 0.75)
+        precondition(RailLevel.fraction(mic: 3, pad: nil) == 1)
+        precondition(RailLevel.fraction(mic: -5, pad: 0, paused: true) == 0)
+        for i in -60..<0 {
+            precondition(RailLevel.fraction(mic: Double(i), pad: nil) <
+                         RailLevel.fraction(mic: Double(i+1), pad: nil))
+        }
     }
 
     static func checkRecordingDraft() {

@@ -1,5 +1,13 @@
 # iPadCast handoff
 
+## Release 0.2.12 (build 29)
+
+- In a normal window, ⇧⌘R alternates between the left rail and the expanded tools. The rail’s red circle starts a take directly with the selected sources, even before the first visit to Recording defaults. The red square saves and shows the file. Test the next few transitions in a real window after saving. A detached view can animate correctly when the app window jumps. Keep the rail and picture on one local animation and preserve Reduce Motion.
+- Use one native Settings scene. The sidebar level preference is independent of receiver options so applying it cannot restart the stream. Test Off, Only while recording and Always (default) with the same signal. Hidden meters must stop polling. Use a separate monitor counter for each test window.
+- Encoder warm-up enables buffering before the first frame. If startup fails, always release that queue even when the recording clock never started. After a failed start, mirroring twelve test frames must leave zero pending for the recorder. Keep the latest frame available for preview.
+- The 250 ms iPad audio adjustment is specific to USB AAC-ELD. Compare a flash and short tone on the target device before a long recording. Check both modes, joins and markers across pauses. Verify original and editing-copy tracks separately. Synthetic checks cannot establish hardware sync or editor compatibility.
+- For a local 0.2.12 test build, use the release ZIP to move to build 29. The update checker compares the short version. Keep release files and local QA material separate.
+
 ## Playback, capture and inspector checks for 0.2.12 (build 28)
 
 - Enter and exit full screen with Stream Details focused in the narrowest test-card window. Test the green button, the menu command and AX separately, including a background window.

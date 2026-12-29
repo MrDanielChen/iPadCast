@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct Preferences: View {
-    static let windowSize = CGSize(width: 500, height: 358)
+    static let windowSize = CGSize(width: 500, height: 397)
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
@@ -12,11 +12,13 @@ struct Preferences: View {
     @Environment(\.dismiss) private var dismiss
     @State var options: Options
     @State private var language = "auto"
+    @AppStorage(RailMeterMode.key) private var savedMeter = RailMeterMode.defaultValue
+    @State private var meter = RailMeterMode.defaultValue
     @State private var quality = false
     @State private var recording = false
 
     private var invalidName: Bool { options.customName.utf8.count > 50 }
-    private var changed: Bool { options != engine.options || language != loc.choice }
+    private var changed: Bool { options != engine.options || language != loc.choice || meter != savedMeter }
     private var willDisconnect: Bool { willRestart && (engine.active || !engine.pin.isEmpty) }
     private var willRestart: Bool { engine.enabled && !engine.testing && options != engine.options }
 
@@ -38,6 +40,14 @@ struct Preferences: View {
                             .liquidButton(compact: true)
                             .disabled(recorder.active)
                             .accessibilityLabel(loc("Recording settings"))
+                        }
+                        Divider()
+                        setting(loc("Sidebar volume meter")) {
+                            GlassPicker(title: loc("Sidebar volume meter"), selection: $meter, options: [
+                                GlassOption(.off, loc("Off")),
+                                GlassOption(.recording, loc("Only while recording")),
+                                GlassOption(.always, loc("Always"))
+                            ])
                         }
                         Divider()
                         setting(loc("Language")) {
@@ -70,6 +80,7 @@ struct Preferences: View {
         .onAppear {
             options = engine.options
             language = loc.choice
+            meter = savedMeter
         }
     }
 
@@ -255,7 +266,8 @@ struct Preferences: View {
                 .keyboardShortcut(.cancelAction)
             if changed {
                 Button(willRestart ? loc("Apply and Restart Receiver") : loc("Apply Changes")) {
-                    loc.choice = language
+                    if meter != savedMeter { savedMeter = meter }
+                    if language != loc.choice { loc.choice = language }
                     engine.apply(options)
                     dismiss()
                 }

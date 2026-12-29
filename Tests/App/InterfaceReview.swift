@@ -18,17 +18,44 @@ extension EnvironmentValues {
     }
 }
 
+// Exercise every row in the same synthetic sample so edge padding can
+// be compared at a fixed width without relying on the mouse position.
+enum ReviewRowState { case normal, hover, focus }
+private struct ReviewRows: EnvironmentKey {
+    static let defaultValue = ReviewRowState.normal
+}
+private struct ReviewIsRow: EnvironmentKey {
+    static let defaultValue = false
+}
+extension EnvironmentValues {
+    var reviewRows: ReviewRowState {
+        get { self[ReviewRows.self] }
+        set { self[ReviewRows.self] = newValue }
+    }
+    var reviewIsRow: Bool {
+        get { self[ReviewIsRow.self] }
+        set { self[ReviewIsRow.self] = newValue }
+    }
+}
+
 @MainActor
 final class Engine: ObservableObject {
     let mirror = MirrorLayer(feed: RecordingFeed())
-    let audio = CastAudio()
+    // A known monitor level lets us check idle visibility without an audio device.
+    final class Monitor {
+        let status = ""
+        var sample: Double?
+        private(set) var reads = 0
+        var playbackDB: Double? { reads += 1; return sample }
+    }
+    let audio = Monitor()
     let camera = VirtualCamera(frames: nil)
     var canSharePicture: Bool {
         metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != "iPad paused mirroring."))
     }
     var name = macName()
     var options = Options(customName: macName())
-    let link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
+    var link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
     var status = "Ready to mirror"
     var ready = true
     @Published var pin = ""
@@ -172,7 +199,7 @@ struct InterfaceReview {
         }
         language.choice = "en"
         let surface = shell.mirror.surface!
-        precondition(!recorder.discoveredDevices, "Hidden tools should not scan for microphones")
+        precondition(!recorder.discoveredDevices, "The initial rail should not scan for microphones")
         presentation.wrappedValue.toggleInspector()
         try await wait("device discovery") { recorder.discoveredDevices }
         // Reverse an in-flight transition. Recreating the surface can interrupt live video.
@@ -184,12 +211,12 @@ struct InterfaceReview {
         try await capture("tools")
         language.choice = "en"
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.showsInspector)
-        presentation.wrappedValue.toggleRail()
+        presentation.wrappedValue.toggleInspector()
         try await capture("rail")
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.visibleTools == .rail)
-        presentation.wrappedValue.toggleRail()
+        presentation.wrappedValue.toggleInspector()
         try await Task.sleep(for: .milliseconds(70))
-        presentation.wrappedValue.toggleRail()
+        presentation.wrappedValue.toggleInspector()
         window.setContentSize(NSSize(width: 480, height: 390))
         try await capture("rail-compact")
         let previousAppearance = window.appearance
@@ -197,7 +224,7 @@ struct InterfaceReview {
         try await capture("rail-compact-dark")
         window.appearance = previousAppearance
         precondition(shell.mirror.surface === surface && presentation.wrappedValue.visibleTools == .rail)
-        presentation.wrappedValue.toggleRail()
+        presentation.wrappedValue.toggleInspector()
         try await capture("tools-compact")
         precondition(presentation.wrappedValue.showsInspector)
         shell.pin = "0427"
@@ -222,7 +249,37 @@ struct InterfaceReview {
         try await capture("take-tools")
         recorder.previewTake(.idle)
         try await capture("take-saved")
-        precondition(shell.mirror.surface === surface)
+        // Test an App/Window scene binding after save. A stand-alone
+        // NSHostingView can animate even when the real window snaps.
+        let content = window.contentView!
+        func pictureX() -> CGFloat {
+            if let layer = surface.layer?.presentation(),
+               let parent = content.layer?.presentation() {
+                return layer.convert(layer.bounds, to: parent).minX
+            }
+            return surface.convert(surface.bounds, to: content).minX
+        }
+        for _ in 0..<2 {
+            let origin = pictureX()
+            presentation.wrappedValue.toggleInspector()
+            let layout = MirrorLayout(width: content.bounds.width, folded: presentation.wrappedValue.folded)
+            let dest = layout.pictureInset(hasPicture: true)
+            var positions = Set<Int>()
+            let start = ProcessInfo.processInfo.systemUptime
+            while ProcessInfo.processInfo.systemUptime - start < 0.65 {
+                try await Task.sleep(for: .milliseconds(10))
+                let x = pictureX()
+                if min(origin, dest) + 1 < x && x < max(origin, dest) - 1 {
+                    positions.insert(Int(x.rounded()))
+                }
+            }
+            precondition(abs(pictureX() - dest) < 1 && shell.mirror.surface === surface)
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && window.occlusionState.contains(.visible) {
+                precondition(positions.count > 1, "Saved recording panel jumped directly to target")
+            }
+            print("Post-save window motion", origin, dest, positions.count, "intermediate positions")
+        }
+        precondition(presentation.wrappedValue.showsInspector && shell.mirror.surface === surface)
     }
 
     func run() async throws {
@@ -231,7 +288,7 @@ struct InterfaceReview {
         var open = MirrorPresentation()
         open.toggleInspector()
         var rail = open
-        rail.toggleRail()
+        rail.toggleInspector()
         try await render("idle", 1060, 640, MainView(presentation: .constant(MirrorPresentation())))
         try await render("idle-compact", 480, 390, MainView(presentation: .constant(MirrorPresentation())), dark: true)
         engine.name = "Classroom 3 — Projector for the afternoon session"
@@ -273,8 +330,14 @@ struct InterfaceReview {
             recorder.movie = true
             try await render("marker-tools", 328, 366, inspector(markers: true), dark: true)
             try await render("microphone", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
+            if locale == "en" {
+                try await render("mic-hover", 480, 428, MicrophoneView().environment(\.reviewRows, .hover))
+                try await render("mic-focus", 480, 428, MicrophoneView().environment(\.reviewRows, .focus), dark: true)
+            }
             recorder.previewMicResult()
             try await render("tuned", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
+            recorder.previewMicResult(peak: -9.2, room: -100)
+            try await render("levels-floor", 480, 428, MicrophoneView(), dark: locale == "zh-Hans")
             recorder.clearCheck()
             recorder.select(.highFidelity)
             try await render("fidelity", 480, 254, MicrophoneView(), dark: locale == "zh-HK")
@@ -311,6 +374,11 @@ struct InterfaceReview {
         engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
                                  fps: 29.8, mbps: 12.4, frames: 100)
         checkToolbar()
+        engine.testing = true
+        try await render("rail-test", 1060, 596, MainView(presentation: .constant(rail)))
+        try await render("rail-test-short", 480, 390, MainView(presentation: .constant(rail)), dark: true)
+        engine.testing = false
+        try await checkMeter(rail)
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             let suite = "iPadCast.FirstUse.\(UUID())"
@@ -327,6 +395,11 @@ struct InterfaceReview {
             try await render("tracks", 328, 540, RecordingPreferences(options: true, done: {})
                                 .recordingPanel().environmentObject(local), dark: locale == "en",
                              switching: locale == "zh-Hans" ? nil : local)
+            if locale != "zh-Hans" {
+                let sample = RecordingPreferences(options: true, done: {}).recordingPanel().environmentObject(local)
+                try await render("options-hover", 320, 540, sample.environment(\.reviewRows, .hover), dark: locale != "en")
+                try await render("options-focus", 353, 540, sample.environment(\.reviewRows, .focus), dark: locale == "en")
+            }
             try await render("track-order", 400, 466,
                              RecordingPreferencesSheet().environmentObject(local), dark: locale == "zh-HK")
             try await render("file-info", 280, nil,
@@ -351,6 +424,15 @@ struct InterfaceReview {
             try await render("local", 328, 366, panel, dark: true)
             try await render("rail-recording", 1060, 640, MainView(presentation: .constant(rail))
                 .environmentObject(local), dark: locale != "zh-Hans")
+            if locale == "en" {
+                let compact = MainView(presentation: .constant(rail)).environmentObject(local)
+                for db in [-60, -45, -30, -15, -3] {
+                    local.previewLevels(mic: db == -30 ? -70 : Double(db), pad: db == -30 ? -30 : -70)
+                    try await render("water-\(-db)", 480, 540, compact)
+                }
+                local.previewLevels(mic: -51, pad: -18, seconds: 4523)
+                try await render("water-hour", 480, 390, compact)
+            }
             local.previewTake(.recording, silent: true)
             try await render("live-alert", 328, 366, panel)
             local.previewTake(.paused)
@@ -377,6 +459,26 @@ struct InterfaceReview {
         }
         language.choice = "en"
         try await render("readout", 480, 36, StreamStatus().font(.callout))
+        // A decoded preview and a recording share one icon-sized button.
+        // Measure its intrinsic size before adding the recording clock.
+        precondition(engine.metrics.frames > 0)
+        let status = NSHostingView(rootView: StreamStatus().environmentObject(engine).environmentObject(language))
+        precondition(status.fittingSize == NSSize(width: 20, height: 20))
+        // With details closed, a recording shows just its source and one clock.
+        let storedLink = engine.link
+        let storedTest = engine.testing
+        recorder.previewTake(.recording)
+        for source in ["usb", "wifi", "test"] {
+            engine.testing = source == "test"
+            engine.link = Link(name: source, index: 1, wifi: source == "wifi", address: Data())
+            try await render("live-source-" + source, 200, 36, HStack(spacing: 8) {
+                StreamStatus()
+                RecordingStatus(prominent: true)
+            }, dark: source == "wifi")
+        }
+        recorder.previewTake(.idle)
+        engine.link = storedLink
+        engine.testing = storedTest
         engine.metrics.drops = 3
         engine.metrics.client = true
         try await render("stream", 300, nil, StreamDetails(), dark: true)
@@ -427,22 +529,28 @@ struct InterfaceReview {
     private func checkToolbar() {
         var tools = MirrorPresentation()
         let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
-        func offered(markers: Bool = false) -> Bool {
-            tools.offersVideoRecording(engine: engine, recorder: local, timer: timer, markerTools: markers)
+        func offered() -> Bool {
+            tools.offersRecording(engine: engine, recorder: local, timer: timer)
         }
-        precondition(offered() && !offered(markers: true))
+        precondition(offered())
         timer.start()
         precondition(!offered())
         timer.stop()
         tools.showInspector()
         precondition(!offered())
-        tools.toggleRail()
+        tools.toggleInspector()
         precondition(offered())
         tools.toggleControls()
         precondition(!offered())
         tools.toggleControls()
         engine.testing = true
+        engine.active = false
+        precondition(offered(), "Test card is recordable without a live receiver")
+        let frames = engine.metrics
+        engine.metrics = Metrics()
         precondition(!offered())
+        engine.metrics = frames
+        engine.active = true
         engine.testing = false
         engine.metrics.stale = true
         precondition(!offered())
@@ -451,7 +559,13 @@ struct InterfaceReview {
         precondition(!offered())
         engine.status = "Ready to mirror"
         local.movie = false
-        precondition(!offered())
+        engine.active = false
+        local.includePad = false
+        precondition(offered(), "Microphone-only WAV does not need a picture")
+        local.includePad = true
+        precondition(!offered(), "An enabled iPad track needs a live source")
+        engine.active = true
+        precondition(offered())
         local.movie = true
         local.deviceID = "missing-input"
         precondition(!offered())
@@ -465,7 +579,7 @@ struct InterfaceReview {
         precondition(!offered())
         local.previewTake(.paused)
         precondition(!offered())
-        print("Verified toolbar actions for live, unavailable, hidden and busy states")
+        print("Verified quick record for real and test video, audio-only, hidden, missing inputs and busy states")
     }
 
     // Use an isolated checker with a simulated release. Exercise both actions
@@ -504,7 +618,7 @@ struct InterfaceReview {
     }
 
     private func inspector(markers: Bool = false) -> some View {
-        RecordingView(markerTools: .constant(markers), close: {})
+        RecordingView(markerTools: .constant(markers)) { RecordingStatus(prominent: true) } rail: { _ in EmptyView() }
             .recordingPanel()
     }
 
@@ -516,11 +630,39 @@ struct InterfaceReview {
         fatalError("Timed out waiting for \(state)")
     }
 
+    private func checkMeter(_ rail: MirrorPresentation) async throws {
+        let store = UserDefaults(suiteName: preferenceSuite)!
+        let local = LocalRecorder(feed: RecordingFeed(), defaults: store)
+        defer { store.removeObject(forKey: RailMeterMode.key) }
+        for phase in ["mirror", "take"] {
+            if phase == "take" {
+                local.previewTake(.recording)
+                local.previewLevels(mic: -24, pad: -24)
+            }
+            for mode in [RailMeterMode.off, .recording, .always] {
+                store.set(mode.rawValue, forKey: RailMeterMode.key)
+                // A previous hosting window can finish drawing as it closes.
+                // Count only accesses belonging to the newly mounted view.
+                let source = Engine()
+                source.active = true
+                source.metrics = engine.metrics
+                source.audio.sample = -24
+                let view = MainView(presentation: .constant(rail))
+                    .environmentObject(local).environmentObject(source)
+                try await render("meter-\(phase)-\(mode.rawValue)", 480, 540, view)
+                let count = source.audio.reads
+                print("Meter \(phase) \(mode.rawValue) monitor reads \(count)")
+                precondition((count > 0) == (phase == "mirror" && mode == .always))
+            }
+        }
+    }
+
     // Render only our own view hierarchy. Never copy pixels from the screen.
     private func render<Content: View>(_ name: String, _ width: CGFloat, _ height: CGFloat?,
                                        _ content: Content, dark: Bool = false,
                                        switching: LocalRecorder? = nil) async throws {
         let root = content
+            .defaultAppStorage(UserDefaults(suiteName: preferenceSuite)!)
             .frame(width: width, height: height)
             .background(Color(nsColor: .windowBackgroundColor))
             .environmentObject(engine).environmentObject(timer).environmentObject(language).environmentObject(updates)
@@ -536,7 +678,15 @@ struct InterfaceReview {
         window.contentView = host
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close() }
-        try await Task.sleep(for: .milliseconds(350))
+        if name == "tuned" {
+            try await Task.sleep(for: .milliseconds(75))
+            try save(host, name: "levels-early")
+            try await Task.sleep(for: .milliseconds(75))
+            try save(host, name: "levels-middle")
+            try await Task.sleep(for: .milliseconds(220))
+        } else {
+            try await Task.sleep(for: .milliseconds(350))
+        }
         // A sheet can refresh its content when attached to a window (for
         // example while probing the camera). Match the final intrinsic
         // height for self-sizing views, keeping fixed fixtures unchanged.
@@ -587,21 +737,45 @@ struct InterfaceReview {
     // Sample only the symbol interiors of the fixtures. The
     // surrounding button outline must not make an invisible symbol pass.
     private func checkIcons(_ bitmap: NSBitmapImageRep, name: String, scale: CGFloat) {
-        func visible(_ x: CGFloat, _ y: CGFloat, height: Int = 18, contrast: UInt8 = 45) {
-            let rect = CGRect(x: (x - 9) * scale, y: (y - CGFloat(height) / 2) * scale,
-                              width: 18 * scale, height: CGFloat(height) * scale)
+        func grayscale(_ x: CGFloat, _ y: CGFloat, width: Int, height: Int) -> [UInt8] {
+            let rect = CGRect(x: (x - CGFloat(width) / 2) * scale, y: (y - CGFloat(height) / 2) * scale,
+                              width: CGFloat(width) * scale, height: CGFloat(height) * scale)
             let patch = bitmap.cgImage!.cropping(to: rect)!
-            var samples = [UInt8](repeating: 0, count: 18 * height)
+            var samples = [UInt8](repeating: 0, count: width * height)
             samples.withUnsafeMutableBytes { data in
-                let context = CGContext(data: data.baseAddress, width: 18, height: height, bitsPerComponent: 8,
-                                        bytesPerRow: 18, space: CGColorSpaceCreateDeviceGray(),
+                let context = CGContext(data: data.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                        bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
                                         bitmapInfo: CGImageAlphaInfo.none.rawValue)!
-                context.draw(patch, in: CGRect(x: 0, y: 0, width: 18, height: CGFloat(height)))
+                context.draw(patch, in: CGRect(x: 0, y: 0, width: width, height: height))
             }
+            return samples
+        }
+        func visible(_ x: CGFloat, _ y: CGFloat, height: Int = 18, contrast: UInt8 = 45) {
+            let samples = grayscale(x, y, width: 18, height: height)
             precondition(samples.max()! - samples.min()! >= contrast,
                          "Low symbol contrast in \(name) at \(x), \(y)")
         }
+        func intactThumb(_ x: CGFloat) {
+            // Locate the moving thumb at any animation phase, including reduced motion.
+            let row = grayscale(x, 142, width: 60, height: 1)
+            guard let left = row.firstIndex(where: { $0 > 240 }),
+                  let right = row.lastIndex(where: { $0 > 240 }), right - left >= 28 else {
+                preconditionFailure("Missing white thumb in \(name) at \(x)")
+            }
+            let center = (left + right) / 2
+            let ink = (center - 12...center + 12).filter { row[$0] < 225 }
+            guard let first = ink.first, let last = ink.last else {
+                preconditionFailure("Missing switch symbol in \(name) at \(x)")
+            }
+            // The speaker waves have small gaps. Split masks in B28 left 8–13 pt.
+            let gap = zip(ink, ink.dropFirst()).map { $1 - $0 - 1 }.max() ?? 0
+            precondition(gap <= 6 && abs((first + last) / 2 - center) <= 4,
+                         "Split or displaced symbol in \(name) at \(x), gap \(gap) pt")
+        }
         switch name {
+        case "switch-speaker-off", "switch-speaker-on", "switch-wave", "switch-movie", "switch-settled":
+            intactThumb(106.5)
+            intactThumb(219.5)
         case "devices-long":
             // Row 12 of 14 should open on-screen, with its checkmark.
             visible(23, 133, height: 254, contrast: 75)

@@ -8,6 +8,55 @@ import AudioToolbox
 
 @main
 struct OfflineAudio {
+    private static func checkPeak() {
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2)!
+        let pcm = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
+        pcm.frameLength = 480
+        let data = pcm.floatChannelData!
+        for channel in 0..<2 { data[channel].update(repeating: 0, count: 480) }
+        var meter = PlaybackPeak()
+        meter.observe(PlaybackPeak.measure(pcm), at: 0)
+        precondition(meter.decibels(at: 0) == nil)
+        data[0][0] = 0.25
+        data[1][479] = -0.5
+        meter.observe(PlaybackPeak.measure(pcm), at: 1)
+        precondition(abs(meter.decibels(at: 1)! + 6.0206) < 0.001)
+        data[1][479] = 0
+        meter.observe(PlaybackPeak.measure(pcm), at: 1.02)
+        precondition(abs(meter.decibels(at: 1.07)! + 6.0206) < 0.001)
+        meter.observe(PlaybackPeak.measure(pcm), at: 1.10)
+        precondition(abs(meter.decibels(at: 1.27)! + 12.0412) < 0.001)
+        precondition(meter.decibels(at: 1.29) == nil)
+        print("Stereo sample peaks, silence, transient hold and stall expiry OK")
+    }
+
+    private static func checkPlayback(_ packet: [UInt8]) async throws {
+        let feed = RecordingFeed()
+        let audio = CastAudio(feed: feed)
+        func play() async throws {
+            audio.push(packet, length: packet.count, ct: 2)
+            for _ in 0..<200 {
+                if let db = audio.playbackDB {
+                    precondition(abs(db + 12.0412) < 0.01)
+                    return
+                }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            fatalError("No peak from queued ALAC playback")
+        }
+        try await play()
+        feed.listen { _, _, _, _ in }
+        audio.muted = true
+        precondition(audio.playbackDB == nil)
+        audio.muted = false
+        precondition(audio.playbackDB == nil)
+        feed.listen(nil)
+        try await play()
+        audio.reset()
+        precondition(audio.playbackDB == nil)
+        print("Queued ALAC peak, mute with active recording feed and playback reset OK")
+    }
+
     // Pull the same total number of samples in device-sized render cycles.
     // A single maximum-size pull can return silence for the primed AAC-LC
     // player on a headless Mac. Every cycle must render its full frame count.
@@ -28,12 +77,27 @@ struct OfflineAudio {
 
     static func main() async throws {
         setbuf(stdout, nil)
+        checkPeak()
         let audio = CastAudio()
         audio.muted = true
         audio.push([0, 1, 2], length: 3, ct: 8)
         precondition(audio.status == "Muted")
         audio.reset()
         precondition(audio.status.isEmpty && audio.muted)
+        let silenceFeed = RecordingFeed()
+        let silent = CastAudio(feed: silenceFeed)
+        silent.muted = true
+        let gotSilence = DispatchSemaphore(value: 0)
+        silenceFeed.listen { pcm, timestamp, _, _ in
+            precondition(timestamp == 480 && pcm.frameLength == 480 && pcm.format.sampleRate == 44_100)
+            for c in 0..<2 {
+                precondition(UnsafeBufferPointer(start: pcm.floatChannelData![c], count: 480).allSatisfy { $0 == 0 })
+            }
+            gotSilence.signal()
+        }
+        silent.push([0], length: 0, ct: 8, timestamp: 480)
+        precondition(gotSilence.wait(timeout: .now() + 2) == .success)
+        print("Explicit AAC-ELD silence preserved the 480-sample packet and its RTP timestamp.")
         for (index, ct) in [8, 4, 2].enumerated() {
             let url = URL(fileURLWithPath: CommandLine.arguments[index + 1])
             var opened: AudioFileID?
@@ -45,12 +109,13 @@ struct OfflineAudio {
             let monitor = CastAudio(feed: feed)
             let delivered = DispatchSemaphore(value: 0)
             monitor.muted = true
-            feed.listen { pcm, timestamp, _ in
+            feed.listen { pcm, timestamp, _, _ in
                 precondition(pcm.frameLength > 0 && timestamp != nil)
                 let left = UnsafeBufferPointer(start: pcm.floatChannelData![0], count: Int(pcm.frameLength))
                 if left.contains(where: { abs($0) > 0.15 }) { delivered.signal() }
             }
             var compressed = [UInt8](repeating: 0, count: 8_192)
+            var meterPacket = [UInt8]()
             var packet: Int64 = 0
             var buffers = [AVAudioPCMBuffer]()
             var samples = [[Float]](repeating: [], count: 2)
@@ -63,6 +128,7 @@ struct OfflineAudio {
                 if packets == 0 { break }
                 precondition(err == noErr)
                 let chunk = Data(compressed.prefix(Int(bytes)))
+                if ct == 2 && packet == 12 { meterPacket = Array(chunk) }
                 if packet < 12 { monitor.push(compressed, length: Int(bytes), ct: ct, timestamp: UInt32(packet)) }
                 guard let pcm = decoder.decode(chunk) else { fatalError("Decode failed \(ct) packet \(packet)") }
                 // AAC encoders insert a variable number of priming samples.
@@ -76,10 +142,12 @@ struct OfflineAudio {
             }
             let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
             precondition(delivered.wait(timeout: .now() + 2) == .success)
+            precondition(monitor.playbackDB == nil)
             feed.listen(nil)
             monitor.reset()
             print("Muted speakers preserved the native recording feed for \(decoder.label).")
             print("\(decoder.label): \(packet) packets, \(samples[0].count) frames, \(String(format: "%.1f", ms)) ms")
+            if ct == 2 { try await checkPlayback(meterPacket) }
             precondition(abs(samples[0].count - 88_200) < 4_096)
             precondition(samples[0].prefix(8_192).contains { abs($0) > 0.15 })
             precondition(buffers.count == 4)

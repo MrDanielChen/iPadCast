@@ -47,6 +47,7 @@ struct RecordingMarkers: View {
     @EnvironmentObject private var loc: Language
     let items: [OBSMarker]
     let file: URL?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var copied: UUID?
     @State private var showHistory = false
 
@@ -108,7 +109,11 @@ struct RecordingMarkers: View {
                 Image(systemName: kind.symbol).frame(width: 16)
                 Text(verbatim: item.timecode).monospacedDigit().foregroundStyle(.supportingLabel)
                 Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                    .font(.callout).foregroundStyle(.supportingLabel)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(didCopy ? AnyShapeStyle(.tint) : AnyShapeStyle(.supportingLabel))
+                    .frame(width: 16)
+                    .contentTransition(reduceMotion ? .identity : .symbolEffect(.replace))
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: didCopy)
             }
             .frame(maxWidth: .infinity, minHeight: 28)
             .contentShape(Rectangle())

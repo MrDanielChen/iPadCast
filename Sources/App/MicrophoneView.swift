@@ -34,14 +34,14 @@ struct MicSetting<Field: View>: View {
     @EnvironmentObject private var loc: Language
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: RecordingColumn.inputGap) {
             Image(systemName: symbol).font(.system(size: 15))
-                .frame(width: 24).help(title).accessibilityHidden(true)
+                .frame(width: RecordingColumn.inputIcon).help(title).accessibilityHidden(true)
             field.frame(maxWidth: .infinity)
             if let refresh {
                 SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: refresh)
             } else {
-                Color.clear.frame(width: 26, height: 1).accessibilityHidden(true)
+                Color.clear.frame(width: RecordingColumn.button, height: 1).accessibilityHidden(true)
             }
         }
     }
@@ -163,16 +163,73 @@ struct CheckReport: View {
                      loc("Background audible. Move closer or try Balanced.") : report.advice.message(loc))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
-            if let peak = report.peak {
-                HStack {
-                    Text(loc("Peak") + " " + db(peak))
-                    if let room = report.roomLevel { Text(loc("Room") + " " + db(room)) }
-                }.font(.callout.monospacedDigit()).foregroundStyle(.supportingLabel)
+            if report.peak != nil || report.roomLevel != nil {
+                CheckLevels(peak: report.peak, room: report.roomLevel)
+                    .padding(.top, 4)
             }
         }
     }
+}
 
-    private func db(_ value: Double) -> String { String(format: "%.1f dBFS", value) }
+/// Peak is a maximum, room is a median from the quiet phase. Compare
+/// their positions on the same dBFS scale without labelling this as SNR.
+private struct CheckLevels: View {
+    @EnvironmentObject private var loc: Language
+    @Environment(\.colorSchemeContrast) private var contrast
+    let peak: Double?
+    let room: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var revealed = false
+    private let labelWidth: CGFloat = 36
+    private let gap: CGFloat = 12
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if let peak, peak.isFinite {
+                row(loc("Peak"), value: peak, color: peak >= -1 ? .red : .accentColor)
+            }
+            if let room, room.isFinite {
+                row(loc("Room"), value: room, color: .primary.opacity(0.66))
+            }
+        }
+        .font(.callout)
+        .onAppear { revealed = true }
+    }
+
+    private func row(_ title: String, value: Double, color: Color) -> some View {
+        // SoundLevel clamps the measurement to -100. Show the limit
+        // explicitly instead of presenting a floor reading as missing.
+        let atFloor = value <= -100
+        let text = atFloor ? "≤−100.0" : String(format: "%.1f", value).replacingOccurrences(of: "-", with: "−")
+        let reading = title + " " + text + " dBFS"
+        return HStack(spacing: gap) {
+            Text(title).fontWeight(.medium).frame(width: labelWidth, alignment: .leading)
+            GeometryReader { bounds in
+                let width = bounds.size.width * CGFloat(min(1, max(0, (value + 100) / 100)))
+                Capsule().fill(.primary.opacity(contrast == .increased ? 0.23 : 0.10))
+                // Reveal the two results together. Keep exact readings
+                // available on demand without another row of figures.
+                if atFloor {
+                    Circle().strokeBorder(color, lineWidth: 1.5)
+                        .frame(width: 8, height: 8).offset(x: -4)
+                } else {
+                    Capsule().fill(color)
+                        .frame(width: revealed || reduceMotion ? width : 0)
+                        .animation(reduceMotion ? nil : .timingCurve(0.20, 0.78, 0.22, 1, duration: 0.28),
+                                   value: revealed)
+                }
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+        }
+        .frame(minHeight: 18)
+        .contentShape(Rectangle())
+        .help(reading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(title)
+        .accessibilityValue(text + " dBFS")
+    }
 }
 
 struct VoiceSelector: View {
@@ -207,7 +264,7 @@ private struct VoiceControls: View {
             }
             LevelSlider(title: loc("Gain"), value: $recorder.voice.gain, range: -24...18, labelWidth: 88)
             if compact {
-                DisclosureGroup(loc("Effects"), isExpanded: $inspectEffects) {
+                SettingsDisclosure(loc("Effects"), expanded: $inspectEffects) {
                     adjustments.padding(.top, 8)
                 }
             } else {

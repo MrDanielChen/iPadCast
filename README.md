@@ -26,11 +26,11 @@ marker times.
 
 **[Download iPadCast for Mac (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [Release notes](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.11 (build 20) requires Apple silicon and macOS 14 or later.
+iPadCast 0.2.12 (build 29) requires Apple silicon and macOS 14 or later.
 Double-click the ZIP in Finder and drag **iPadCast.app** to **Applications**.
 Mirroring and recording work without OBS or developer tools.
 
-For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.11/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
+For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.12/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
 VirtualCamera4Mac. Drag both apps to **Applications** and [activate the camera](CAMERA.md) on each Mac.
 
 ### Update iPadCast
@@ -93,8 +93,12 @@ expect to move around with the iPad. **USB only** disables wireless fallback.
 
 ## Mark a lesson
 
-When mirroring with a sound source selected, click **Record** in the
-toolbar to start a video. Press **⇧⌘R** to change inputs or the save folder.
+Click the red circle on the narrow left sidebar to start recording with
+the current settings, even on first use. Hover over it to check the selected
+sources. Video needs a live picture or the test card. For microphone-only
+audio, select a microphone and turn off video and iPad audio. If the
+circle is grey, press **⇧⌘R** to check the inputs and recording settings.
+
 Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
 iPadCast saves the markers as a CSV beside your recording.
 
@@ -105,16 +109,23 @@ to locate the CSV in Finder.
 
 ## Controls
 
-Click the receiver name while waiting for an iPad, or press **⌘,** at any
-time to open Settings. Use the info button for **Stream Details** and the
-idle test card. Mute appears with the picture. Use **View → Always on Top**
-to pin the window and the green window button to enter full screen.
+Click the receiver name while waiting for an iPad, or press **⌘,** to open
+Settings. For **Stream Details**, click the source icon on the left or
+press **⌘I**. When idle, choose **Show Test Card** there. Use the speaker
+button to mute playback, **View → Always on Top** to pin the window and
+the green window button to enter full screen.
 
-The rightmost toolbar button opens the recording tools beside
-the picture. Use the record icon for local capture or the timer icon for
-timestamps. Collapse the sidebar with the top right arrow. During capture
-the strip offers pause, resume and the three markers. The toolbar's red
-square stops and saves the local take. Hover over any icon for its name.
+Use the arrow at the top of the left sidebar or **⇧⌘R** to expand or
+collapse the recording tools. You can pause, resume, mark a moment or
+stop a recording without expanding the sidebar. The red square stops
+and saves the take, then shows the result.
+
+In **Settings → Sidebar volume meter**, choose **Off**,
+**Only while recording** or **Always** (default), then click **Apply Changes**.
+The water level in the narrow sidebar follows iPad playback while
+mirroring and the louder enabled input while recording. Changing this
+display setting during a take keeps the audio and connection unchanged.
+
 The sidebar uses the desktop material when transparency is available.
 The mirror and all recorded frames remain opaque.
 
@@ -123,11 +134,13 @@ The mirror and all recorded frames remain opaque.
 | Settings | ⌘, |
 | Stream details | ⌘I |
 | Full screen | ⌃⌘F |
-| Hide controls | ⇧⌘H |
+| Hide or show controls | ⇧⌘H |
 | Always on top | ⇧⌘P |
 | Mute iPad audio | ⇧⌘M |
 | Test card while idle | ⇧⌘T |
-| Recording tools | ⇧⌘R |
+| Expand or collapse recording tools | ⇧⌘R |
+| Pause or resume recording | ⌥⌘P |
+| Stop and save | ⇧⌘S |
 | Mark example, retake or slip | ⌥⌘1, ⌥⌘2, ⌥⌘3 |
 
 The interface follows the system's preferred languages. Settings also offers
@@ -138,10 +151,9 @@ and disconnects any mirrored iPad.
 
 By default the receiver offers 2560 × 1440 at up to 30 fps with HEVC
 enabled. Other options include 1080p, 4K, 60 fps and H.264. The sender
-chooses the actual stream. The status bar adjusts to the window width and
-flags dropped frames. Click the readout for resolution, frame rate, codec,
-bitrate and Syphon status. Static pages can
-produce very few new frames.
+chooses the actual stream. Open **Stream Details** to check the resolution,
+frame rate, codec, bitrate, dropped frames and Syphon status. Static pages
+can produce very few new frames.
 
 ## Use the mirror as a camera
 
@@ -172,10 +184,11 @@ VirtualCamera4Mac instead.
 
 ## Recording in iPadCast
 
-1. Press **⇧⌘R** or choose **Audio only…** on the welcome screen.
-   On first use, choose **Recording defaults**. The camera switch selects MOV
-   or WAV and the speaker switch includes iPad sound. The symbol moves to
-   the right when on and shows a slash when off. Select an input and a folder.
+1. To set up a take, expand the sidebar with **⇧⌘R** or choose **Audio only…**
+   on the welcome screen. Open **Recording defaults** with the gear if needed.
+   Use the camera switch to select MOV or WAV and the speaker switch to
+   include iPad sound. The symbol moves to the right when on and shows a
+   slash when off. Select an input and a folder.
    **Done** saves the defaults without starting a recording. Change them
    later with the gear or **Settings → Recording → Recording defaults**.
 2. **Balanced** reduces noise and controls dynamics. **High Fidelity** keeps
@@ -195,7 +208,8 @@ VirtualCamera4Mac instead.
    For a new Resolve timeline you can also select **Editing copy** after the check. Import the
    resulting `- Resolve.mov` alone for two independent tracks, voice and iPad. The original stays in place.
 4. Check **Save to**. In **Recording options**, enable **Save original WAVs** if you also want the
-   original inputs before effects and volume changes. Press **Done**, then **Start Recording** or **Start Audio Recording**.
+   original inputs before effects and volume changes. Click **Done**, then **Start Recording** or **Start Audio Recording**.
+   If the sidebar folds, click its red circle instead.
    Use **⌥⌘P** to pause or resume.
    Press the red square (**⇧⌘S**) to stop and save. iPadCast checks up to the
    first 30 seconds of audio. Expand the audio result for peaks, other warnings and troubleshooting. Open the take from

@@ -8,6 +8,7 @@ extern "C" {
 // Pointers supplied to callbacks are borrowed only until the callback returns.
 // Callbacks can occur concurrently on worker threads. Copy before dispatching.
 typedef void (*LCVideoCallback)(void *ctx, const uint8_t *data, int length, int hevc);
+// NULL flushes the decoder. A non-NULL zero-length AAC-ELD packet is explicit silence.
 typedef void (*LCAudioCallback)(void *ctx, const uint8_t *data, int length, int ct, uint32_t rtp_time);
 typedef void (*LCEventCallback)(void *ctx, int event, const char *message);
 enum { LC_READY = 1, LC_CONNECTED, LC_DISCONNECTED, LC_PIN, LC_ERROR, LC_INFO, LC_NAME, LC_PIN_WAIT };

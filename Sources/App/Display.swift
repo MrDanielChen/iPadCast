@@ -13,7 +13,9 @@ final class MirrorLayer: @unchecked Sendable {
     init(feed: RecordingFeed) {
         self.feed = feed
         layer.videoGravity = .resizeAspect
-        layer.backgroundColor = NSColor.black.cgColor
+        // Only the image is opaque. MainView supplies the same solid window
+        // colour under the aspect-fit margins and around the floating sidebar.
+        layer.backgroundColor = NSColor.clear.cgColor
     }
 
     // Called on the serial video queue.

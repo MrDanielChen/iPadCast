@@ -328,6 +328,20 @@ enum TakeTests {
         burst.clear()
         precondition(burst.frame == nil)
 
+        // 1080p BGRA needs more than 64 MiB for twelve arrivals.
+        // Resume and steady state continue to use the normal budget.
+        let hd = image(1920, 1080)
+        let bytes = CVPixelBufferGetDataSize(hd)
+        burst.bufferVideo(true, warmingEncoder: true)
+        for _ in 0..<12 { burst.show(hd) }
+        let firstDrain = burst.pendingVideo(after: nil)
+        precondition(firstDrain.pictures.count == min(12, 96 * 1024 * 1024 / bytes))
+        _ = burst.pendingVideo(after: firstDrain.pictures.last!.sequence)
+        for _ in 0..<12 { burst.show(hd) }
+        precondition(burst.pendingVideo(after: nil).pictures.count == min(12, 64 * 1024 * 1024 / bytes))
+        burst.bufferVideo(false)
+        burst.clear()
+
         let url = folder.appendingPathComponent("interrupted.mov")
         var dry = VoiceSettings()
         dry.bypass()
@@ -361,6 +375,7 @@ enum TakeTests {
             session.inject(microphone(i * 480), at: time)
             if i == 100 { feed.show(red) }
             if i == 205 || i == 775 { session.deferNextAudio() }
+            if (450..<745).contains(i) && i % 4 == 0 { feed.show(i % 8 == 0 ? red : blue) }
             if i == 650 { session.injectLateFrame(); feed.show(red) }
             if i == 745 { feed.show(blue) }
             let remaining = time + 0.01 - ProcessInfo.processInfo.systemUptime
@@ -386,6 +401,24 @@ enum TakeTests {
             let audio = try await asset.loadTracks(withMediaType: .audio)
             let video = try await asset.loadTracks(withMediaType: .video)
             try checkPicture(asset, video[0])
+            if part == take.url {
+                let reader = try AVAssetReader(asset: asset)
+                // A compressed MOV reader also emits zero-sample edit
+                // markers. Measure actual decoded pictures.
+                let track = AVAssetReaderTrackOutput(track: video[0], outputSettings: [
+                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+                ])
+                reader.add(track)
+                precondition(reader.startReading())
+                var times = [Double]()
+                while let sample = track.copyNextSampleBuffer() {
+                    times.append(sample.presentationTimeStamp.seconds)
+                }
+                precondition(reader.status == .completed && times.count > 2 && times[0] == 0)
+                precondition(times[1] > 0 && times[1] < 0.2)
+                precondition(zip(times, times.dropFirst()).allSatisfy { $0 < $1 })
+                print("Recovered part second picture at \(times[1]) s.")
+            }
             mix += try readMix(asset, audio[0])
         }
         precondition(mix.count == Int(raw.frameLength) * 2)
@@ -514,23 +547,53 @@ enum TakeTests {
         precondition(again.configured && again.movie && again.movieSound && again.waveSound && !again.keepSources)
         print("First use, valid defaults, audio shortcut, per-mode gains and device changes passed.")
         controls.start()
+        // Still on the caller's main-actor turn, before session creation.
+        precondition(controls.state == .starting && controls.canMark)
+        precondition(controls.markShortcut("3", at: ProcessInfo.processInfo.systemUptime))
         try await waitFor { controls.state == .recording }
+        precondition(controls.markers.count == 1 && controls.markers.first?.title == "Slip")
+        precondition(controls.markers.first?.seconds == 0)
         try await Task.sleep(nanoseconds: 30_000_000)
         controls.mark(.example)
         try await Task.sleep(nanoseconds: 65_000_000)
         controls.mark(.retake)
-        precondition(controls.markers.count == 2 && controls.markers[0].seconds >= 0.025)
-        precondition(controls.markers[1].seconds - controls.markers[0].seconds >= 0.055)
+        precondition(controls.markers.count == 3 && controls.markers[1].seconds >= 0.025)
+        precondition(controls.markers[2].seconds - controls.markers[1].seconds >= 0.055)
         for i in 0..<55 {
             feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: ProcessInfo.processInfo.systemUptime)
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         controls.mark(.example)
-        precondition(controls.elapsed > 0 && controls.markerFile != nil && controls.markers.count == 3)
+        precondition(controls.elapsed > 0 && controls.markerFile != nil && controls.markers.count == 4)
         controls.togglePause()
+        precondition(!controls.markShortcut("2", at: ProcessInfo.processInfo.systemUptime))
         try await waitFor { controls.state == .paused }
         controls.mark(.retake)
-        precondition(controls.markers.count == 3)
+        precondition(controls.markers.count == 4)
+        for _ in 0..<3 {
+            let count = controls.markers.count
+            precondition(!controls.markShortcut("1", at: ProcessInfo.processInfo.systemUptime))
+            controls.togglePause()
+            let resume = ProcessInfo.processInfo.systemUptime
+            // Keep the main actor busy until two key events have arrived.
+            // The capture queue can resume before its UI callback runs.
+            usleep(110_000)
+            precondition(controls.state == .pausing && controls.canMark)
+            precondition(!controls.markShortcut("4", at: resume + 0.020))
+            precondition(controls.markShortcut("1", at: resume + 0.030))
+            precondition(controls.markShortcut("2", at: resume + 0.100))
+            try await waitFor { controls.state == .recording }
+            precondition(controls.markers.count == count + 2)
+            let first = controls.markers[count], second = controls.markers[count + 1]
+            precondition(first.title.hasPrefix("Example ") && second.title == "Retake")
+            precondition(abs(second.seconds - first.seconds - 0.070) < 0.001)
+            precondition(controls.markShortcut("3", at: ProcessInfo.processInfo.systemUptime))
+            controls.togglePause()
+            try await waitFor { controls.state == .paused }
+            precondition(!controls.canMark && controls.markers.count == count + 3)
+            let csv = try String(contentsOf: controls.markerFile!, encoding: .utf8)
+            precondition(csv.split(whereSeparator: \.isNewline).count == controls.markers.count + 1)
+        }
         var replied = false
         precondition(controls.finishForQuit { replied = true })
         try await waitFor { replied && !controls.active && !controls.verifying }
@@ -542,6 +605,7 @@ enum TakeTests {
         controls.iPadDB = -9
         controls.start()
         try await waitFor { controls.state == .recording }
+        precondition(controls.markers.isEmpty && controls.markerFile == nil)
         for i in 0..<35 {
             feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: ProcessInfo.processInfo.systemUptime)
             try await Task.sleep(nanoseconds: 10_000_000)
@@ -554,8 +618,45 @@ enum TakeTests {
         print("In-app controls, mic off, persistence, markers, quit while paused and automatic file verification passed.")
     }
 
+    static func movieTiming() {
+        precondition(RecordingFeed.presentation(usb: false, codec: 8, at: 100) == nil)
+        precondition(RecordingFeed.presentation(usb: true, codec: 2, at: 100) == nil)
+        precondition(RecordingFeed.presentation(usb: true, codec: 8, at: 100) == 100.25)
+        let feed = RecordingFeed()
+        let packet = pad(0)
+        feed.audio(packet, timestamp: 1, arrival: 100, presentation: 100.25)
+        var live = 0
+        let early = feed.listen { _, _, _, _ in live += 1 }
+        precondition(early.count == 1 && early.first?.start == 100.25 && live == 0)
+        feed.audio(packet, timestamp: 2, arrival: 100.01, presentation: 100.26)
+        precondition(live == 1)
+        feed.listen(nil)
+        feed.audio(packet, timestamp: 3, arrival: 101, presentation: 101.25)
+        let resumed = feed.listen { _, _, _, _ in live += 1 }
+        precondition(resumed.count == 1 && resumed[0].timestamp == 3)
+        feed.flushAudio()
+        precondition(feed.listen { _, _, _, _ in }.isEmpty)
+        print("USB movie timing, early iPad audio at start/resume, stream reset and other routes passed.")
+    }
+
+    static func disconnectedBeforeStart() {
+        let feed = RecordingFeed()
+        let failed = DispatchSemaphore(value: 0)
+        let session = TakeSession(plan: TakePlan(mode: .movie), feed: feed) { event in
+            if case .complete(.failure(TakeError.noPicture)) = event { failed.signal() }
+        }
+        session.start()
+        precondition(failed.wait(timeout: .now() + 3) == .success)
+        // Mirroring can resume without starting another recording.
+        feed.show(image(320, 180))
+        precondition(feed.frame != nil && feed.pendingVideo(after: nil).pictures.isEmpty)
+        print("Failed movie start released the recording queue and kept the preview available.")
+    }
+
     static func main() async throws {
+        movieTiming()
         setbuf(stdout, nil)
+        disconnectedBeforeStart()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         var original = VoiceSettings()

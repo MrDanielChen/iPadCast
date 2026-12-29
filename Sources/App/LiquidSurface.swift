@@ -1,16 +1,24 @@
 import SwiftUI
 import AppKit
 
-/// Clear the window backing only while the desktop pane is visible. SwiftUI
-/// draws an opaque sibling behind the mirror. Restore AppKit's original
-/// backing on hide, fullscreen, accessibility changes and window moves.
+// Older SDKs give titled windows on macOS 26 a small-radius WindowServer
+// shadow. It can extend THROUGH the transparent corners of a larger mask.
+// Use one owner for the silhouette and its edge, including after full screen.
+private let needsWindowContour: Bool = {
+    #if compiler(>=6.2)
+    return false
+    #else
+    return ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26
+    #endif
+}()
+
+/// Preserve standard window buttons, dragging, focus, and full screen.
+/// A transparent title bar allows the picture to meet the window edges.
 struct SidebarWindowGround: NSViewRepresentable {
     let enabled: Bool
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.colorSchemeContrast) private var contrast
-
     final class Anchor: NSView {
-        private var previous: (opaque: Bool, color: NSColor)?
+        private var previous: (opaque: Bool, color: NSColor, transparent: Bool,
+                               separator: NSTitlebarSeparatorStyle, shadow: Bool)?
         var transparent = false { didSet { updateBacking() } }
 
         override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -26,15 +34,24 @@ struct SidebarWindowGround: NSViewRepresentable {
         private func updateBacking() {
             guard let window else { return }
             guard transparent else { restore(); return }
-            if previous == nil { previous = (window.isOpaque, window.backgroundColor) }
+            if previous == nil {
+                previous = (window.isOpaque, window.backgroundColor, window.titlebarAppearsTransparent,
+                            window.titlebarSeparatorStyle, window.hasShadow)
+                window.titlebarAppearsTransparent = true
+                window.titlebarSeparatorStyle = .none
+            }
             if window.isOpaque { window.isOpaque = false }
             if window.backgroundColor != .clear { window.backgroundColor = .clear }
+            if needsWindowContour && window.hasShadow { window.hasShadow = false }
         }
 
         func restore() {
             guard let previous, let window else { return }
             window.backgroundColor = previous.color
             window.isOpaque = previous.opaque
+            window.titlebarAppearsTransparent = previous.transparent
+            window.titlebarSeparatorStyle = previous.separator
+            if needsWindowContour { window.hasShadow = previous.shadow }
             self.previous = nil
         }
 
@@ -43,7 +60,9 @@ struct SidebarWindowGround: NSViewRepresentable {
 
     func makeNSView(context: Context) -> Anchor { Anchor(frame: .zero) }
     func updateNSView(_ view: Anchor, context: Context) {
-        let on = enabled && !opaque && contrast != .increased
+        // Keep the backing stable across Spaces. Restoring the legacy title
+        // bar during full screen leaves a bright strip after the toolbar returns.
+        let on = enabled || needsWindowContour
         if view.transparent != on { view.transparent = on }
     }
     static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.restore() }
@@ -86,8 +105,14 @@ struct LiquidBackdrop<S: Shape>: View {
                     material
                 }
                 if panel {
-                    // A luminance step only. Leave the hue of the mirror untouched.
-                    shape.fill(Color.primary.opacity(scheme == .light ? 0.026 : 0.042))
+                    // Keep the sidebar light over the window canvas while
+                    // retaining a little of the desktop tint.
+                    if scheme == .light {
+                        shape.fill(Color.white.opacity(opaque ? 0.45 : 0.72))
+                    } else {
+                        shape.fill(Color(red: 0.055, green: 0.065, blue: 0.095)
+                            .opacity(opaque ? 0.22 : 0.32))
+                    }
                 }
             }
         }
@@ -113,6 +138,7 @@ struct LiquidBackdrop<S: Shape>: View {
 /// no animation clock or hit-testing overlay on the recording controls.
 struct InspectorSurface: ViewModifier {
     var docked: Bool
+    var rail: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
@@ -145,20 +171,16 @@ struct InspectorSurface: ViewModifier {
                 }
                 .onContinuousHover(perform: followLight)
         } else {
-            floating(content)
+            // Preserve the same material, reflection and clipping layer as the
+            // panel changes width. Changing the view type here recreated the
+            // scroll view and backdrop mid-gesture.
+            let radius = MirrorLayout.panelRadius
+            let top = rail ? MirrorLayout.railRadius : radius
+            let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: radius,
+                                               bottomTrailingRadius: radius, topTrailingRadius: top,
+                                               style: .continuous)
+            surface(content, in: shape)
         }
-    }
-
-    @ViewBuilder private func floating(_ content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            surface(content, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(20)), isUniform: true))
-        } else {
-            surface(content, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        #else
-        surface(content, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        #endif
     }
 
     private func surface<S: Shape>(_ content: Content, in shape: S) -> some View {
@@ -264,7 +286,7 @@ struct GlassLens: View {
             }
             .overlay {
                 if lit { shape.fill(Color.accentColor.opacity(dark ? 0.20 : 0.09)) }
-                shape.strokeBorder(Color.primary.opacity(strong ? 0.65 : (dark ? 0.14 : 0.13)),
+                shape.strokeBorder(Color.primary.opacity(strong ? 0.65 : (dark ? 0.16 : 0.17)),
                                    lineWidth: strong ? 1 : 0.65)
                 if !strong && finish != .well {
                     shape.inset(by: 1).stroke(.white.opacity(dark ? 0.26 : 0.92), lineWidth: 0.8)
@@ -281,7 +303,7 @@ struct GlassLens: View {
 
     private func fill(dark: Bool) -> Color {
         switch finish {
-        case .well: return Color.black.opacity(dark ? 0.16 : 0.048)
+        case .well: return Color.black.opacity(dark ? 0.16 : 0.075)
         case .clear: return Color.white.opacity(dark ? 0.10 : 0.55)
         case .selected: return Color.white.opacity(dark ? 0.22 : 0.93)
         case .accent: return .accentColor
@@ -309,10 +331,20 @@ struct LiquidButtonStyle: ButtonStyle {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.colorSchemeContrast) private var contrast
         @State private var hovered = false
+        #if INTERFACE_REVIEW
+        @Environment(\.reviewRows) private var reviewRows
+        @Environment(\.reviewIsRow) private var isRow
+        #endif
 
         var body: some View {
             let down = configuration.isPressed
+            #if INTERFACE_REVIEW
+            let active = enabled && (hovered || down || (isRow && reviewRows == .hover))
+            let ring = focused || (isRow && reviewRows == .focus && enabled)
+            #else
             let active = enabled && (hovered || down)
+            let ring = focused
+            #endif
             let shape = LensShape(radius: style.radius)
             configuration.label
                 .foregroundStyle(style.prominent ? Color.white : configuration.role == .destructive ? Color.red : Color.primary)
@@ -326,7 +358,7 @@ struct LiquidButtonStyle: ButtonStyle {
                 }
                 .contentShape(shape)
                 .overlay {
-                    if focused && style.drawsFocus {
+                    if ring && style.drawsFocus {
                         shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
                                            lineWidth: contrast == .increased ? 3 : 2)
                             .allowsHitTesting(false)
@@ -372,5 +404,45 @@ extension View {
             .padding(.horizontal, 11)
             .frame(minHeight: 28)
             .background { GlassLens(finish: .well) }
+    }
+}
+
+/// Newer SDKs let AppKit match the outline to its unified toolbar. When
+/// linked with an older SDK on Tahoe, the content supplies the larger curve.
+struct MirrorOutline: ViewModifier {
+    let fullScreen: Bool
+    @Environment(\.displayScale) private var scale
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if needsWindowContour {
+            // Keep the sample buffer display layer mounted across transitions.
+            let outline = RoundedRectangle(cornerRadius: fullScreen ? 0 : 27, style: .continuous)
+            let strong = contrast == .increased
+            content
+                .overlay {
+                    if !fullScreen {
+                        outline.strokeBorder(Color.primary.opacity(strong ? 0.64 : (scheme == .dark ? 0.26 : 0.20)),
+                                             lineWidth: strong ? 1 : 1 / max(1, scale))
+                            .allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .clipShape(outline)
+        } else {
+            content
+        }
+    }
+}
+
+struct MirrorToolStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: 32, minHeight: 32)
+            .contentShape(Rectangle())
+            .background {
+                if configuration.isPressed { Capsule().fill(Color.primary.opacity(0.15)) }
+            }
     }
 }

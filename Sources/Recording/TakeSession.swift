@@ -78,6 +78,7 @@ final class TakeSession: @unchecked Sendable {
     private var micFile: WaveTrack?
     private var padFile: WaveTrack?
     private var microphone: MicrophoneCapture?
+    private var replayPictures = [MovieRecovery.Picture]()
     private var micBridge = PCMBridge(channels: 1)
     private var iPadBridge = PCMBridge(channels: 2)
     private var mixer: CaptureMixer
@@ -138,12 +139,30 @@ final class TakeSession: @unchecked Sendable {
             try mic.start(deviceID: id, queue: queue)
             microphone = mic
         }
+        // Movie inputs are already playing during encoder warm-up. Keep their
+        // real frames, audio and marker times. A standalone WAV instead starts
+        // when its file is ready, so a slow open cannot prepend silent time.
+        func startTimeline() {
+            origin = now
+            nextSpaceCheck = origin + 2 // prepare() just checked this volume.
+            markerClock.start(at: origin, base: segmentBase)
+            lastMic = origin
+            listenForPad()
+        }
+        if plan.mode == .movie { feed.bufferVideo(true, warmingEncoder: true) }
         let current = feed.frame
         let first = plan.mode == .movie ? current : nil
         if plan.mode == .movie && first == nil { throw TakeError.noPicture }
+        generation = plan.iPadDB == nil ? first?.generation : current?.generation
+        sequence = first?.sequence
+        if first != nil { startTimeline() }
+        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "iPadCast recording")
         if let url = plan.url {
             writer = try TakeWriter(url: url, first: first?.image, fps: plan.fps, separate: plan.embedsTracks)
-            if first != nil { recovery = MovieRecovery(separate: plan.embedsTracks) }
+            if let picture = writer?.lastPicture {
+                recovery = MovieRecovery(separate: plan.embedsTracks)
+                recovery?.remember(picture, at: 0)
+            }
             if plan.keepSources {
                 let parent = url.deletingLastPathComponent()
                 let name = url.deletingPathExtension().lastPathComponent
@@ -159,22 +178,7 @@ final class TakeSession: @unchecked Sendable {
                 }
             }
         }
-        sequence = first?.sequence
-        generation = plan.iPadDB == nil ? first?.generation : current?.generation
-        activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "iPadCast recording")
-        origin = now
-        markerClock.start(at: origin, base: segmentBase)
-        if first != nil { feed.bufferVideo(true) }
-        lastMic = origin
-        if plan.iPadDB != nil {
-            feed.listen { [weak self] pcm, timestamp, arrival in
-                guard let self, self.packetSlots.wait(timeout: .now()) == .success else { return }
-                self.queue.async {
-                    defer { self.packetSlots.signal() }
-                    self.acceptPad(pcm, rtp: timestamp, arrival: arrival)
-                }
-            }
-        }
+        if first == nil { startTimeline() }
         notify(.started)
         let clock = DispatchSource.makeTimerSource(queue: queue)
         clock.schedule(deadline: .now(), repeating: .milliseconds(plan.fps == 60 ? 8 : 15),
@@ -190,12 +194,36 @@ final class TakeSession: @unchecked Sendable {
         clock.resume()
     }
 
-    private func acceptPad(_ pcm: AVAudioPCMBuffer, rtp: UInt32?, arrival: Double) {
-        guard !completed, !paused, arrival >= origin else { return }
+    private func listenForPad() {
+        guard plan.iPadDB != nil else { return }
+        let segment = origin
+        // Registration and the snapshot are atomic. Live callbacks enqueue
+        // behind this method, so an early packet is processed exactly once.
+        let pending = feed.listen { [weak self] pcm, timestamp, arrival, presentation in
+            guard let self, self.packetSlots.wait(timeout: .now()) == .success else { return }
+            self.queue.async {
+                defer { self.packetSlots.signal() }
+                guard self.origin == segment else { return }
+                self.acceptPad(pcm, rtp: timestamp, arrival: arrival, presentation: presentation)
+            }
+        }
+        if plan.mode == .movie {
+            for p in pending where p.end > origin {
+                acceptPad(p.pcm, rtp: p.timestamp, arrival: p.arrival, presentation: p.start)
+            }
+        }
+    }
+
+    private func acceptPad(_ pcm: AVAudioPCMBuffer, rtp: UInt32?, arrival: Double, presentation: Double?) {
+        guard !completed, !paused else { return }
+        let duration = Double(pcm.frameLength) / pcm.format.sampleRate
+        let scheduled = plan.mode == .movie ? presentation : nil
+        let start = scheduled ?? (arrival - duration)
+        guard start + duration >= origin else { return }
+        if scheduled != nil { videoStats.sync(lead: start - arrival) }
         do {
             let samples = try iPadBridge.samples(pcm)
-            let start = arrival - origin - Double(pcm.frameLength) / pcm.format.sampleRate
-            mixer.iPad?.add(samples, at: start, rtp: rtp, sourceFrames: Int(pcm.frameLength))
+            mixer.iPad?.add(samples, at: start - origin, rtp: rtp, sourceFrames: Int(pcm.frameLength))
         } catch { interrupt(.audio, error: error) }
     }
 
@@ -236,6 +264,7 @@ final class TakeSession: @unchecked Sendable {
                 self.sequence = nil
                 self.lastVideoTick = nil
                 if self.plan.mode == .movie { self.feed.bufferVideo(true) }
+                self.listenForPad()
                 self.notify(.paused(false))
             }
         }
@@ -267,7 +296,6 @@ final class TakeSession: @unchecked Sendable {
             let frame = max(1, Int((time - origin) * 48_000))
             let end = min(frame, plan.duration ?? frame)
             markerClock.freeze(at: segmentBase + end)
-            if plan.mode == .movie { feed.bufferVideo(false) }
             cut = (end, time, !stop)
         }
     }
@@ -288,8 +316,33 @@ final class TakeSession: @unchecked Sendable {
         guard !completed, !paused else { return }
         let elapsed = max(0, Int((time - origin) * 48_000))
         if let duration = plan.duration, elapsed >= duration && cut == nil { endSegment(stop: true) }
-        if plan.mode == .movie, cut == nil, let generation {
-            try writePictures(at: time, elapsed: elapsed, generation: generation)
+        if let writer {
+            while let picture = replayPictures.first {
+                let slot = picture.frame - movieBase
+                // The playable audio prefix can end a fraction of a frame
+                // before the next historical image. Do not round both to
+                // PTS 0 in the MOV video track.
+                if slot - videoFrame >= cadence.interval / 2 {
+                    guard try writer.image(picture.image, at: slot) else {
+                        if let cut, time - cut.time > 4 { throw TakeError.timeout }
+                        if elapsed + segmentBase - movieBase - writer.frames > 96_000 { throw TakeError.timeout }
+                        return
+                    }
+                    videoFrame = slot
+                }
+                replayPictures.removeFirst()
+            }
+        }
+        if plan.mode == .movie, let generation {
+            if let cut {
+                // Consume the lookahead up to the cut, never a paused frame.
+                // Keep a full MOV tick (1/600 s) for the last image so
+                // the session end cannot round to its presentation time.
+                try writePictures(at: cut.time, elapsed: cut.frame - 80, generation: generation, draining: true)
+                feed.bufferVideo(false)
+            } else {
+                try writePictures(at: time, elapsed: elapsed, generation: generation)
+            }
         }
 
         // Delay only the commit to disk, not timestamps. This absorbs network
@@ -342,19 +395,23 @@ final class TakeSession: @unchecked Sendable {
             if stopping { finish() }
             else {
                 paused = true
+                if plan.iPadDB != nil { feed.listen(nil) }
                 notify(.paused(true))
             }
         }
     }
 
-    private func writePictures(at time: Double, elapsed: Int, generation: UInt64) throws {
+    private func writePictures(at time: Double, elapsed: Int, generation: UInt64, draining: Bool = false) throws {
         guard let writer else { return }
-        let position = segmentBase + elapsed - movieBase
+        // Wait half a period for candidates on both sides of a slot.
+        // The timestamp itself is unchanged, even on the last partial tick.
+        let position = segmentBase + elapsed - movieBase - (draining ? 0 : cadence.interval / 2)
         if let lastVideoTick { videoStats.tick(time - lastVideoTick) }
         lastVideoTick = time
         let burst = feed.pendingVideo(after: sequence)
         videoStats.dropped += burst.dropped
         if burst.pictures.isEmpty {
+            guard !draining else { return }
             // A static source needs occasional keyframes. Do not turn
             // missing images into a synthetic high frame rate.
             guard let picture = feed.frame, picture.generation == generation,
@@ -363,7 +420,7 @@ final class TakeSession: @unchecked Sendable {
             _ = try append(picture, at: slot)
             return
         }
-        var pending = burst.pictures[...]
+        var pending = burst.pictures.prefix { !draining || $0.arrival <= time }
         func arrival(_ picture: RecordingFeed.Frame) -> Int {
             segmentBase + Int((picture.arrival - origin) * 48_000) - movieBase
         }
@@ -378,6 +435,7 @@ final class TakeSession: @unchecked Sendable {
                 videoStats.retries += 1
                 return false
             }
+            if let saved = writer.lastPicture { recovery?.remember(saved, at: slot) }
             videoStats.append(sequence: picture.sequence, previous: sequence, frames: slot - videoFrame)
             sequence = picture.sequence
             videoFrame = slot
@@ -387,13 +445,15 @@ final class TakeSession: @unchecked Sendable {
 
     private func releaseInputs() {
         completed = true
-        if plan.mode == .movie, origin > 0 {
+        if plan.mode == .movie {
+            // Encoder warm-up can start buffering before the first frame exists.
             feed.bufferVideo(false)
-            diagnostics?.recordVideo(videoStats, fps: plan.fps)
+            if origin > 0 { diagnostics?.recordVideo(videoStats, fps: plan.fps) }
         }
         recovery = nil
         replayAudio = nil
         pendingAudio = nil
+        replayPictures.removeAll()
         timer?.cancel()
         timer = nil
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
@@ -480,19 +540,22 @@ final class TakeSession: @unchecked Sendable {
         let audio = recovery.tail(frames: old.frames - (prefix ?? 0))
         let name = old.url.deletingPathExtension().lastPathComponent
         let url = folder.appendingPathComponent(name + " - Part 2.mov")
+        let base = old.frames - audio.frames
+        let history = recovery.replay(from: base)
         let next: TakeWriter
-        do { next = try TakeWriter(url: url, first: picture.image, fps: plan.fps, separate: plan.embedsTracks) }
+        do { next = try TakeWriter(url: url, first: history.first?.image ?? picture.image, fps: plan.fps, separate: plan.embedsTracks) }
         catch {
             diagnostics?.record(.couldNotContinue, frames: elapsedFrames, error: error)
             return false
         }
 
-        // Hold the new picture over any replayed PCM. New video PTS start
-        // at zero in the part, while progress stays on the full timeline.
-        movieBase = old.frames - audio.frames
+        // Rebase both histories to the end of the playable audio. Reuse
+        // actual pictures from the lost fragment at their original offsets.
+        movieBase = base
+        replayPictures = Array(history.dropFirst())
         replayAudio = audio.frames == 0 ? nil : audio
         videoFrame = 0
-        sequence = picture.sequence
+        if history.isEmpty { sequence = picture.sequence }
         writer = next
         self.recovery = nil
         if prefix != nil { result.earlierMovie = old.url }

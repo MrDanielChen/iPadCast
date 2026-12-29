@@ -21,13 +21,14 @@ struct VerifyRecordingButton<Accessory: View>: View {
             HStack {
                 Button { selecting = true } label: {
                     Label(loc("Verify Recording…"), systemImage: "doc.text.magnifyingglass")
-                        .font(.callout).frame(minHeight: 28)
+                        .font(.callout)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .settingRowLabel(height: 28)
                 }
-                .liquidButton(compact: true, bare: true)
-                Spacer(minLength: 0)
+                .settingRowButton(extending: .leading)
                 if file != nil || error != nil {
                     SymbolButton(loc("Clear audio results"), "xmark.circle", action: clear)
-                } else { accessory() }
+                } else { accessory().fixedSize() }
             }
             .frame(minHeight: 28)
             if let file {

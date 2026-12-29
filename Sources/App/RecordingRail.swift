@@ -4,86 +4,111 @@ enum RecordingMode {
     case capture, markers
 }
 
-/// The rail offers non-destructive actions only. The top chevron stays
-/// in the same place when switching between the rail and editor.
-struct RecordingRail: View {
+/// Keep the window controls on the left, even when the editor is folded.
+/// The disclosure stays fixed while short windows can scroll the tools.
+struct RecordingRail<Status: View, Action: View, Stream: View>: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var timer: MarkerTimer
     @EnvironmentObject private var loc: Language
-    @Namespace private var selection
     @Binding var mode: RecordingMode
-    let canDismiss: Bool
-    let toggleFold: () -> Void
-    let close: () -> Void
+    let expand: () -> Void
+    @ViewBuilder let status: () -> Status
+    @ViewBuilder let record: () -> Action
+    @ViewBuilder let stream: () -> Stream
 
     private var active: Bool { recorder.recording || timer.active }
 
     var body: some View {
-        VStack(spacing: 6) {
-            RailButton(loc("Expand Recording Tools"), "chevron.left", action: toggleFold)
-                .disabled(recorder.checking != nil || recorder.listening != nil)
-            Divider().frame(width: 26).padding(.vertical, 4)
-            if active {
-                shortcuts
-            } else {
-                VStack(spacing: 4) {
-                    item(.capture, loc("Recording"), "record.circle")
-                    item(.markers, loc("Start Marker Timer"), "timer")
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(loc("Recording mode"))
-                .disabled(recorder.active || timer.active)
-                .smoothChange(mode)
-            }
-            Spacer(minLength: 4)
-            if active {
-                let markers = recorder.recording ? recorder.markers : timer.markers
-                let count = markers.count
-                Text(verbatim: String(count))
-                    .lineLimit(1).minimumScaleFactor(0.65)
-                    .markerCount().smoothChange(count)
-                    .accessibilityLabel(loc("Markers"))
-                    .accessibilityValue(String(count))
-                    .help(markers.last.map { loc($0.title) + "  " + $0.timecode } ?? loc("Markers"))
-            }
-            RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
-                .keyboardShortcut(canDismiss ? .cancelAction : nil)
-        }
-        .padding(.top, 8)
-        .padding(.bottom, active ? 32 : 20)
-        .frame(width: MirrorLayout.railWidth)
-    }
-
-    private func item(_ choice: RecordingMode, _ title: String, _ symbol: String) -> some View {
-        let selected = mode == choice
-        return RailButton(title, symbol, selected: selected) {
-            if !selected { mode = choice }
-            toggleFold()
-        }
-        .background {
-            if selected {
-                GlassLens(finish: .selected, radius: 12)
-                    .overlay(alignment: .trailing) {
-                        Capsule().fill(Color.accentColor).frame(width: 3, height: 14)
+        let inset = (MirrorLayout.railWidth - RecordingColumn.railButton) / 2
+        GeometryReader { available in
+            let compact = available.size.height < (active ? 350 : 270)
+            let gap: CGFloat = compact ? 2 : 6
+            ScrollView(.vertical) {
+                VStack(spacing: gap) {
+                    status()
+                    if active {
+                        shortcuts(compact: compact)
+                        if timer.active {
+                            RailButton(loc("Stop Timer"), "stop.fill", side: compact ? 32 : 40) {
+                                timer.stop()
+                                expand()
+                            }
+                        } else {
+                            record()
+                        }
+                        if !compact {
+                            Text(verbatim: String(markerCount))
+                                .lineLimit(1).minimumScaleFactor(0.65)
+                                .markerCount().smoothChange(markerCount)
+                                .accessibilityLabel(loc("Markers"))
+                                .accessibilityValue(String(markerCount))
+                                .help(markerHelp)
+                        }
+                    } else {
+                        record()
+                        RailButton(loc("Markers"), "timer", selected: mode == .markers) {
+                            mode = .markers
+                            expand()
+                        }
+                        .disabled(recorder.active)
                     }
-                    .matchedGeometryEffect(id: "mode", in: selection)
+                    Spacer(minLength: compact ? 2 : 10)
+                    stream()
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, compact ? 2 : 6)
+                .frame(minHeight: available.size.height, alignment: .top)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
+        // Reserve both caps outside the viewport, including while scrolling.
+        .padding(.top, inset + RecordingColumn.railButton + 4)
+        .padding(.bottom, inset + 5)
+        // A named external mic needs discovery even before the first expand.
+        // Off and system-default inputs need no scan and no permission here.
+        .watchInputs(enabled: recorder.hasMic && recorder.deviceID != MicDevice.system)
     }
 
-    @ViewBuilder private var shortcuts: some View {
+    private var markerCount: Int {
+        recorder.recording ? recorder.markers.count : timer.markers.count
+    }
+
+    private var markerHelp: String {
+        let last = recorder.recording ? recorder.markers.last : timer.markers.last
+        return last.map { loc($0.title) + "  " + $0.timecode } ?? loc("Markers")
+    }
+
+    @ViewBuilder private func shortcuts(compact: Bool) -> some View {
         let paused = timer.active ? timer.paused : recorder.paused
         RailButton(paused ? loc("Resume") : loc("Pause"), paused ? "play.fill" : "pause.fill",
-                   hint: timer.active ? nil : "⌥⌘P") {
+                   hint: timer.active ? nil : "⌥⌘P", side: compact ? 32 : 40) {
             if timer.active { timer.togglePause() } else { recorder.togglePause() }
         }
         .disabled(recorder.state == .pausing)
-        Group {
-            RailButton(loc("Mark Example"), OBSMarkKind.example.symbol, hint: "⌥⌘1") { mark(.example) }
-            RailButton(loc("Mark Retake"), OBSMarkKind.retake.symbol, hint: "⌥⌘2") { mark(.retake) }
-            RailButton(loc("Mark Slip"), OBSMarkKind.mistake.symbol, hint: "⌥⌘3") { mark(.mistake) }
+        if compact {
+            Menu {
+                Button(loc("Mark Example"), systemImage: OBSMarkKind.example.symbol) { mark(.example) }
+                Button(loc("Mark Retake"), systemImage: OBSMarkKind.retake.symbol) { mark(.retake) }
+                Button(loc("Mark Slip"), systemImage: OBSMarkKind.mistake.symbol) { mark(.mistake) }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "bookmark")
+                    Text(verbatim: String(markerCount)).font(.callout.monospacedDigit())
+                }
+                .frame(minWidth: 40, minHeight: 32)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .accessibilityLabel(loc("Markers")).accessibilityValue(String(markerCount))
+            .help(markerHelp).disabled(paused)
+        } else {
+            Group {
+                RailButton(loc("Mark Example"), OBSMarkKind.example.symbol, hint: "⌥⌘1") { mark(.example) }
+                RailButton(loc("Mark Retake"), OBSMarkKind.retake.symbol, hint: "⌥⌘2") { mark(.retake) }
+                RailButton(loc("Mark Slip"), OBSMarkKind.mistake.symbol, hint: "⌥⌘3") { mark(.mistake) }
+            }
+            .disabled(paused)
         }
-        .disabled(paused)
     }
 
     private func mark(_ kind: OBSMarkKind) {
@@ -93,48 +118,49 @@ struct RecordingRail: View {
 }
 
 struct RailButton: View {
-    fileprivate static var tile: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-    }
+    fileprivate static var tile: Circle { Circle() }
 
     let title: String
     let symbol: String
     let selected: Bool
     let hint: String?
+    let side: CGFloat
     let action: () -> Void
     @FocusState private var focused: Bool
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(_ title: String, _ symbol: String, selected: Bool = false, hint: String? = nil,
-         action: @escaping () -> Void) {
+         side: CGFloat = RecordingColumn.railButton, action: @escaping () -> Void) {
         self.title = title
         self.symbol = symbol
         self.selected = selected
         self.hint = hint
+        self.side = side
         self.action = action
     }
 
     #if INTERFACE_REVIEW
     @Environment(\.reviewRailFocus) private var reviewFocus
-    private var showsFocus: Bool { focused || (reviewFocus && symbol == "chevron.left") }
+    private var showsFocus: Bool { focused || (reviewFocus && symbol == "chevron.right") }
     #else
     private var showsFocus: Bool { focused }
     #endif
 
     var body: some View {
         Button(action: action) {
-            GlassSymbol(name: symbol, side: RecordingColumn.railButton)
+            GlassSymbol(name: symbol, side: side)
                 .font(.system(size: 16, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.accentColor : Color.primary)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(LiquidButtonStyle(compact: true, bare: true, drawsFocus: false, radius: 12))
+        .buttonStyle(LiquidButtonStyle(compact: true, bare: true, drawsFocus: false))
         .focused($focused)
         .focusEffectDisabled()
         #if INTERFACE_REVIEW
         // Ask SwiftUI for focus in the test window only. Leave the fixed
         // light and dark samples unfocused for comparison.
         .task {
-            guard symbol == "chevron.left", CommandLine.arguments.contains("--window") else { return }
+            guard symbol == "chevron.right", CommandLine.arguments.contains("--window") else { return }
             try? await Task.sleep(for: .milliseconds(120))
             if !Task.isCancelled { focused = true }
         }
@@ -153,63 +179,96 @@ struct RailButton: View {
     }
 }
 
-/// Use the same -60...0 dBFS scale as the inspector. Only the small footer
-/// responds to meter updates. It has no clock, animation loop or audio tap.
+/// Read the existing recording meters, or the decoded iPad monitor when
+/// there is no take. This view never opens the microphone or stores samples.
 struct RecordingWaterline: View {
+    @AppStorage(RailMeterMode.key) private var mode = RailMeterMode.defaultValue
     @EnvironmentObject private var recorder: LocalRecorder
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
+    @EnvironmentObject private var engine: Engine
 
+    @ViewBuilder
     var body: some View {
-        if contrast != .increased, !reduceMotion, recorder.recording, !recorder.paused {
-            Waterline(level: max(recorder.hasMic ? recorder.mic.db ?? -60 : -60,
-                                 recorder.includePad ? recorder.iPad.db ?? -60 : -60))
-        }
+        // Remove the monitor timeline as well as its drawing when hidden.
+        if mode.isVisible(recording: recorder.recording) { meter }
     }
 
-    private struct Waterline: View {
-        @Environment(\.colorScheme) private var scheme
-        let level: Double
-
-        var body: some View {
-            let amount = CGFloat(min(1, max(0, (level + 60) / 60)))
-            let ink = Color.primary
-            let dark = scheme == .dark
-            GeometryReader { bounds in
-                let height = 18 + amount * 10
-                ZStack {
-                    Wave(crest: -3 - 3 * amount)
-                        .fill(ink.opacity(0.045))
-                    Wave(crest: 6 + 4 * amount)
-                        .fill(ink.opacity(0.10))
-                        .overlay(Wave(crest: 6 + 4 * amount)
-                            .stroke(.white.opacity(dark ? 0.36 : 0.86), lineWidth: 1))
-                }
-                .frame(height: height)
-                .frame(maxHeight: .infinity, alignment: .bottom)
+    @ViewBuilder private var meter: some View {
+        if recorder.recording {
+            let level = RailLevel.fraction(mic: recorder.hasMic ? recorder.mic.db : nil,
+                                           pad: recorder.includePad ? recorder.iPad.db : nil,
+                                           paused: recorder.paused)
+            WaterSurface(level: level)
+        } else if engine.active && !engine.testing && !engine.muted && engine.status != "iPad paused mirroring." {
+            // Restrict the monitor reader to a visible, connected rail.
+            TimelineView(.periodic(from: .now, by: 1.0 / 15)) { _ in
+                WaterSurface(level: RailLevel.fraction(mic: nil, pad: engine.audio.playbackDB))
             }
-            .frame(height: 36)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// No free-running motion. Each change of the incoming level moves the
+/// entire surface, with a faster rise and a more leisurely fall.
+struct WaterSurface: View {
+    let level: CGFloat
+    @EnvironmentObject private var loc: Language
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @State private var displayed: CGFloat = 0
+
+    var body: some View {
+        let strong = contrast == .increased
+        let dark = scheme == .dark
+        let ink = Color(nsColor: .systemBlue)
+        let flat = reduceMotion || strong
+        let wave = Wave(amount: displayed, back: false, flat: flat)
+        ZStack {
+            if !flat {
+                Wave(amount: displayed, back: true, flat: false)
+                    .fill(ink.opacity(dark ? 0.18 : 0.09))
+            }
+            wave.fill(ink.opacity(strong ? 0.12 : dark ? 0.27 : 0.15))
+            Wave(amount: displayed, back: false, flat: flat, line: true)
+                .stroke(strong ? Color.primary : ink.opacity(dark ? 0.95 : 0.78), lineWidth: strong ? 2 : 1.25)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(loc("Volume"))
+        .accessibilityValue(level <= 0 ? "−∞" : String(format: "%.0f dBFS", Double(level * 60 - 60)))
+        .onChange(of: level, initial: true) { old, new in
+            let motion: Animation? = reduceMotion || old == new ? nil : .smooth(duration: new > old ? 0.15 : 0.35)
+            withAnimation(motion) { displayed = new }
         }
     }
 
     private struct Wave: Shape {
-        var crest: CGFloat
+        var amount: CGFloat
+        let back: Bool
+        let flat: Bool
+        var line = false
         var animatableData: CGFloat {
-            get { crest }
-            set { crest = newValue }
+            get { amount }
+            set { amount = newValue }
         }
 
         func path(in rect: CGRect) -> Path {
+            guard amount > 0.001 else { return Path() }
+            let t = min(1, amount)
+            let y = rect.maxY - t * rect.height
+            let height = flat ? 0 : min(1, 12 * t) * (back ? -6 : 5)
+            let tilt = height * sin(t * 10 + (back ? 0.8 : 0))
+            let base = y + (back ? -2 : 0)
             var path = Path()
-            path.move(to: CGPoint(x: 0, y: 6))
-            path.addCurve(to: CGPoint(x: rect.width, y: 5),
-                          control1: CGPoint(x: rect.width * 0.36, y: 6 + crest),
-                          control2: CGPoint(x: rect.width * 0.66, y: 5 - crest))
-            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
-            path.addLine(to: CGPoint(x: 0, y: rect.height))
-            path.closeSubpath()
+            path.move(to: CGPoint(x: rect.minX, y: base - tilt))
+            path.addCurve(to: CGPoint(x: rect.maxX, y: base + tilt),
+                          control1: CGPoint(x: rect.minX + rect.width * 0.32, y: base + 2 * height + tilt),
+                          control2: CGPoint(x: rect.minX + rect.width * 0.68, y: base - 2 * height - tilt))
+            if !line {
+                path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+                path.closeSubpath()
+            }
             return path
         }
     }

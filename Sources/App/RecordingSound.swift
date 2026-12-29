@@ -129,9 +129,9 @@ struct SoundSummary<Details: View>: View {
                         .font(.caption.weight(.semibold)).foregroundStyle(.supportingLabel)
                         .frame(width: RecordingColumn.button)
                 }
-                .frame(minHeight: 28).contentShape(Capsule())
+                .settingRowLabel(height: 28)
             }
-            .liquidButton(compact: true, bare: true)
+            .settingRowButton()
             .accessibilityLabel(title)
             .accessibilityHint(loc("Audio details"))
             .accessibilityAddTraits(open ? .isSelected : [])
@@ -165,19 +165,24 @@ struct SoundSourceMeter: View {
 
     var body: some View {
         let title = source == .microphone ? loc("Microphone") : loc("iPad audio")
-        let value = reading.db.flatMap { $0 > -100 ? String(format: "%.1f", $0) : nil } ?? "−∞"
-        let unit = value + " dBFS"
-        HStack(spacing: 10) {
-            Image(systemName: source == .microphone ? "mic.fill" : "ipad.landscape")
-                .font(.system(size: 15, weight: .medium)).frame(width: 20)
+        let unit = reading.db.map { $0 > -100 ? String(format: "%.1f dBFS", $0) : "−∞ dBFS" }
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: source == .microphone ? "mic.fill" : "ipad.landscape")
+                    .font(.system(size: 14, weight: .medium)).frame(width: 20)
+                ZStack(alignment: .leading) {
+                    Text(loc("Microphone")).hidden()
+                    Text(source == .microphone ? title : "iPad")
+                }.font(.callout).fixedSize()
+            }
             ProgressView(value: min(1, max(0, ((reading.db ?? -60) + 60) / 60)))
                 .progressViewStyle(GlassMeter(hot: reading.hot || reading.inputHot))
-            Text(verbatim: value).monospacedDigit().font(.callout)
-                .foregroundStyle(.supportingLabel).frame(width: 44, alignment: .trailing)
+            Text(verbatim: unit ?? "—").monospacedDigit().font(.callout)
+                .foregroundStyle(.supportingLabel).frame(width: 76, alignment: .trailing)
         }
         .frame(minHeight: 26)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title).accessibilityValue(unit)
-        .help(title + "  " + unit)
+        .accessibilityLabel(title).accessibilityValue(unit ?? loc("No meter"))
+        .help(title + "  " + (unit ?? loc("No meter")))
     }
 }

@@ -6,6 +6,14 @@ struct VideoTiming {
     var skipped = 0
     var dropped = 0
     var retries = 0
+    private var leadSum = 0.0
+    private(set) var syncPackets = 0
+    var meanLeadMS: Int { Int((leadSum * 1_000 / Double(max(1, syncPackets))).rounded()) }
+
+    mutating func sync(lead: Double) {
+        leadSum += lead
+        syncPackets += 1
+    }
 
     mutating func tick(_ delta: Double) {
         longestTickMS = max(longestTickMS, Int((delta * 1_000).rounded()))
@@ -51,8 +59,11 @@ struct RecordingDiagnostics {
     // Store only the last movie's counts. A static source can also have
     // a long gap, so these are measurements, not recording failures.
     func recordVideo(_ timing: VideoTiming, fps: Int32) {
-        let line = "video_fps=\(fps) | max_tick_ms=\(timing.longestTickMS) | max_new_image_ms=\(timing.longestNewImageMS)" +
+        var line = "video_fps=\(fps) | max_tick_ms=\(timing.longestTickMS) | max_new_image_ms=\(timing.longestNewImageMS)" +
             " | sequence_skips=\(timing.skipped) | queue_drops=\(timing.dropped) | video_retries=\(timing.retries)"
+        if timing.syncPackets > 0 {
+            line += " | timed_packets=\(timing.syncPackets) | scheduled_lead_ms=\(timing.meanLeadMS)"
+        }
         defaults.set(line, forKey: "lastRecordingVideoTiming")
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var markerKeys: Any?
     var engine: Engine?
     var recorder: LocalRecorder?
     var updates: UpdateChecker?
@@ -19,8 +20,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ notification: Notification) { engine?.shutdown() }
-    func applicationDidFinishLaunching(_ notification: Notification) { NSApp.activate(ignoringOtherApps: true) }
+    func applicationWillTerminate(_ notification: Notification) {
+        if let markerKeys { NSEvent.removeMonitor(markerKeys) }
+        engine?.shutdown()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.activate(ignoringOtherApps: true)
+        // SwiftUI can still have a disabled menu item on the first key
+        // after Resume. Only claim the mirror's own live marker shortcuts.
+        markerKeys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let recorder = self?.recorder, recorder.canMark,
+                  let window = self?.engine?.mirror.surface?.window, window.isKeyWindow,
+                  (event.window ?? NSApp.keyWindow) === window, window.attachedSheet == nil,
+                  NSApp.modalWindow == nil,
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == [.command, .option],
+                  recorder.markShortcut(event.charactersIgnoringModifiers, at: event.timestamp)
+            else { return event }
+            return nil
+        }
+    }
 }
 
 @main
@@ -41,11 +60,11 @@ struct IPadCastApp: App {
         _recorder = StateObject(wrappedValue: LocalRecorder(feed: feed))
     }
 
-    private var canMark: Bool { recorder.recording ? recorder.state == .recording : timer.active && !timer.paused }
+    private var canMark: Bool { recorder.canMark || (!recorder.active && timer.active && !timer.paused) }
 
     private func mark(_ kind: OBSMarkKind) {
-        if recorder.recording { recorder.mark(kind) }
-        else { timer.mark(kind) }
+        if recorder.canMark { recorder.mark(kind) }
+        else if !recorder.active { timer.mark(kind) }
     }
 
     private func exportRecordingLog() {
@@ -110,17 +129,16 @@ struct IPadCastApp: App {
             CommandGroup(after: .appInfo) {
                 CheckForUpdates(title: loc("Check for Updates…"), updates: updates)
             }
-            CommandGroup(replacing: .appSettings) {
-                SettingsLink { Text(loc("Settings…")) }.keyboardShortcut(",")
-            }
             CommandGroup(after: .toolbar) {
                 Button(presentation.hidesControls ? loc("Show Controls") : loc("Hide Controls")) {
                     presentation.toggleControls()
                 }.keyboardShortcut("h", modifiers: [.command, .shift])
                 Button(loc("Stream Details")) { presentation.toggleDetails() }.keyboardShortcut("i")
-                Button(presentation.showsTools ? loc("Hide Recording Tools") : loc("Show Recording Tools")) {
+                Button(presentation.showsInspector ? loc("Collapse Recording Tools") : loc("Expand Recording Tools")) {
                     presentation.toggleInspector()
-                }.keyboardShortcut("r", modifiers: [.command, .shift])
+                }
+                .keyboardShortcut("r", modifiers: [.command, .shift])
+                .disabled(presentation.showsInspector && (recorder.checking != nil || recorder.listening != nil))
                 Toggle(loc("Always on Top"), isOn: $presentation.pinned)
                     .keyboardShortcut("p", modifiers: [.command, .shift])
             }
@@ -174,6 +192,7 @@ struct IPadCastApp: App {
             }
         }
 
+        // The native scene also supplies the app menu item and Command-comma.
         Settings {
             Preferences(options: engine.options)
                 .environmentObject(recorder).environmentObject(timer)

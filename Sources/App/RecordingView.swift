@@ -15,7 +15,9 @@ struct RecordingStatus: View {
     @EnvironmentObject private var timer: MarkerTimer
     @EnvironmentObject private var loc: Language
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var prominent = false
+    var compact = false
 
     var body: some View {
         if recorder.recording || timer.active {
@@ -23,22 +25,34 @@ struct RecordingStatus: View {
             let time = timer.active ? timer.time : recorder.time
             let state = timer.active ? loc("Timer Only") : loc("Recording")
             let label = paused ? state + " · " + loc("Paused") : state
-            let size: CGFloat = prominent ? 12 : 8
-            HStack(spacing: prominent ? 9 : 6) {
+            let size: CGFloat = prominent ? 12 : compact ? 6 : 8
+            let short = compact && time.hasPrefix("00:")
+            let stack = compact && (!short || (timer.active && paused))
+            let arrangement = stack ? AnyLayout(VStackLayout(spacing: 2))
+                                    : AnyLayout(HStackLayout(spacing: prominent ? 9 : compact ? 3 : 6))
+            arrangement {
                 if timer.active {
                     Image(systemName: "timer")
                 }
-                if paused {
-                    Image(systemName: "pause.fill")
-                        .font(.system(size: size, weight: .bold))
-                } else if !timer.active {
-                    Circle().fill(.red).frame(width: size, height: size)
+                if !timer.active || paused {
+                    Group {
+                        if paused {
+                            Image(systemName: "pause.fill")
+                                .font(.system(size: size, weight: .bold))
+                        } else {
+                            Circle().fill(.red).frame(width: size, height: size)
+                        }
+                    }
+                    .frame(width: size + 2)
                 }
-                Text(verbatim: time)
-                    .font(prominent ? .largeTitle.weight(.medium) : .callout.weight(.semibold))
+                Text(verbatim: short ? String(time.dropFirst(3)) : time)
+                    .font(prominent ? .title2.weight(.medium) : compact ? .system(size: 11, weight: .semibold) : .callout.weight(.semibold))
                     .monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                    .contentTransition(reduceMotion ? .identity : .numericText(countsDown: false))
+                    .animation(reduceMotion || paused ? nil : .smooth(duration: 0.16), value: time)
             }
             .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
             .accessibilityLabel(label)
             .accessibilityValue(time)
             .help(label)
@@ -46,7 +60,7 @@ struct RecordingStatus: View {
     }
 }
 
-struct RecordingView: View {
+struct RecordingView<LiveTools: View, Rail: View>: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var timer: MarkerTimer
     @EnvironmentObject private var loc: Language
@@ -54,11 +68,23 @@ struct RecordingView: View {
     @State private var menuOpen = false
     var visible = true
     var folded = false
+    var detailsOpen = false
     var toggleFold: () -> Void = {}
     var finishedEditing: () -> Void = {}
-    let close: () -> Void
+    var editorWidth: CGFloat? = nil
+    @ViewBuilder let liveTools: () -> LiveTools
+    @ViewBuilder let rail: (Binding<RecordingMode>) -> Rail
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var expanded: Bool { visible && !folded }
+    private var canFold: Bool { !expanded || (recorder.checking == nil && recorder.listening == nil) }
+    private var canDismiss: Bool { expanded && canFold && !menuOpen && !detailsOpen }
+
+    private var swap: AnyTransition {
+        reduceMotion ? .identity : .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.07)),
+            removal: .opacity.animation(.easeOut(duration: 0.09)))
+    }
 
     private var mode: Binding<RecordingMode> {
         Binding(get: {
@@ -73,7 +99,7 @@ struct RecordingView: View {
     var body: some View {
         // Mount one set of controls. Hiding the other with opacity still
         // leaves duplicate disabled actions in the macOS accessibility tree.
-        ZStack(alignment: .trailing) {
+        ZStack(alignment: .topLeading) {
             if expanded {
                 VStack(spacing: 0) {
                     header
@@ -86,26 +112,38 @@ struct RecordingView: View {
                 .padding(.bottom, 12)
                 .buttonStyle(LiquidButtonStyle())
                 .smoothChange(mode.wrappedValue)
-                .transition(.identity)
+                .frame(width: editorWidth)
+                .transition(swap)
             } else if visible {
-                RecordingRail(mode: mode, canDismiss: visible, toggleFold: toggleFold, close: close)
-                    .transition(.identity)
+                rail(mode)
+                    .frame(width: MirrorLayout.railWidth)
+                    .transition(swap)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .overlay(alignment: .topTrailing) {
+            if visible {
+                // A single control travels with the edge. Its position and
+                // hit target survive a reversal while the two contents fade.
+                let inset = (MirrorLayout.railWidth - RecordingColumn.railButton) / 2
+                RailButton(folded ? loc("Expand Recording Tools") : loc("Collapse Recording Tools"),
+                           "chevron.right", hint: "⇧⌘R", action: toggleFold)
+                    .rotationEffect(.degrees(folded ? 0 : 180))
+                    .keyboardShortcut(canDismiss ? .cancelAction : nil)
+                    .disabled(!canFold)
+                    .padding(.trailing, folded ? inset : RecordingColumn.headerMargin)
+                    .padding(.top, folded ? inset : 8)
+            }
+        }
         .onPreferenceChange(GlassMenuOpen.self) { menuOpen = $0 }
-        .onExitCommand { if visible && !menuOpen { close() } }
     }
 
     private var header: some View {
         VStack(spacing: 2) {
             HStack(spacing: 0) {
-                RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
-                    .keyboardShortcut(expanded && !menuOpen ? .cancelAction : nil)
                 if timer.active || recorder.recording {
-                    RecordingStatus(prominent: true)
-                        .frame(maxWidth: .infinity)
-                        .accessibilityAddTraits(.isHeader)
+                    // The clock stays with the source in the window toolbar.
+                    liveTools().frame(maxWidth: .infinity)
                 } else {
                     GlassSegments(title: loc("Recording mode"), selection: mode, options: [
                         GlassOption(.capture, loc("Recording"), symbol: "record.circle"),
@@ -114,10 +152,9 @@ struct RecordingView: View {
                     .frame(width: 112).frame(maxWidth: .infinity)
                     .disabled(recorder.active)
                 }
-                RailButton(loc("Collapse Recording Tools"), "chevron.right", action: toggleFold)
-                    .disabled(recorder.checking != nil || recorder.listening != nil)
             }
-            .padding(.horizontal, RecordingColumn.headerMargin)
+            .frame(height: RecordingColumn.railButton)
+            .padding(.horizontal, RecordingColumn.headerMargin + RecordingColumn.railButton)
             if !markerTools, let gb = recorder.freeGB, gb < 5 {
                 let amount = String(format: "%.1f GB", gb)
                 Label(amount, systemImage: "exclamationmark.triangle")

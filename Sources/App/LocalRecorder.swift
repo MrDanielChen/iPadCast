@@ -24,6 +24,9 @@ final class LocalRecorder: ObservableObject {
     private var discovery: Task<Void, Never>?
     @Published private(set) var discoveredDevices = false
     private var example = 0
+    // Only a requested start/resume can queue markers. Pausing and paused
+    // takes reject them, even while a previous menu state is still visible.
+    private var pendingMarkers: [(OBSMarkKind, TimeInterval)]?
 
     @Published private(set) var state = State.idle
     @Published private(set) var checking: SoundSource?
@@ -137,6 +140,9 @@ final class LocalRecorder: ObservableObject {
     var active: Bool { state != .idle }
     var recording: Bool { state == .recording || state == .pausing || state == .paused }
     var paused: Bool { state == .paused || state == .pausing }
+    var canMark: Bool {
+        state == .recording || ((state == .starting || state == .pausing) && pendingMarkers != nil)
+    }
     var usesMirror: Bool { active && (checking == .iPad || (checking == nil && (movie || includePad))) }
     var hasMic: Bool { deviceID != MicDevice.off }
     var includePad: Bool {
@@ -215,6 +221,11 @@ final class LocalRecorder: ObservableObject {
         notice = ""
         elapsed = 0
         checking = check
+        // Publish marker availability with the start request itself. The
+        // command menu may receive the first key before the Task below runs.
+        // Do not collect key presses while a permission sheet is outstanding.
+        let awaitingConsent = needMic && AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
+        pendingMarkers = check == nil && !awaitingConsent ? [] : nil
         state = .starting
         let mode: TakePlan.Mode = check == .microphone ? .checkMic : check == .iPad ? .checkPad : movie ? .movie : .wave
         let target = check == nil ? newFile() : nil
@@ -242,6 +253,7 @@ final class LocalRecorder: ObservableObject {
                 }
             }
             session = capture
+            if check == nil && pendingMarkers == nil { pendingMarkers = [] }
             capture.start()
         }
     }
@@ -278,13 +290,14 @@ final class LocalRecorder: ObservableObject {
                 example = 0
                 markers = []
                 markerFile = nil
+                flushMarkers()
             }
             resetMeters()
         case .continued(let detail):
             notice = "Recording switched to a new file. Check for a gap after saving." + " · " + detail
         case .paused(let paused):
             if state != .saving { state = paused ? .paused : .recording }
-            if !paused { resetMeters() }
+            if !paused { flushMarkers(); resetMeters() }
         case .progress(let progress):
             elapsed = progress.seconds
             if let capacity = progress.capacity { freeGB = Double(capacity) / 1e9 }
@@ -313,6 +326,7 @@ final class LocalRecorder: ObservableObject {
     func togglePause() {
         guard state == .recording || state == .paused else { return }
         let pause = state == .recording
+        pendingMarkers = pause ? nil : []
         state = .pausing
         session?.setPaused(pause)
     }
@@ -394,6 +408,7 @@ final class LocalRecorder: ObservableObject {
     }
 
     private func becomeIdle() {
+        pendingMarkers = nil
         state = .idle
         checking = nil
         step = nil
@@ -555,9 +570,42 @@ final class LocalRecorder: ObservableObject {
         return data
     }
 
+    func markShortcut(_ key: String?, at time: TimeInterval) -> Bool {
+        guard canMark else { return false }
+        switch key {
+        case "1": mark(.example, at: time)
+        case "2": mark(.retake, at: time)
+        case "3": mark(.mistake, at: time)
+        default: return false
+        }
+        return true
+    }
+
     func mark(_ kind: OBSMarkKind) {
-        guard state == .recording, let session else { return }
-        let seconds = session.markerClock.seconds()
+        mark(kind, at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func mark(_ kind: OBSMarkKind, at time: TimeInterval) {
+        guard canMark else { return }
+        if state != .recording {
+            pendingMarkers?.append((kind, time))
+            return
+        }
+        guard let session else { return }
+        appendMarker(kind, seconds: session.markerClock.seconds(at: time))
+    }
+
+    // Interpret the original key times against the new 48 kHz anchor,
+    // never against a frozen clock or the time the UI caught up.
+    private func flushMarkers() {
+        guard let queued = pendingMarkers, let session else { return }
+        pendingMarkers = nil
+        for (kind, time) in queued {
+            appendMarker(kind, seconds: session.markerClock.seconds(at: time))
+        }
+    }
+
+    private func appendMarker(_ kind: OBSMarkKind, seconds: Double) {
         let title: String
         switch kind {
         case .example: example += 1; title = "Example \(example)"
@@ -574,12 +622,18 @@ final class LocalRecorder: ObservableObject {
 // Tests/App/review.py only. Exercise the real views without starting a session,
 // opening a microphone or reading a recording from the user's Mac.
 extension LocalRecorder {
-    func previewMicResult() {
+    func previewMicResult(peak: Double = -7, room: Double = -48) {
         checkedSource = .microphone
         raw = [0]
         processed = [0]
         tuned = true
-        report = SoundCheck.Report(advice: .inRange, peak: -7, roomLevel: -48)
+        report = SoundCheck.Report(advice: .inRange, peak: peak, roomLevel: room)
+    }
+
+    func previewLevels(mic micDB: Double, pad padDB: Double, seconds: Double = 83) {
+        elapsed = seconds
+        mic = SoundMeter.Reading(db: micDB)
+        iPad = SoundMeter.Reading(db: padDB)
     }
 
     func previewTake(_ phase: State, silent: Bool = false, multiple: Bool = false, padSilent: Bool = false) {

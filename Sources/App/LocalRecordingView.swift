@@ -1,6 +1,21 @@
 import SwiftUI
 import AVFoundation
 
+extension LocalRecorder {
+    /// One set of source checks for both ways of starting a take. The test
+    /// card supplies actual frames, while microphone-only WAV needs none.
+    func startIssue(for engine: Engine) -> String? {
+        if movie {
+            if engine.metrics.stale { return "No new frames for 6 seconds" }
+            if !engine.canSharePicture { return "Waiting for iPad" }
+        }
+        if !micAvailable { return discoveredDevices ? "Device unavailable" : "Checking devices…" }
+        if !hasMic && !includePad { return "Choose at least one sound source." }
+        if !movie && includePad && !engine.active { return "Connect an iPad or turn off iPad audio." }
+        return nil
+    }
+}
+
 struct LocalRecordingView: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var engine: Engine
@@ -11,17 +26,15 @@ struct LocalRecordingView: View {
     private var waitingForVideo: Bool { recorder.movie && engine.metrics.frames == 0 }
 
     private var blocked: String? {
-        if !recorder.micAvailable { return recorder.discoveredDevices ? loc("Device unavailable") : loc("Checking devices…") }
-        if !recorder.hasMic && !recorder.includePad { return loc("Choose at least one sound source.") }
-        if !recorder.movie && recorder.includePad && !engine.active {
-            return loc("Connect an iPad or turn off iPad audio.")
-        }
-        return nil
+        waitingForVideo ? nil : recorder.startIssue(for: engine).map { loc($0) }
     }
 
     var body: some View {
         Group {
-            if (!recorder.configured || editing) && (!recorder.active || recorder.checking != nil) {
+            // A first take started directly on the rail has no saved preferences.
+            // Its result must still be visible without committing defaults.
+            if (editing || (!recorder.configured && recorder.lastFile == nil)) &&
+                (!recorder.active || recorder.checking != nil) {
                 RecordingPreferences {
                     editing = false
                     finishedEditing()

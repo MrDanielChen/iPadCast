@@ -136,7 +136,18 @@
 +#include "Interface.h"
 @@ -475,0 +477 @@
 +                    if (!lc_link_peer(&saddr)) continue;
-@@ -845 +847 @@
+@@ -645 +647,9 @@
+-                    if (payload_size == 4 && memcmp(payload, no_data_marker, 4) == 0) {
++                    if (payload_size == 4 && memcmp(payload, no_data_marker, 4) == 0) {
++                        /* Preserve explicit AAC-ELD silence on the RTP timeline without decoding it. */
++                        if (raop_rtp->ct == 8) {
++                            audio_decode_struct silence = {
++                                .data = payload, .ct = 8, .data_len = 0,
++                                .rtp_time = rtp_timestamp, .seqnum = seqnum
++                            };
++                            raop_rtp->callbacks.audio_process(raop_rtp->callbacks.cls, raop_rtp->ntp, &silence);
++                        }
+@@ -845 +855 @@
 -    if (!raop_rtp->running || raop_rtp->joined) {
 +    if (raop_rtp->joined) {
 --- a/lib/raop_rtp_mirror.c

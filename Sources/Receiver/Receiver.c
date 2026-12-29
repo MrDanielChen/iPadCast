@@ -176,7 +176,8 @@ void lc_receiver_set_audio(LCAudioCallback cb) {
 }
 
 static void audioFrame(void *ctx, raop_ntp_t *clock, audio_decode_struct *audio) {
-    if (!atomic_load(&receiver.stopping) && receiver.audio && audio && audio->data && audio->data_len > 0)
+    if (!atomic_load(&receiver.stopping) && receiver.audio && audio && audio->data &&
+        (audio->data_len > 0 || (audio->ct == 8 && audio->data_len == 0)))
         receiver.audio(receiver.context, audio->data, audio->data_len, audio->ct, audio->rtp_time);
 }
 

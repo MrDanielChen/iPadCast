@@ -88,6 +88,17 @@ import Foundation
                 }
             }
             precondition(frames == fps * 10)
+            // A 0.65-period phase offset once skipped a slot. Preserve
+            // consecutive pictures, then re-anchor across a real gap.
+            let step = clock.interval
+            let early = [step / 5, step + step / 5]
+            precondition(clock.buffered(early[...], at: step, after: 0, arrival: { $0 })?.index == 0)
+            let late = (1...9).map { $0 * step + step * 65 / 100 }
+            for j in late.indices {
+                let due = clock.buffered(late[j...], at: 10 * step, after: j * step, arrival: { $0 })
+                precondition(due?.slot == (j + 1) * step && due?.index == j)
+            }
+            precondition(clock.buffered([10 * step][...], at: 10 * step, after: step, arrival: { $0 })?.slot == 10 * step)
             // Six real frames arrive during a 200 ms stall at 30 fps.
             for rate in [1, 2] {
                 var sent = 0

@@ -1,9 +1,33 @@
 import AVFoundation
 
-/// Hold the same six-second window for every requested MOV track. A failed
-/// writer can lose its last fragment. Recovery never retains video surfaces.
+/// Short, independently decodable fragments limit exposure to writer errors.
+/// Preserve six seconds of PCM, plus a byte-bounded sample of real pictures
+/// for the last fragment and the 200 ms audio commit delay.
 final class MovieRecovery {
-    static let fragmentSeconds = 5
+    static let fragmentSeconds = 1
+    struct Picture {
+        let image: CVPixelBuffer
+        let frame: Int
+    }
+    private var pictures = [Picture]()
+
+    func remember(_ image: CVPixelBuffer, at frame: Int) {
+        let bytes = max(1, CVPixelBufferGetDataSize(image))
+        let count = min(96, 96 * 1024 * 1024 / bytes)
+        guard count >= 2 else { return }
+        // Only writer-owned buffers reach this history. Never retain a
+        // decoder surface or hold up normal encoding to build a backup.
+        if let last = pictures.last, frame - last.frame < 72_000 / (count - 1) { return }
+        while pictures.count >= count { pictures.removeFirst() }
+        pictures.append(Picture(image: image, frame: frame))
+    }
+
+    func replay(from base: Int) -> [Picture] {
+        guard !pictures.isEmpty else { return [] }
+        let start = pictures.lastIndex { $0.frame <= base } ?? 0
+        return Array(pictures[start...])
+    }
+
     private let mix = History(channels: 2)
     private let voice: History?
     private let pad: History?
@@ -31,7 +55,7 @@ final class MovieRecovery {
 
         init(channels: Int) {
             self.channels = channels
-            pcm = .init(repeating: 0, count: (MovieRecovery.fragmentSeconds + 1) * 48_000 * channels)
+            pcm = .init(repeating: 0, count: 6 * 48_000 * channels)
         }
 
         func append(_ samples: [Float]) {
