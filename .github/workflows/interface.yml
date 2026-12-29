@@ -1,42 +1,83 @@
-name: Review macOS interface
-
+name: Verify MOV tracks on macOS
 on:
-  workflow_dispatch:
   push:
-    branches: ['release/compact-sidebar-*']
+    branches: ['test/ipadcast-b23-headless']
 
 permissions:
   contents: read
 
-concurrency:
-  group: interface-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  interface:
-    # Match the package architecture. Intel VMs can abort in Metal at window creation.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-26]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  tracks:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Render local SwiftUI fixtures in all three languages
+          ref: 385ea8d0f48976933af70474a7e7f2cc39414a33
+      - name: Prepare pinned audio and update libraries
         run: |
           set -euo pipefail
-          python3 -m venv .build/venv
-          .build/venv/bin/pip install aiohttp
-          .build/venv/bin/python Tests/App/review.py
+          git rev-parse HEAD
+          sw_vers
+          xcrun swiftc --version
+          Scripts/build-denoiser.sh
+          Scripts/build-sparkle.sh
+      - name: Check SwiftUI and link the AVKit playback fixture without opening windows
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
+            -F .build/sparkle -framework Sparkle -framework AVKit \
+            -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift
+          views=()
+          for f in Sources/App/*.swift; do
+            case "$f" in Sources/App/App.swift|Sources/App/Engine.swift|Sources/App/Pairing.swift) continue ;; esac
+            views+=("$f")
+          done
+          swiftc -swift-version 5 -D INTERFACE_REVIEW -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
+            -framework AVKit -F .build/sparkle -framework Sparkle -import-objc-header .build/voice/include/rnnoise.h \
+            "${views[@]}" Sources/{Audio,OBS,Recording,Camera}/*.swift .build/voice/libVoice.a \
+            Tests/Recording/TakeTests.swift Tests/App/InterfaceReview.swift -o .build/Review
+          otool -L .build/Review | grep '/AVKit.framework/'
+      - name: Record and decode the isolated tracks with AVFoundation
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          mkdir -p .build/sample
+          cat > .build/Tracks.swift <<'SWIFT'
+          import Foundation
+          @main enum Tracks {
+              static func main() async throws {
+                  setbuf(stdout, nil)
+                  let folder = URL(fileURLWithPath: ".build/sample", isDirectory: true)
+                  let file = try await TakeTests.editingMovie(folder)
+                  print(file.lastPathComponent)
+              }
+          }
+          SWIFT
+          swiftc -swift-version 5 -D INTERFACE_REVIEW -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
+            -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
+            Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
+            Sources/App/LocalRecorder.swift Tests/Recording/TakeTests.swift .build/Tracks.swift .build/voice/libVoice.a -o .build/test-tracks
+          .build/test-tracks
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: interface-review-${{ matrix.os }}
-          path: .build/interface-review/*.png
-          if-no-files-found: error
-          retention-days: 7
+          name: Synthetic-tracks
+          path: .build/sample/Tracks.mov
+          retention-days: 3
+      - name: Test original recording modes, DSP and interrupted writers
+        if: success() || failure()
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
+            Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
+            Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
+          .build/test-capture
+          swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
+            -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
+            Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
+            Sources/App/LocalRecorder.swift Tests/Recording/TakeTests.swift .build/voice/libVoice.a -o .build/test-takes
+          .build/test-takes
