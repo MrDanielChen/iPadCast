@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Expanded rows share the centre of the 26 pt utility button, even where
-/// the title bar uses a larger hit target or an alert has a tinted inset.
+/// the title bar uses a larger hit target or an alert includes a count.
 enum RecordingColumn {
     static let margin: CGFloat = 20
     static let button: CGFloat = 26

@@ -22,15 +22,22 @@ private struct InputObserver: ViewModifier {
     }
 }
 
-/// Give overlay scrollbars the full trailing margin outside the controls.
-/// Settings, mic setup and marker tools already inset their entire column.
+/// Both overlay and always-visible scroll bars use the existing right
+/// margin. The latter already reserve their own width inside the scroll
+/// view, so cap the content at the width of the non-scrolling header.
 struct SettingsScroll<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        ScrollView { content().padding(.trailing, RecordingColumn.margin) }
+        GeometryReader { column in
+            ScrollView {
+                content()
+                    .frame(maxWidth: column.size.width, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             .scrollBounceBehavior(.basedOnSize)
             .padding(.trailing, -RecordingColumn.margin)
+        }
     }
 }
 
@@ -113,7 +120,7 @@ struct RecordingPreferences: View {
         Divider()
         if recorder.includePad { padSettings }
         DisclosureGroup(isExpanded: $options) {
-            fileOptions.padding(.top, 4).id(Section.files)
+            fileOptions.padding(.top, 4).padding(.bottom, 6).id(Section.files)
         } label: {
             Text(loc("Recording options")).fontWeight(.medium)
         }
@@ -151,15 +158,13 @@ struct RecordingPreferences: View {
         .accessibilityElement(children: .contain)
     }
 
-    private var canSplit: Bool {
-        recorder.movie && recorder.hasMic && recorder.micAvailable && recorder.includePad
-    }
-
     private var splitTracks: some View {
         // A temporarily missing input must not erase the stored preference.
+        let canSplit = recorder.canSplit
         let enabled = Binding(get: { canSplit && recorder.separateTracks },
                               set: { value in if canSplit { recorder.separateTracks = value } })
-        let hint = canSplit ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.")
+        let hint = canSplit ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.") + "\n" +
+                              loc("Edit with the mix (1) or the two sources (2 + 3).")
                             : loc("Enable video and both audio inputs to separate tracks.")
         return Toggle(loc("Separate MOV tracks"), isOn: enabled)
             .disabled(!canSplit).help(hint).accessibilityHint(hint)
@@ -197,10 +202,6 @@ struct RecordingPreferences: View {
         }
     }
 
-    private var format: String {
-        (recorder.movie ? "MOV  ·  H.264" : "WAV") + "  ·  48 kHz  ·  24-bit PCM"
-    }
-
     private var folder: some View {
         Button(action: recorder.chooseFolder) {
             HStack(spacing: 8) {
@@ -226,28 +227,11 @@ struct RecordingPreferences: View {
             .frame(minHeight: 28).contentShape(Capsule())
         }
         .liquidButton(compact: true, bare: true)
-        .help(format)
-        .accessibilityLabel(loc("File details")).accessibilityValue(format)
+        .help(recorder.fileFormat)
+        .accessibilityLabel(loc("File details")).accessibilityValue(recorder.fileFormat)
         .preference(key: GlassMenuOpen.self, value: showingFormat)
         .popover(isPresented: $showingFormat, arrowEdge: .bottom) {
-            VStack(alignment: .leading, spacing: 9) {
-                Text(verbatim: format).fontWeight(.medium)
-                if canSplit && recorder.separateTracks {
-                    caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
-                }
-                if recorder.normalize { caption(loc("Normalize mix to −16 LUFS")) }
-                if let gb = recorder.freeGB {
-                    Divider()
-                    HStack {
-                        Text(loc("Free space on the recording drive"))
-                        Spacer()
-                        Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit()
-                    }
-                    .font(.callout)
-                }
-            }
-            .padding(14).frame(width: 270).frostedWindow()
-            .onExitCommand { showingFormat = false }
+            RecordingFileInfo().onExitCommand { showingFormat = false }
         }
     }
 
@@ -259,12 +243,7 @@ struct RecordingPreferences: View {
                 .accessibilityHint(loc("Normalize mix to −16 LUFS"))
             Toggle(loc("Save original WAVs"), isOn: $recorder.keepSources)
                 .help(loc("Also saves each selected input before effects and volume changes."))
-            if canSplit && recorder.separateTracks {
-                caption(loc("Edit with the mix (1) or the two sources (2 + 3).")).padding(.top, 3)
-            }
-            if recorder.keepSources {
-                caption(loc("Also saves each selected input before effects and volume changes.")).padding(.top, 3)
-            }
+                .accessibilityHint(loc("Also saves each selected input before effects and volume changes."))
             Divider().padding(.top, 10).padding(.bottom, 4)
             VerifyRecordingButton { formatInfo }
         }
@@ -275,14 +254,49 @@ struct RecordingPreferences: View {
     private func caption(_ text: String) -> some View { Text(text).supportingText() }
 }
 
+private extension LocalRecorder {
+    var canSplit: Bool { movie && hasMic && micAvailable && includePad }
+    var fileFormat: String { (movie ? "MOV  ·  H.264" : "WAV") + "  ·  48 kHz  ·  24-bit PCM" }
+}
+
+struct RecordingFileInfo: View {
+    @EnvironmentObject private var recorder: LocalRecorder
+    @EnvironmentObject private var loc: Language
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: recorder.fileFormat).fontWeight(.medium)
+            if recorder.normalize { Text(loc("Normalize mix to −16 LUFS")).supportingText() }
+            if recorder.canSplit && recorder.separateTracks {
+                Divider()
+                Text(loc("1 Mix  ·  2 Voice  ·  3 iPad"))
+                Text(loc("Edit with the mix (1) or the two sources (2 + 3).")).supportingText()
+            }
+            if recorder.keepSources {
+                Text(loc("Also saves each selected input before effects and volume changes.")).supportingText()
+            }
+            if let gb = recorder.freeGB {
+                Divider()
+                HStack {
+                    Text(loc("Free space on the recording drive"))
+                    Spacer(minLength: 6)
+                    Text(verbatim: String(format: "%.1f GB", gb)).monospacedDigit().fixedSize()
+                }
+            }
+        }
+        .font(.callout)
+        .padding(16).frame(width: 280, alignment: .leading).frostedWindow()
+    }
+}
+
 struct RecordingPreferencesSheet: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        RecordingPreferences { dismiss() }
+        RecordingPreferences(options: true) { dismiss() }
             .padding(.vertical, 14)
-            .frame(width: 400, height: 410)
+            .frame(width: 400, height: 466)
             .liquidButton().frostedWindow()
             .watchInputs()
             .interactiveDismissDisabled(recorder.checking != nil)

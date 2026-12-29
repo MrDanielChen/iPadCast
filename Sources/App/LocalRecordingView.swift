@@ -33,7 +33,7 @@ struct LocalRecordingView: View {
         VStack(spacing: 0) {
             // The primary action stays put while checking levels or older markers.
             controls.padding(.horizontal, RecordingColumn.margin).padding(.top, 6)
-            ScrollView {
+            SettingsScroll {
                 VStack(alignment: .leading, spacing: recorder.active ? 12 : 9) {
                     if !recorder.notice.isEmpty { RecorderNotice() }
                     if !recorder.active, let file = recorder.lastFile { saved(file) }
@@ -43,11 +43,10 @@ struct LocalRecordingView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, RecordingColumn.margin)
                 .padding(.top, RecordingColumn.gap)
                 .padding(.bottom, 4)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            .padding(.horizontal, RecordingColumn.margin)
         }
     }
 

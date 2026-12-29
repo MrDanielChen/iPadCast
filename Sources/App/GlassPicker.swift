@@ -92,8 +92,12 @@ struct GlassMenuList<Value: Hashable>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(width: 264, height: CGFloat(min(8, options.count)) * 32 + 10)
-            .onChange(of: options, initial: true) { _, rows in
-                focused = GlassOption.next(in: rows, from: focused ?? selection, by: 0)
+            .task(id: options) {
+                // Wait for the popover to lay out the rows before revealing
+                // a selection that starts below the first eight items.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                focused = GlassOption.next(in: options, from: focused ?? selection, by: 0)
                 if let focused { proxy.scrollTo(focused, anchor: .center) }
             }
             .onChange(of: focused) { _, id in if let id { proxy.scrollTo(id) } }

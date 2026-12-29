@@ -60,6 +60,7 @@ struct ReviewRunner {
         let app = NSApplication.shared
         print("Reduce Transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
               "Increase Contrast", NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)
+        print("Scroller style", NSScroller.preferredScrollerStyle == .overlay ? "overlay" : "legacy")
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
             do {
@@ -326,9 +327,10 @@ struct InterfaceReview {
             try await render("tracks", 328, 540, RecordingPreferences(options: true, done: {})
                                 .recordingPanel().environmentObject(local), dark: locale == "en",
                              switching: locale == "zh-Hans" ? nil : local)
-            try await render("track-order", 400, 490,
-                             RecordingPreferences(options: true, done: {}).padding(.vertical, 14)
-                                .frostedWindow().environmentObject(local), dark: locale == "zh-HK")
+            try await render("track-order", 400, 466,
+                             RecordingPreferencesSheet().environmentObject(local), dark: locale == "zh-HK")
+            try await render("file-info", 280, nil,
+                             RecordingFileInfo().environmentObject(local), dark: locale == "zh-HK")
             try await render("options-small", 328, 302,
                              RecordingPreferences(options: true, done: {}).recordingPanel().environmentObject(local),
                              dark: locale == "zh-HK")
