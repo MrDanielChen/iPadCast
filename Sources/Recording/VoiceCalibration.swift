@@ -1,14 +1,53 @@
 import Foundation
 
 enum VoiceStyle: String, Codable {
-    case speech, singing
-    var preset: VoiceSettings { self == .singing ? .singing : VoiceSettings() }
+    case balanced, highFidelity
+
+    var preset: VoiceSettings { self == .highFidelity ? .highFidelity : VoiceSettings() }
+
+    // Keep edited profiles (including earlier Singing adjustments) in the
+    // full editor. Only an untouched Singing preset becomes gain-only.
+    static func restore(from defaults: UserDefaults) -> Self {
+        let key = defaults.string(forKey: "localStyle") ?? ""
+        if key == "singing" {
+            let previous = VoiceSettings(isolation: 0.12, expansionFloor: -50, lowCut: false,
+                                         low: -1, mid: 1, high: 1, threshold: -20, ratio: 2, gain: 7)
+            if let saved = savedEffects(in: defaults), saved != previous { return .balanced }
+            defaults.removeObject(forKey: "localVoice")
+            defaults.set(Self.highFidelity.rawValue, forKey: "localStyle")
+            return .highFidelity
+        }
+        return Self(rawValue: key) ?? .balanced
+    }
+
+    private static func savedEffects(in defaults: UserDefaults) -> VoiceSettings? {
+        defaults.data(forKey: "localVoice").flatMap { try? JSONDecoder().decode(VoiceSettings.self, from: $0) }
+    }
+
+    func settings(in defaults: UserDefaults) -> VoiceSettings {
+        switch self {
+        case .balanced: return Self.savedEffects(in: defaults) ?? preset
+        case .highFidelity:
+            var result = preset
+            result.gain = min(18, max(-24, defaults.double(forKey: "localFidelityGain")))
+            return result
+        }
+    }
+
+    func save(_ settings: VoiceSettings, in defaults: UserDefaults) {
+        switch self {
+        case .balanced:
+            if let data = try? JSONEncoder().encode(settings) { defaults.set(data, forKey: "localVoice") }
+        case .highFidelity:
+            defaults.set(settings.gain, forKey: "localFidelityGain")
+        }
+    }
 }
 
 /// Only the explicit mic check retains samples, in memory. Suggestions are
 /// based on a two-second room reference followed by five seconds of voice.
-/// Run the actual effects twice: choose output gain from the first pass, then
-/// measure what the user will hear, including any changes to noise and tone.
+/// Balanced measures its effects before choosing gain. High Fidelity uses
+/// the original signal for that calculation and applies one constant gain.
 struct VoiceCalibration {
     let settings: VoiceSettings
     let output: [Float]
@@ -120,32 +159,31 @@ struct VoiceCalibration {
         default: break
         }
 
-        let singing = style == .singing
         var settings = style.preset
-        settings.roomSpectrum = VoiceNoise.reference(samples)
-        // Blend in more suppression only as the measured noise floor rises.
-        // Keep a lighter spectral mask and neural blend for sustained notes.
-        let noise = bound((room + 64) / 25, 0, 1)
-        settings.isolation = singing ? 0.12 + 0.46 * noise : 0.35 + 0.60 * noise
-        settings.expansionFloor = bound(original.level(0.8) - (singing ? 23 : 13), -60, singing ? -49 : -40)
+        let first: Statistics
+        if style == .balanced {
+            settings.roomSpectrum = VoiceNoise.reference(samples)
+            let noise = bound((room + 64) / 25, 0, 1)
+            settings.isolation = 0.35 + 0.60 * noise
+            settings.expansionFloor = bound(original.level(0.8) - 13, -60, -40)
 
-        // Compare energy below 250 Hz and above 2 kHz with the whole voice.
-        // Broad, bounded corrections avoid large boosts on a short phrase.
-        let bass = 1 - bound(original.bodyPower / original.voicePower, 0, 1)
-        let brightness = 10 * log10(max(1e-8, original.clarityPower / original.voicePower))
-        let clarity = bound((-16 - brightness) * 0.18, -2.5, 1.5)
-        let amount = singing ? 0.5 : 1.0
-        settings.low = (2 * bound(settings.low + (0.48 - bass) * 6 * amount, -4, 2)).rounded() / 2
-        settings.mid = (2 * (settings.mid + clarity * amount)).rounded() / 2
-        settings.high = (2 * (settings.high + clarity * amount * 0.8)).rounded() / 2
+            // Broad, bounded corrections avoid large boosts on a short phrase.
+            let bass = 1 - bound(original.bodyPower / original.voicePower, 0, 1)
+            let brightness = 10 * log10(max(1e-8, original.clarityPower / original.voicePower))
+            let clarity = bound((-16 - brightness) * 0.18, -2.5, 1.5)
+            settings.low = (2 * bound(settings.low + (0.48 - bass) * 6, -4, 2)).rounded() / 2
+            settings.mid = (2 * (settings.mid + clarity)).rounded() / 2
+            settings.high = (2 * (settings.high + clarity * 0.8)).rounded() / 2
 
-        // The peak-to-typical level determines how much control is needed.
-        let crest = db(original.peak) - original.level(0.7)
-        settings.ratio = crest > (singing ? 17 : 21) ? 2.5 : 2
-        settings.threshold = bound((original.level(0.8) + (singing ? 3 : 8)).rounded(), singing ? -30 : -25, -14)
-        settings.gain = 0
-        let first = Statistics(process(samples, with: settings), raw: samples)
-        let target = (singing ? -20.0 : -21.0) - first.level(0.8)
+            let crest = db(original.peak) - original.level(0.7)
+            settings.ratio = crest > 21 ? 2.5 : 2
+            settings.threshold = bound((original.level(0.8) + 8).rounded(), -25, -14)
+            settings.gain = 0
+            first = Statistics(process(samples, with: settings), raw: samples)
+        } else {
+            first = original
+        }
+        let target = -21.0 - first.level(0.8)
         let headroom = -6.0 - db(first.peak)
         let maximum = room > -45 ? 9.0 : 15.0
         settings.gain = floor(2 * bound(min(target, headroom), -18, maximum)) / 2

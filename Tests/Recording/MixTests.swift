@@ -113,7 +113,7 @@ import Foundation
             let consonant = (i - start) % 24_000 < 2_400 ? 0.021 * sin(2 * Double.pi * 6_200 * t) : 0
             raw[i] += Float(body + consonant)
         }
-        let calibration = VoiceCalibration.run(raw, style: .speech, existing: VoiceSettings())
+        let calibration = VoiceCalibration.run(raw, style: .balanced, existing: VoiceSettings())
         precondition(calibration.adjusted && calibration.settings.roomSpectrum != nil)
         let data = try JSONEncoder().encode(calibration.settings)
         let saved = try JSONDecoder().decode(VoiceSettings.self, from: data)
@@ -198,9 +198,54 @@ import Foundation
         }
     }
 
+    private static func fidelity(_ samples: [Float]) throws {
+        let dry = VoiceStyle.highFidelity.preset
+        precondition(dry.gain == 0 && !dry.lowCut && !dry.denoise && !dry.equalize && !dry.compress)
+        precondition(VoiceCalibration.process(samples, with: dry) == samples)
+        var input = samples
+        // Include low rumble, quiet room noise and a transient in the note.
+        for i in input.indices { input[i] += 0.001 * sin(Float(i) * .pi / 400) }
+        input[200_000] = 0.63
+        let tuned = VoiceCalibration.run(input, style: .highFidelity, existing: VoiceSettings())
+        var reference = dry
+        reference.gain = tuned.settings.gain
+        precondition(tuned.adjusted && tuned.settings == reference && tuned.settings.roomSpectrum == nil)
+        precondition(tuned.settings.gain < 0 && tuned.report.peak! <= -5.99)
+        let gain = Float(pow(10, tuned.settings.gain / 20))
+        precondition(tuned.output.count == input.count)
+        for i in input.indices { precondition(abs(input[i] * gain - tuned.output[i]) < 1e-7) }
+        let silent = VoiceCalibration.run([Float](repeating: 0, count: input.count),
+                                           style: .highFidelity, existing: reference)
+        precondition(!silent.adjusted && silent.settings == reference)
+        input[200_000] = 1
+        let clipped = VoiceCalibration.run(input, style: .highFidelity, existing: reference)
+        precondition(!clipped.adjusted && clipped.settings == reference && clipped.report.advice == .reduceInput)
+        let suite = "iPadCast.Profiles.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        precondition(VoiceStyle.restore(from: defaults) == .balanced)
+        defaults.set("speech", forKey: "localStyle")
+        precondition(VoiceStyle.restore(from: defaults) == .balanced)
+        defaults.set("singing", forKey: "localStyle")
+        var old = VoiceSettings(isolation: 0.12, expansionFloor: -50, lowCut: false,
+                                low: -1, mid: 1, high: 1, threshold: -20, ratio: 2, gain: 7)
+        defaults.set(try JSONEncoder().encode(old), forKey: "localVoice")
+        precondition(VoiceStyle.restore(from: defaults) == .highFidelity)
+        precondition(VoiceStyle.highFidelity.settings(in: defaults) == dry)
+        precondition(VoiceStyle.balanced.settings(in: defaults) == VoiceSettings())
+        old.gain = 4
+        defaults.set("singing", forKey: "localStyle")
+        defaults.set(try JSONEncoder().encode(old), forKey: "localVoice")
+        precondition(VoiceStyle.restore(from: defaults) == .balanced)
+        VoiceStyle.highFidelity.save(reference, in: defaults)
+        precondition(VoiceStyle.highFidelity.settings(in: defaults) == reference)
+        precondition(VoiceStyle.balanced.settings(in: defaults) == old)
+        print("High Fidelity passed \(input.count) unchanged samples, constant gain, peak headroom and profile migration.")
+    }
+
     private static func calibration() throws {
         let silence = [Float](repeating: 0, count: 336_000)
-        func run(_ samples: [Float], _ style: VoiceStyle = .speech) -> VoiceCalibration {
+        func run(_ samples: [Float], _ style: VoiceStyle = .balanced) -> VoiceCalibration {
             VoiceCalibration.run(samples, style: style, existing: style.preset)
         }
         let quiet = run(silence)
@@ -212,9 +257,8 @@ import Foundation
             voice[i] = Float(amplitude * (sin(2 * Double.pi * 216 * t) + 0.065 * sin(2 * Double.pi * 2_400 * t)))
         }
         let speech = run(voice)
-        let singing = run(voice, .singing)
-        precondition(speech.adjusted && singing.adjusted && speech.output.count == voice.count)
-        precondition(speech.settings.isolation > singing.settings.isolation && !singing.settings.lowCut)
+        precondition(speech.adjusted && speech.output.count == voice.count)
+        try fidelity(voice)
         precondition(speech.settings.gain > 0 && speech.settings.gain <= 15 && speech.report.peak! <= -5.99)
         // The dark voiced tone needs some presence, with gentler speech compression.
         precondition(speech.settings.mid == 2 && speech.settings.threshold == -19 &&
@@ -239,6 +283,6 @@ import Foundation
         let saved = try JSONEncoder().encode(speech.settings)
         let settings = try JSONDecoder().decode(VoiceSettings.self, from: saved)
         precondition(settings == speech.settings)
-        print("Auto EQ, gain, ratio, noise sensitivity, singing, silence, clipped input and persistence passed.")
+        print("Auto EQ, gain, ratio, noise sensitivity, silence, clipped input and persistence passed.")
     }
 }

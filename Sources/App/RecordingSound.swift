@@ -4,7 +4,7 @@ extension SoundCheck.Phase {
     func prompt(_ loc: Language) -> String {
         switch self {
         case .room: return loc("Stay quiet")
-        case .speech: return loc("Speak normally")
+        case .speech: return loc("Use your normal voice")
         case .playback: return loc("Play iPad audio")
         }
     }

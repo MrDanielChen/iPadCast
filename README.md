@@ -110,7 +110,7 @@ time to open Settings. Use the info button for **Stream Details** and the
 idle test card. Mute appears with the picture. Use **View → Always on Top**
 to pin the window and the green window button to enter full screen.
 
-In build 25 the rightmost toolbar button opens the recording tools beside
+The rightmost toolbar button opens the recording tools beside
 the picture. Use the record icon for local capture or the timer icon for
 timestamps. Collapse the sidebar with the top right arrow. During capture
 the strip offers pause, resume and the three markers. The toolbar's red
@@ -172,21 +172,27 @@ VirtualCamera4Mac instead.
 
 ## Recording in iPadCast
 
-1. Click **Audio only…** on the welcome screen to set up a mic, or use
-   **⇧⌘R** for all tools. The three switches control video, iPad sound
-   and separate MOV tracks. Turn off video to save a WAV.
-2. Select the mic and open the sliders beside it. Choose **Speech** or **Singing**. **Check & tune**
-   requests permission, measures two quiet seconds, then takes five seconds
-   of your normal speaking or singing. Compare **Original** with **Tuned**.
-   Use **Undo** to restore the previous settings. You can adjust isolation,
-   low cut, three-band EQ, the compressor and gain under **Voice processing**.
+1. Press **⇧⌘R** or choose **Audio only…** on the welcome screen.
+   On first use, choose **Recording defaults**. The camera switch selects MOV
+   or WAV and the speaker switch includes iPad sound. The symbol moves to
+   the right when on and shows a slash when off. Select an input and a folder.
+   **Done** saves the defaults without starting a recording. Change them
+   later with the gear or **Settings → Recording → Recording defaults**.
+2. **Balanced** reduces noise and controls dynamics. **High Fidelity** keeps
+   the mic signal at unity gain until you change it or run **Check & tune**.
+   Open the sliders beside the input to test. Allow microphone access,
+   stay quiet for two seconds, then use your normal voice for five seconds.
+   Compare **Original** with **Tuned** or switch modes on the same phrase.
+   Each mode remembers its own settings. **Undo** restores the pre-check mode
+   and settings. High Fidelity adjusts gain only. Safety limiting and optional
+   mix normalization still apply.
 3. Turn **iPad audio** on if needed. Open **iPad volume** and play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
    Select **Off** to record iPad audio by itself. With the mic and **iPad audio**
-   on, turn on **Separate MOV tracks** to edit the sources in one movie. Track 1
+   on, use **Recording options → Separate MOV tracks** to edit the sources in one movie. Track 1
    plays the mix. In your editor, mute it and enable **Voice** (2) and **iPad** (3).
 4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
-   original inputs before effects and volume changes. Choose **Start Recording** or **Start Audio Recording**.
+   original inputs before effects and volume changes. Press **Done**, then **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.
    Press the red square (**⇧⌘S**) to stop and save. iPadCast checks up to the
    first 30 seconds of audio. Expand the audio result for peaks, other warnings and troubleshooting. Open the take from

@@ -288,6 +288,10 @@ struct MainView: View {
         } else if canQuickRecord {
             Button {
                 guard canQuickRecord else { return }
+                guard recorder.configured else {
+                    presentation.showInspector()
+                    return
+                }
                 recorder.start(fps: engine.options.fps)
             } label: {
                 Label {
@@ -297,8 +301,8 @@ struct MainView: View {
                 }
                 .labelStyle(.titleAndIcon)
             }
-            .help(recordHint)
-            .accessibilityLabel(loc("Start Recording"))
+            .help(recorder.configured ? recordHint : loc("Recording defaults"))
+            .accessibilityLabel(recorder.configured ? loc("Start Recording") : loc("Recording defaults"))
             .accessibilityHint(recordHint)
         } else if recorder.state == .starting || recorder.state == .saving {
             ProgressView().controlSize(.small)

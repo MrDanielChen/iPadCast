@@ -21,8 +21,7 @@ struct AudioStage: View {
     var body: some View {
         VStack(spacing: 18) {
             if let step = recorder.step {
-                Text(step.phase == .speech && recorder.style == .singing ?
-                     loc("Sing normally") : step.phase.prompt(loc))
+                Text(step.phase.prompt(loc))
                     .font(.title2.weight(.medium))
                 Text("\(step.secondsLeft) s").font(.system(size: 54, weight: .medium, design: .rounded))
                     .monospacedDigit()

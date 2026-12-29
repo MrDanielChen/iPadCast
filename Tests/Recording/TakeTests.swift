@@ -413,9 +413,18 @@ enum TakeTests {
         defaults.set(MicDevice.off, forKey: "localMic")
         let feed = RecordingFeed()
         let controls = LocalRecorder(feed: feed, defaults: defaults)
+        precondition(!controls.configured && !controls.keepSources && controls.style == .balanced)
         controls.voice.roomSpectrum = [Float](repeating: 0.01, count: 513)
+        controls.voice.gain = 4
+        controls.select(.highFidelity)
+        precondition(controls.voice == .highFidelity)
+        controls.voice.gain = 2
         controls.deviceID = MicDevice.system
-        precondition(controls.voice.roomSpectrum == nil)
+        controls.select(.balanced)
+        precondition(controls.voice.roomSpectrum == nil && controls.voice.gain == 4)
+        controls.select(.highFidelity)
+        precondition(controls.voice.gain == 2 && !controls.voice.denoise)
+        controls.voice = controls.style.preset
         controls.deviceID = MicDevice.off
         func waitFor(_ condition: () -> Bool) async throws {
             for _ in 0..<500 {
@@ -429,6 +438,8 @@ enum TakeTests {
         precondition(!controls.active && !controls.notice.isEmpty)
         controls.movie = false
         precondition(!controls.includePad)
+        controls.saveRecordingDefaults()
+        precondition(!controls.configured)
         controls.includePad = true
         // The test tone peaks at -18.42 dBFS. Use an explicit fader value
         // well clear of the -24 dBFS warning boundary and verify both sides.
@@ -437,10 +448,22 @@ enum TakeTests {
         controls.separateTracks = true
         controls.normalize = false // Exercise the unchanged manual fader path.
         controls.iPadDB = 0
-        controls.select(.singing)
+        controls.keepSources = true
+        controls.movieSound = false
+        controls.saveRecordingDefaults()
+        precondition(controls.configured && !controls.active && !feed.wantsAudio)
         let saved = LocalRecorder(feed: feed, defaults: defaults)
         precondition(!saved.normalize && saved.separateTracks)
-        precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic && saved.iPadDB == 0)
+        precondition(saved.voice == .highFidelity && saved.style == .highFidelity && !saved.hasMic && saved.iPadDB == 0)
+        precondition(saved.configured && !saved.movie && !saved.movieSound && saved.includePad && saved.keepSources)
+        controls.keepSources = false
+        controls.movie = true
+        controls.includePad = true
+        controls.saveRecordingDefaults()
+        controls.movie = false // Welcome shortcut does not change the saved file format.
+        let again = LocalRecorder(feed: feed, defaults: defaults)
+        precondition(again.configured && again.movie && again.movieSound && again.waveSound && !again.keepSources)
+        print("First use, valid defaults, audio shortcut, per-mode gains and device changes passed.")
         controls.start()
         try await waitFor { controls.state == .recording }
         for i in 0..<55 {

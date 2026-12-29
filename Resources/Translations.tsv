@@ -226,7 +226,6 @@ Restore OBS fader	還原 OBS 音量	还原 OBS 音量
 OBS fader verified. Test again to check the new level.	已核對 OBS 音量設定。請再測試一次，檢查新音量。	已核对 OBS 音量设置。请再次测试，检查新电平。
 Fader change not confirmed. Check OBS.	未能確認音量更改，請檢查 OBS。	无法确认音量更改，请检查 OBS。
 Stay quiet	請保持安靜	请保持安静
-Speak normally	請用平常的音量說話	请用平时的音量说话
 Play iPad audio	請在 iPad 播放聲音	请在 iPad 上播放声音
 No sound detected. Check the input.	未偵測到聲音，請檢查輸入。	未检测到声音，请检查输入。
 Too little sound. Test again.	收音時間太短，請再試一次。	采集的声音太短，请重新测试。
@@ -313,11 +312,8 @@ Save to	儲存至	保存到
 Saving…	儲存中⋯	正在保存…
 Set volume	設定音量	设置音量
 Show in Finder	在 Finder 顯示	在访达中显示
-Sing normally	如常唱歌	正常演唱
-Singing	唱歌	演唱
 Speaker mute only affects listening. iPad audio still records.	揚聲器靜音只影響播放，仍會錄下 iPad 的聲音。	扬声器静音只影响播放，仍会录制 iPad 音频。
-Speech	說話	讲话
-Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.	先安靜 2 秒，再說話或唱歌 5 秒。程式會自動調校人聲分離、均衡器和壓縮器。	先安静 2 秒，再说话或唱歌 5 秒。程序会自动调整人声分离、均衡器和压缩器。
+Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.	先安靜 2 秒，再如常發聲 5 秒。程式會自動調校人聲分離、均衡器和壓縮器。	先安静 2 秒，再正常发声 5 秒。程序会自动调整人声分离、均衡器和压缩器。
 Stop and save	停止並儲存	停止并保存
 Tuned	調校後	调校后
 Undo	還原	撤销
@@ -501,3 +497,14 @@ Turn off video for audio only.	關閉畫面即可只錄音。	关闭画面即可
 Enable video and both audio inputs to separate tracks.	開啟畫面和兩個音源即可分軌。	开启画面和两个音源即可分轨。
 Gain	增益	增益
 Check & tune	測試及調校	测试并调校
+Balanced	均衡	均衡
+High Fidelity	高保真	高保真
+Use your normal voice	請如常發聲	请正常发声
+Balanced reduces noise and smooths volume changes.	均衡會減少雜音，令音量更穩定。	均衡会减少噪声，让音量更稳定。
+High Fidelity preserves tone and dynamics. Only gain changes.	高保真只調整增益，保留原來的音色和強弱變化。	高保真只调整增益，保留原来的音色和强弱变化。
+Stay quiet for 2 seconds, then use your voice for 5. Only gain adjusts.	先安靜 2 秒，再如常發聲 5 秒。只會調整增益。	先安静 2 秒，再正常发声 5 秒。仅调整增益。
+Gain adjusted	已調整增益	已调整增益
+Background audible. Move closer or try Balanced.	有背景聲，請靠近收音位置或試用「均衡」。	有背景声，请靠近收音位置或试用“均衡”。
+Recording defaults	錄製預設	录制默认设置
+Recording settings	錄製設定	录制设置
+Mute the mix when editing the two sources separately.	分開編輯人聲和 iPad 聲音時，請將混音軌靜音。	分开编辑人声和 iPad 声音时，请将混音轨静音。

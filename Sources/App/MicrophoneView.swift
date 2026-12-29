@@ -18,7 +18,7 @@ struct MicrophonePicker: View {
 }
 
 /// Use identical side columns for the device, voice and effects rows.
-private struct MicSetting<Field: View>: View {
+struct MicSetting<Field: View>: View {
     let title: String
     let symbol: String
     let field: Field
@@ -82,7 +82,9 @@ struct MicrophoneView: View {
                 }
             } else {
                 HStack {
-                    let hint = loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.")
+                    let hint = recorder.style == .highFidelity
+                        ? loc("Stay quiet for 2 seconds, then use your voice for 5. Only gain adjusts.")
+                        : loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.")
                     Button { tested = true; recorder.start(check: .microphone) } label: {
                         Label(loc("Check & tune"), systemImage: "wand.and.stars")
                     }
@@ -95,7 +97,8 @@ struct MicrophoneView: View {
             }
         }
         .padding(20)
-        .frame(width: 480, height: 428)
+        .frame(width: 480, height: recorder.style == .highFidelity &&
+               recorder.checkedSource != .microphone && recorder.checking == nil ? 254 : 428)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(loc("Microphone Setup"))
         .liquidButton()
@@ -141,10 +144,12 @@ struct CheckReport: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if recorder.tuned {
-                Label(loc("Auto settings applied"), systemImage: "checkmark.circle").fontWeight(.medium)
+                Label(recorder.style == .highFidelity ? loc("Gain adjusted") : loc("Auto settings applied"), systemImage: "checkmark.circle").fontWeight(.medium)
             }
             if !recorder.tuned || report.advice != .inRange {
-                Text(report.advice.message(loc)).font(.callout).fixedSize(horizontal: false, vertical: true)
+                Text(report.advice == .background && recorder.style == .highFidelity ?
+                     loc("Background audible. Move closer or try Balanced.") : report.advice.message(loc))
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             if let peak = report.peak {
                 HStack {
@@ -158,6 +163,22 @@ struct CheckReport: View {
     private func db(_ value: Double) -> String { String(format: "%.1f dBFS", value) }
 }
 
+struct VoiceSelector: View {
+    @EnvironmentObject private var recorder: LocalRecorder
+    @EnvironmentObject private var loc: Language
+
+    var body: some View {
+        GlassSegments(title: loc("Voice processing"),
+                      selection: Binding(get: { recorder.style }, set: recorder.select),
+                      options: [
+                        GlassOption(.balanced, loc("Balanced"),
+                                    hint: loc("Balanced reduces noise and smooths volume changes.")),
+                        GlassOption(.highFidelity, loc("High Fidelity"),
+                                    hint: loc("High Fidelity preserves tone and dynamics. Only gain changes."))
+                      ])
+    }
+}
+
 private struct VoiceControls: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var loc: Language
@@ -168,52 +189,56 @@ private struct VoiceControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             MicSetting(loc("Voice processing"), "waveform") {
-                GlassSegments(title: loc("Voice processing"),
-                              selection: Binding(get: { recorder.style }, set: recorder.select),
-                              options: [GlassOption(.speech, loc("Speech")), GlassOption(.singing, loc("Singing"))])
+                VoiceSelector()
             }
             LevelSlider(title: loc("Gain"), value: $recorder.voice.gain, range: -24...18, labelWidth: 88)
-            Divider()
-            MicSetting(loc("Effects"), "slider.horizontal.3") {
-                GlassSegments(title: loc("Effects"), selection: $section, options: [
-                    GlassOption(.noise, loc("Noise")), GlassOption(.eq, loc("EQ")),
-                    GlassOption(.dynamics, loc("Compressor"))
-                ])
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                switch section {
-                case .noise:
-                    Toggle(loc("Noise reduction"), isOn: $recorder.voice.denoise)
-                    if recorder.voice.denoise {
-                        LevelSlider(title: loc("Isolation"), value: $recorder.voice.isolation,
-                                    range: 0...1, step: 0.01, unit: "%", labelWidth: 88)
-                    }
-                    Toggle(loc("Low cut") + "  ·  75 Hz", isOn: $recorder.voice.lowCut)
-                case .eq:
-                    Toggle(loc("Three-band EQ"), isOn: $recorder.voice.equalize)
-                    if recorder.voice.equalize {
-                        LevelSlider(title: loc("Low"), value: $recorder.voice.low, range: -9...9, labelWidth: 88)
-                        LevelSlider(title: loc("Mid"), value: $recorder.voice.mid, range: -9...9, labelWidth: 88)
-                        LevelSlider(title: loc("High"), value: $recorder.voice.high, range: -9...9, labelWidth: 88)
-                    }
-                case .dynamics:
-                    Toggle(loc("Compressor"), isOn: $recorder.voice.compress)
-                    if recorder.voice.compress {
-                        LevelSlider(title: loc("Threshold"), value: $recorder.voice.threshold, range: -36 ... -6, labelWidth: 88)
-                        LevelSlider(title: loc("Ratio"), value: $recorder.voice.ratio, range: 1.5...8, unit: ":1", labelWidth: 88)
-                    }
-                }
-            }
-            .smoothChange(section)
-            .smoothChange(recorder.voice.denoise)
-            .smoothChange(recorder.voice.equalize)
-            .smoothChange(recorder.voice.compress)
+            if recorder.style == .balanced { effects }
             HStack {
-                Button(loc("Reset preset")) { recorder.select(recorder.style) }
+                Button(loc("Reset preset")) { recorder.voice = recorder.style.preset }
                 Spacer()
-                Button(loc("Bypass Effects")) { recorder.voice.bypass() }
+                if recorder.style == .balanced {
+                    Button(loc("Bypass Effects")) { recorder.voice.bypass() }
+                }
             }.buttonStyle(.link)
         }
         .toggleStyle(PanelSwitchStyle()).controlSize(.small)
+    }
+
+    @ViewBuilder private var effects: some View {
+        Divider()
+        MicSetting(loc("Effects"), "slider.horizontal.3") {
+            GlassSegments(title: loc("Effects"), selection: $section, options: [
+                GlassOption(.noise, loc("Noise")), GlassOption(.eq, loc("EQ")),
+                GlassOption(.dynamics, loc("Compressor"))
+            ])
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            switch section {
+            case .noise:
+                Toggle(loc("Noise reduction"), isOn: $recorder.voice.denoise)
+                if recorder.voice.denoise {
+                    LevelSlider(title: loc("Isolation"), value: $recorder.voice.isolation,
+                                range: 0...1, step: 0.01, unit: "%", labelWidth: 88)
+                }
+                Toggle(loc("Low cut") + "  ·  75 Hz", isOn: $recorder.voice.lowCut)
+            case .eq:
+                Toggle(loc("Three-band EQ"), isOn: $recorder.voice.equalize)
+                if recorder.voice.equalize {
+                    LevelSlider(title: loc("Low"), value: $recorder.voice.low, range: -9...9, labelWidth: 88)
+                    LevelSlider(title: loc("Mid"), value: $recorder.voice.mid, range: -9...9, labelWidth: 88)
+                    LevelSlider(title: loc("High"), value: $recorder.voice.high, range: -9...9, labelWidth: 88)
+                }
+            case .dynamics:
+                Toggle(loc("Compressor"), isOn: $recorder.voice.compress)
+                if recorder.voice.compress {
+                    LevelSlider(title: loc("Threshold"), value: $recorder.voice.threshold, range: -36 ... -6, labelWidth: 88)
+                    LevelSlider(title: loc("Ratio"), value: $recorder.voice.ratio, range: 1.5...8, unit: ":1", labelWidth: 88)
+                }
+            }
+        }
+        .smoothChange(section)
+        .smoothChange(recorder.voice.denoise)
+        .smoothChange(recorder.voice.equalize)
+        .smoothChange(recorder.voice.compress)
     }
 }

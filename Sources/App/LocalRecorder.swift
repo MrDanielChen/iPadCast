@@ -37,13 +37,12 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var step: SoundCheck.Step?
     @Published private(set) var report: SoundCheck.Report?
     @Published private(set) var checkedSource: SoundSource?
-    @Published private(set) var previous: VoiceSettings?
+    private var previous: (style: VoiceStyle, voice: VoiceSettings)?
     @Published private(set) var listening: Listen?
     @Published private(set) var rendering = false
     @Published private(set) var tuned = false
     @Published var matchVolume = true { didSet { stopListening() } }
     @Published private(set) var lastFile: URL?
-    @Published private(set) var savedSeparateTracks = false
     @Published private(set) var earlierMovie: URL?
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
@@ -56,6 +55,7 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var notice = ""
     @Published private(set) var permissionDenied = false
 
+    @Published private(set) var configured: Bool
     @Published var movie = true
     @Published var movieSound = true
     @Published var waveSound = false
@@ -81,6 +81,11 @@ final class LocalRecorder: ObservableObject {
             defaults.set(deviceID, forKey: "localMic")
             clearCheck()
             // A room profile is specific to the signal that was measured.
+            var balanced = VoiceStyle.balanced.settings(in: defaults)
+            if balanced.roomSpectrum != nil {
+                balanced.roomSpectrum = nil
+                VoiceStyle.balanced.save(balanced, in: defaults)
+            }
             if voice.roomSpectrum != nil { voice.roomSpectrum = nil }
             permissionDenied = false
             notice = ""
@@ -89,7 +94,7 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var style: VoiceStyle
     @Published var voice: VoiceSettings {
         didSet {
-            if let data = try? JSONEncoder().encode(voice) { defaults.set(data, forKey: "localVoice") }
+            style.save(voice, in: defaults)
             if voice != oldValue && !active && checkedSource == .microphone { updateSample() }
         }
     }
@@ -99,15 +104,30 @@ final class LocalRecorder: ObservableObject {
         self.defaults = defaults
         deviceID = defaults.string(forKey: "localMic") ?? MicDevice.system
         separateTracks = defaults.bool(forKey: "separateMovieTracks")
-        let current = VoiceStyle(rawValue: defaults.string(forKey: "localStyle") ?? "") ?? .speech
+        let current = VoiceStyle.restore(from: defaults)
         style = current
-        voice = defaults.data(forKey: "localVoice").flatMap {
-            try? JSONDecoder().decode(VoiceSettings.self, from: $0)
-        } ?? current.preset
+        voice = current.settings(in: defaults)
+        configured = defaults.bool(forKey: "recordingConfigured")
+        movie = defaults.object(forKey: "recordVideo") as? Bool ?? true
+        movieSound = defaults.object(forKey: "recordMovieSound") as? Bool ?? true
+        waveSound = defaults.bool(forKey: "recordWaveSound")
+        keepSources = defaults.bool(forKey: "saveSourceWAVs")
         normalize = defaults.object(forKey: "normalizeMix") as? Bool ?? true
         if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = min(6, max(-36, level)) }
         folder = defaults.url(forKey: "localRecordingDirectory") ??
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/iPadCast", isDirectory: true)
+    }
+
+    // Only the preferences editor commits the file defaults. “Audio only”
+    // on the welcome screen is a session shortcut, not a preference change.
+    func saveRecordingDefaults() {
+        guard !active, hasMic || includePad else { return }
+        defaults.set(movie, forKey: "recordVideo")
+        defaults.set(movieSound, forKey: "recordMovieSound")
+        defaults.set(waveSound, forKey: "recordWaveSound")
+        defaults.set(keepSources, forKey: "saveSourceWAVs")
+        defaults.set(true, forKey: "recordingConfigured")
+        configured = true
     }
 
     var active: Bool { state != .idle }
@@ -165,10 +185,13 @@ final class LocalRecorder: ObservableObject {
     }
 
     func select(_ preset: VoiceStyle) {
+        guard !active, style != preset else { return }
+        if !canListen { clearCheck() }
         style = preset
         defaults.set(style.rawValue, forKey: "localStyle")
-        clearCheck()
-        voice = style.preset
+        // A successful check can be compared across both modes without
+        // recording twice. The voice observer re-renders the same sample.
+        voice = style.settings(in: defaults)
     }
 
     func start(check: SoundSource? = nil, fps: Int32 = 30) {
@@ -240,7 +263,6 @@ final class LocalRecorder: ObservableObject {
                 verifying = false
                 verified = nil
                 lastFile = nil
-                savedSeparateTracks = false
                 earlierMovie = nil
                 originals = []
                 loudness = nil
@@ -383,7 +405,6 @@ final class LocalRecorder: ObservableObject {
             let stats = try? await RecordingProbe.analyze(url)
             guard !Task.isCancelled, lastFile == url else { return }
             verified = stats?.first
-            savedSeparateTracks = stats?.count == 3
             verifying = false
         }
     }
@@ -403,7 +424,7 @@ final class LocalRecorder: ObservableObject {
             guard current == token else { return }
             if !cancelCheck {
                 if calibration.adjusted {
-                    previous = original
+                    previous = (mode, original)
                     voice = calibration.settings
                     raw = samples
                     processed = playback
@@ -456,7 +477,10 @@ final class LocalRecorder: ObservableObject {
     func undo() {
         let saved = previous
         clearCheck()
-        if let saved { voice = saved }
+        if let saved {
+            select(saved.style)
+            voice = saved.voice
+        }
     }
 
     func listen(_ version: Listen) {
@@ -534,7 +558,6 @@ extension LocalRecorder {
         markerFile = folder.appendingPathComponent("Sample.csv")
         if phase == .idle {
             lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")
-            savedSeparateTracks = movie && hasMic && includePad && separateTracks
             var levels = RecordingLevels()
             levels.add([silent ? 0 : 0.5])
             verified = levels

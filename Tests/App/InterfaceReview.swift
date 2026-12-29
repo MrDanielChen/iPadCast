@@ -211,6 +211,7 @@ struct InterfaceReview {
         try await capture("mirror")
         window.setContentSize(NSSize(width: 480, height: 390))
         language.choice = "en"
+        recorder.saveRecordingDefaults()
         recorder.previewTake(.recording)
         try await capture("take-compact")
         window.setContentSize(NSSize(width: 1060, height: 640))
@@ -267,6 +268,9 @@ struct InterfaceReview {
             recorder.movie = true
             try await render("marker-tools", 328, 366, inspector(markers: true), dark: true)
             try await render("microphone", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
+            recorder.select(.highFidelity)
+            try await render("fidelity", 480, 254, MicrophoneView(), dark: locale == "zh-HK")
+            recorder.select(.balanced)
         }
         language.choice = "en"
         try await updateViews()
@@ -301,14 +305,28 @@ struct InterfaceReview {
         checkToolbar()
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
-            let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
-            local.separateTracks = false
+            let suite = "iPadCast.FirstUse.\(UUID())"
+            defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+            let defaults = UserDefaults(suiteName: suite)!
+            let local = LocalRecorder(feed: RecordingFeed(), defaults: defaults)
             let panel = inspector().environmentObject(local)
-            try await render("ready", 328, 366, panel)
+            precondition(!local.configured && !local.active)
+            try await render("first-use", 328, 366, panel)
+            local.includePad = false
+            try await render("video-only", 328, 366, panel, dark: true)
+            local.includePad = true
+            local.separateTracks = true
+            try await render("tracks", 328, 540, RecordingPreferences(options: true, done: {})
+                                .recordingPanel().environmentObject(local), dark: locale == "en")
+            try await render("track-order", 400, 490,
+                             RecordingPreferences(options: true, done: {}).padding(.vertical, 14)
+                                .frostedWindow().environmentObject(local), dark: locale == "zh-HK")
+            local.saveRecordingDefaults()
+            let reopened = LocalRecorder(feed: RecordingFeed(), defaults: defaults)
+            precondition(reopened.configured && reopened.separateTracks && !reopened.active)
+            try await render("ready", 328, 366, inspector().environmentObject(reopened))
             try await render("compact-picture", 480, 390, MainView(presentation: .constant(open))
                 .environmentObject(local), dark: locale == "en")
-            local.separateTracks = true
-            try await render("tracks", 328, 540, panel, dark: locale == "en")
             local.deviceID = "missing-input"
             try await render("missing-input", 328, 366, panel, dark: true)
             local.deviceID = MicDevice.off

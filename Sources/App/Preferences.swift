@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct Preferences: View {
-    static let windowSize = CGSize(width: 500, height: 324)
+    static let windowSize = CGSize(width: 500, height: 358)
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
@@ -13,6 +13,7 @@ struct Preferences: View {
     @State var options: Options
     @State private var language = "auto"
     @State private var quality = false
+    @State private var recording = false
 
     private var invalidName: Bool { options.customName.utf8.count > 50 }
     private var changed: Bool { options != engine.options || language != loc.choice }
@@ -25,6 +26,20 @@ struct Preferences: View {
                 VStack(alignment: .leading, spacing: 12) {
                     receiver.disabled(recorder.usesMirror)
                     VStack(spacing: 5) {
+                        setting(loc("Recording")) {
+                            Button { recording = true } label: {
+                                HStack {
+                                    Text(loc("Recording defaults"))
+                                    Spacer()
+                                    Image(systemName: "chevron.right").font(.caption.weight(.medium))
+                                }
+                                .padding(.horizontal, 11).frame(minHeight: 28)
+                            }
+                            .liquidButton(compact: true)
+                            .disabled(recorder.active)
+                            .accessibilityLabel(loc("Recording settings"))
+                        }
+                        Divider()
                         setting(loc("Language")) {
                             GlassPicker(title: loc("Language"), selection: $language, options: [
                                 GlassOption("auto", loc("System default")), GlassOption("en", "English"),
@@ -49,6 +64,7 @@ struct Preferences: View {
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
         .frostedWindow()
         .navigationTitle(loc("iPadCast Settings"))
+        .sheet(isPresented: $recording) { RecordingPreferencesSheet() }
         .onChange(of: changed) { _, value in updates.editingSettings = value }
         .onDisappear { updates.editingSettings = false }
         .onAppear {

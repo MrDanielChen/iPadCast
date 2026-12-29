@@ -17,9 +17,10 @@ struct VoiceSettings: Equatable, Codable {
     var gain = 9.0
     var roomSpectrum: [Float]?
 
-    static var singing: Self {
-        Self(isolation: 0.12, expansionFloor: -50, lowCut: false, low: -1, mid: 1, high: 1,
-             threshold: -20, ratio: 2, gain: 7)
+    static var highFidelity: Self {
+        var settings = Self()
+        settings.bypass()
+        return settings
     }
 
     mutating func bypass() {

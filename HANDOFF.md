@@ -1,5 +1,16 @@
 # iPadCast handoff
 
+## Recording defaults and voice modes for 0.2.12 (build 26)
+
+On first use, test both the toolbar and ⇧⌘R. Verify that the first click
+opens defaults without recording. Camera and speaker symbols sit in their
+switches. Split tracks and the MOV track order live in Recording options.
+Save a valid setup, relaunch and confirm the normal recording view stays
+compact. Verify the gear and Settings open the same defaults editor.
+Check unplugged inputs and the separate MOV and WAV audio preferences.
+Compare one short mic check in both modes. High Fidelity only changes
+gain. Inspect the source tracks separately from the normalized mix.
+
 ## Simplified recording tools for 0.2.12 (build 25)
 
 Verify the desktop shows through the recording sidebar on a Mac. Place
