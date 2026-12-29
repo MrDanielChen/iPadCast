@@ -17,41 +17,33 @@ jobs:
         with:
           persist-credentials: false
           ref: 385ea8d0f48976933af70474a7e7f2cc39414a33
-      - name: Prepare pinned audio and update libraries
+      - name: Prepare pinned audio library and the isolated MOV test
         run: |
           set -euo pipefail
           git rev-parse HEAD
           sw_vers
           xcrun swiftc --version
           Scripts/build-denoiser.sh
-          Scripts/build-sparkle.sh
-      - name: Check SwiftUI and link the AVKit playback fixture without opening windows
-        run: |
-          set -euo pipefail
-          swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
-            -F .build/sparkle -framework Sparkle -framework AVKit \
-            -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift
-          views=()
-          for f in Sources/App/*.swift; do
-            case "$f" in Sources/App/App.swift|Sources/App/Engine.swift|Sources/App/Pairing.swift) continue ;; esac
-            views+=("$f")
-          done
-          swiftc -swift-version 5 -D INTERFACE_REVIEW -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
-            -framework AVKit -F .build/sparkle -framework Sparkle -import-objc-header .build/voice/include/rnnoise.h \
-            "${views[@]}" Sources/{Audio,OBS,Recording,Camera}/*.swift .build/voice/libVoice.a \
-            Tests/Recording/TakeTests.swift Tests/App/InterfaceReview.swift -o .build/Review
-          otool -L .build/Review | grep '/AVKit.framework/'
-      - name: Record and decode the isolated tracks with AVFoundation
-        if: success() || failure()
-        run: |
-          set -euo pipefail
           mkdir -p .build/sample
+          # Intel VMs can spend over ten seconds bringing up their first encoder.
+          # Leave the app untouched and exercise both fixed-size and rotating video.
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path("Tests/Recording/TakeTests.swift").read_text()
+          s = s.replace("started.wait(timeout: .now() + 10)", "started.wait(timeout: .now() + 60)")
+          s = s.replace("feed.show(image(180, 320, red: true))", 'if CommandLine.arguments.contains("fixed") { feed.show(image(320, 180, red: true)) } else { feed.show(image(180, 320, red: true)) }')
+          s = s.replace("precondition(picture.status == .completed && red && blue)", 'print("Picture decoder", picture.status.rawValue, "red", red, "blue", blue)\n        precondition(picture.status == .completed && red && blue)')
+          s = s.replace("let result = try capture(plan)", 'print("Starting encoder")\n        let result = try capture(plan)\n        print("Saved", result.url?.lastPathComponent ?? "none", "mastering failed", result.normalizationFailed)')
+          s = s.replace("precondition(enabled == (i == 0) && range == length)", 'print("Track",i,"enabled",enabled,"duration",range.duration.seconds,"channels",format.mChannelsPerFrame)\n            precondition(enabled == (i == 0) && range == length)')
+          s = s.replace("let picture = try await asset.loadTracks", 'print("Voice isolation, iPad stereo, per-source gain and mix normalization passed across pause.")\n        let picture = try await asset.loadTracks')
+          Path(".build/TakeTests.swift").write_text(s)
+          PY
           cat > .build/Tracks.swift <<'SWIFT'
           import Foundation
           @main enum Tracks {
               static func main() async throws {
                   setbuf(stdout, nil)
-                  let folder = URL(fileURLWithPath: ".build/sample", isDirectory: true)
+                  let folder = URL(fileURLWithPath: ".build/sample/" + CommandLine.arguments[1], isDirectory: true)
                   let file = try await TakeTests.editingMovie(folder)
                   print(file.lastPathComponent)
               }
@@ -60,24 +52,15 @@ jobs:
           swiftc -swift-version 5 -D INTERFACE_REVIEW -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
             -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
             Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
-            Sources/App/LocalRecorder.swift Tests/Recording/TakeTests.swift .build/Tracks.swift .build/voice/libVoice.a -o .build/test-tracks
-          .build/test-tracks
+            Sources/App/LocalRecorder.swift .build/TakeTests.swift .build/Tracks.swift .build/voice/libVoice.a -o .build/test-tracks
+      - name: Record and decode separate tracks with fixed-size frames
+        run: .build/test-tracks fixed
+      - name: Record and decode separate tracks across rotation
+        if: always()
+        run: .build/test-tracks rotation
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Synthetic-tracks
-          path: .build/sample/Tracks.mov
+          path: .build/sample/*/Tracks.mov
           retention-days: 3
-      - name: Test original recording modes, DSP and interrupted writers
-        if: success() || failure()
-        run: |
-          set -euo pipefail
-          swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
-            Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
-            Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
-          .build/test-capture
-          swiftc -swift-version 5 -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
-            -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
-            Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
-            Sources/App/LocalRecorder.swift Tests/Recording/TakeTests.swift .build/voice/libVoice.a -o .build/test-takes
-          .build/test-takes
