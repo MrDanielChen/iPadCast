@@ -1,66 +1,64 @@
-name: Verify MOV tracks on macOS
+name: Inspect the macOS 26 keyboard focus and glass with synthetic inputs
 on:
   push:
     branches: ['test/ipadcast-b23-headless']
-
 permissions:
   contents: read
-
 jobs:
-  tracks:
-    runs-on: macos-15-intel
-    timeout-minutes: 12
+  interface:
+    runs-on: macos-26
+    timeout-minutes: 10
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: 385ea8d0f48976933af70474a7e7f2cc39414a33
-      - name: Prepare pinned audio library and the isolated MOV test
+      - name: Simulate transparent appearance and request SwiftUI focus in the review app
         run: |
           set -euo pipefail
-          git rev-parse HEAD
-          sw_vers
-          xcrun swiftc --version
-          Scripts/build-denoiser.sh
-          mkdir -p .build/sample
-          # Intel VMs can spend over ten seconds bringing up their first encoder.
-          # Leave the app untouched and exercise both fixed-size and rotating video.
           python3 - <<'PY'
           from pathlib import Path
-          s = Path("Tests/Recording/TakeTests.swift").read_text()
-          s = s.replace("started.wait(timeout: .now() + 10)", "started.wait(timeout: .now() + 60)")
-          s = s.replace("feed.show(image(180, 320, red: true))", 'if CommandLine.arguments.contains("fixed") { feed.show(image(320, 180, red: true)) } else { feed.show(image(180, 320, red: true)) }')
-          s = s.replace("precondition(picture.status == .completed && red && blue)", 'print("Picture decoder", picture.status.rawValue, "red", red, "blue", blue)\n        precondition(picture.status == .completed && red && blue)')
-          s = s.replace("let result = try capture(plan)", 'print("Starting encoder")\n        let result = try capture(plan)\n        print("Saved", result.url?.lastPathComponent ?? "none", "mastering failed", result.normalizationFailed)')
-          s = s.replace("precondition(enabled == (i == 0) && range == length)", 'print("Track",i,"enabled",enabled,"duration",range.duration.seconds,"channels",format.mChannelsPerFrame)\n            precondition(enabled == (i == 0) && range == length)')
-          s = s.replace("let picture = try await asset.loadTracks", 'print("Voice isolation, iPad stereo, per-source gain and mix normalization passed across pause.")\n        let picture = try await asset.loadTracks')
-          Path(".build/TakeTests.swift").write_text(s)
+          # Set the inputs to this isolated test executable only. The signed app
+          # and the user's system accessibility settings must remain untouched.
+          for view in ['Glass','RecordingRail']:
+              path=Path('Sources/App')/(view+'.swift')
+              src=path.read_text()
+              key=r'@Environment(\.accessibilityReduceTransparency) private var reduceTransparency'
+              assert key in src
+              src=src.replace(key,'private let reduceTransparency = false')
+              if view=='RecordingRail':
+                  src=src.replace('.focused($focused)', '''.focused($focused)
+                  .task {
+                      guard symbol == "chevron.left" else { return }
+                      try? await Task.sleep(for: .milliseconds(120))
+                      if !Task.isCancelled { focused = true }
+                  }
+                  .onChange(of: focused) { _, active in
+                      if active { print("Focused symbol",symbol) }
+                  }''')
+              path.write_text(src)
+          path=Path('Tests/App/InterfaceReview.swift')
+          src=path.read_text().replace('let app = NSApplication.shared','''let app = NSApplication.shared
+                  print("Host Reduce Transparency", NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+                        "Increase Contrast", NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast)''')
+          src=src.replace('try await render("playback",', '''try FileManager.default.copyItem(at: fixture, to: output.appendingPathComponent("Tracks.mov"))
+                  try await render("playback",''')
+          src=src.replace('try await capture("rail-compact")','''try await capture("rail-compact")
+                  window.appearance = NSAppearance(named: .darkAqua)
+                  try await capture("rail-focus-dark")
+                  window.appearance = NSAppearance(named: .aqua)''')
+          path.write_text(src)
           PY
-          cat > .build/Tracks.swift <<'SWIFT'
-          import Foundation
-          @main enum Tracks {
-              static func main() async throws {
-                  setbuf(stdout, nil)
-                  let folder = URL(fileURLWithPath: ".build/sample/" + CommandLine.arguments[1], isDirectory: true)
-                  let file = try await TakeTests.editingMovie(folder)
-                  print(file.lastPathComponent)
-              }
-          }
-          SWIFT
-          swiftc -swift-version 5 -D INTERFACE_REVIEW -D CAPTURE_TEST -target "$(uname -m)-apple-macos14.0" \
-            -import-objc-header .build/voice/include/rnnoise.h Sources/Recording/*.swift \
-            Sources/Audio/{RecordingFeed,RecordingLevels,RecordingProbe}.swift Sources/OBS/{SoundCheck,OBSMarker}.swift \
-            Sources/App/LocalRecorder.swift .build/TakeTests.swift .build/Tracks.swift .build/voice/libVoice.a -o .build/test-tracks
-      - name: Record and decode separate tracks with fixed-size frames
-        run: .build/test-tracks fixed
-      - name: Record and decode separate tracks across rotation
-        if: always()
-        run: .build/test-tracks rotation
+          python3 -m venv .build/venv
+          .build/venv/bin/pip install aiohttp
+          .build/venv/bin/python Tests/App/review.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Synthetic-tracks
-          path: .build/sample/*/Tracks.mov
-          retention-days: 3
+          name: focus-review
+          path: |
+            .build/interface-review/*.png
+            .build/interface-review/Tracks.mov
+          if-no-files-found: error
+          retention-days: 7
