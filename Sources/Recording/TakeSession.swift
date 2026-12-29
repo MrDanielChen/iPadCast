@@ -64,6 +64,7 @@ final class TakeSession: @unchecked Sendable {
     private let queue = DispatchQueue(label: "iPadCast.recording", qos: .userInitiated)
     private let feed: RecordingFeed
     let plan: TakePlan
+    let markerClock = MarkerClock()
     private let diagnostics: RecordingDiagnostics?
     private let notify: (Event) -> Void
     private let packetSlots = DispatchSemaphore(value: 128)
@@ -93,6 +94,8 @@ final class TakeSession: @unchecked Sendable {
     private var generation: UInt64?
     private var sequence: UInt64?
     private var videoFrame = 0
+    private var lastVideoTick: Double?
+    private var videoStats = VideoTiming()
     private let cadence: VideoCadence
     private var segmentBase = 0
     private var meterFrame = 0
@@ -160,6 +163,8 @@ final class TakeSession: @unchecked Sendable {
         generation = plan.iPadDB == nil ? first?.generation : current?.generation
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated], reason: "iPadCast recording")
         origin = now
+        markerClock.start(at: origin, base: segmentBase)
+        if first != nil { feed.bufferVideo(true) }
         lastMic = origin
         if plan.iPadDB != nil {
             feed.listen { [weak self] pcm, timestamp, arrival in
@@ -220,14 +225,17 @@ final class TakeSession: @unchecked Sendable {
             if pause {
                 self.endSegment(stop: false)
             } else {
-                self.mixer = CaptureMixer(mic: self.plan.voice, iPadDB: self.plan.iPadDB, resuming: true)
+                self.mixer = self.mixer.resumed()
                 self.micBridge = PCMBridge(channels: 1)
                 self.iPadBridge = PCMBridge(channels: 2)
                 self.origin = self.now
+                self.markerClock.start(at: self.origin, base: self.segmentBase)
                 self.lastMic = self.origin
                 self.meterFrame = 0
                 self.paused = false
                 self.sequence = nil
+                self.lastVideoTick = nil
+                if self.plan.mode == .movie { self.feed.bufferVideo(true) }
                 self.notify(.paused(false))
             }
         }
@@ -257,7 +265,10 @@ final class TakeSession: @unchecked Sendable {
         let time = now
         if cut == nil {
             let frame = max(1, Int((time - origin) * 48_000))
-            cut = (min(frame, plan.duration ?? frame), time, !stop)
+            let end = min(frame, plan.duration ?? frame)
+            markerClock.freeze(at: segmentBase + end)
+            if plan.mode == .movie { feed.bufferVideo(false) }
+            cut = (end, time, !stop)
         }
     }
 
@@ -277,13 +288,8 @@ final class TakeSession: @unchecked Sendable {
         guard !completed, !paused else { return }
         let elapsed = max(0, Int((time - origin) * 48_000))
         if let duration = plan.duration, elapsed >= duration && cut == nil { endSegment(stop: true) }
-        if plan.mode == .movie, cut == nil, let generation, let picture = feed.frame, picture.generation == generation {
-            if let frame = cadence.next(at: segmentBase + elapsed - movieBase, after: videoFrame,
-                                        changed: picture.sequence != sequence),
-               try writer?.image(picture.image, at: frame) == true {
-                sequence = picture.sequence
-                videoFrame = frame
-            }
+        if plan.mode == .movie, cut == nil, let generation {
+            try writePictures(at: time, elapsed: elapsed, generation: generation)
         }
 
         // Delay only the commit to disk, not timestamps. This absorbs network
@@ -341,8 +347,47 @@ final class TakeSession: @unchecked Sendable {
         }
     }
 
+    private func writePictures(at time: Double, elapsed: Int, generation: UInt64) throws {
+        guard let writer else { return }
+        let position = segmentBase + elapsed - movieBase
+        if let lastVideoTick { videoStats.tick(time - lastVideoTick) }
+        lastVideoTick = time
+        let burst = feed.pendingVideo(after: sequence)
+        videoStats.dropped += burst.dropped
+        if burst.pictures.isEmpty {
+            // A static source needs occasional keyframes. Do not turn
+            // missing images into a synthetic high frame rate.
+            guard let picture = feed.frame, picture.generation == generation,
+                  let slot = cadence.next(at: position, after: videoFrame,
+                                         changed: picture.sequence != sequence) else { return }
+            _ = try append(picture, at: slot)
+            return
+        }
+        for picture in burst.pictures {
+            guard picture.generation == generation else { return }
+            let arrival = segmentBase + Int((picture.arrival - origin) * 48_000) - movieBase
+            guard let slot = cadence.buffered(arrived: arrival, at: position, after: videoFrame),
+                  try append(picture, at: slot) else { break }
+        }
+
+        func append(_ picture: RecordingFeed.Frame, at slot: Int) throws -> Bool {
+            guard try writer.image(picture.image, at: slot) else {
+                videoStats.retries += 1
+                return false
+            }
+            videoStats.append(sequence: picture.sequence, previous: sequence, frames: slot - videoFrame)
+            sequence = picture.sequence
+            videoFrame = slot
+            return true
+        }
+    }
+
     private func releaseInputs() {
         completed = true
+        if plan.mode == .movie, origin > 0 {
+            feed.bufferVideo(false)
+            diagnostics?.recordVideo(videoStats, fps: plan.fps)
+        }
         recovery = nil
         replayAudio = nil
         pendingAudio = nil

@@ -45,6 +45,13 @@ struct MirrorPresentation {
         details = false
     }
 
+    /// A narrow window needs the editor's full width only while adjusting
+    /// settings. Leave explicit expansion, idle setup and wider windows alone.
+    mutating func finishedEditing(in layout: MirrorLayout, hasPicture: Bool) {
+        guard showsInspector, hasPicture, layout.overlaysPicture else { return }
+        toggleRail()
+    }
+
     mutating func enterFullScreen() {
         guard !fullScreen else { return }
         previouslyHidden = hidesControls

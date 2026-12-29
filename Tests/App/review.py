@@ -27,7 +27,7 @@ async def review():
     for name in ("Audio", "Recording", "Camera"):
         sources.extend(sorted((SOURCES / name).glob("*.swift")))
     voice = ROOT / ".build/voice"
-    if not (voice / "libVoice.a").exists():
+    if not (voice / "libVoice.a").exists() or "ipadcast_voice_cut" not in (voice / "include/rnnoise.h").read_text():
         subprocess.run([ROOT / "Scripts/build-denoiser.sh"], check=True)
     sparkle = ROOT / ".build/sparkle"
     subprocess.run([ROOT / "Scripts/build-sparkle.sh"], check=True)

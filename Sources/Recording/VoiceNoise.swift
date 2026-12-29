@@ -42,6 +42,16 @@ final class VoiceNoise {
 
     deinit { vDSP_destroy_fftsetup(fft) }
 
+    // Discard the overlap and phase. The room estimate, bin powers and
+    // attenuation learned from this input still apply after a pause.
+    func cut() {
+        first = true
+        quietRun = 0
+        tail = [Float](repeating: 0, count: Self.hop)
+        real = [Float](repeating: 0, count: Self.size)
+        imag = [Float](repeating: 0, count: Self.size)
+    }
+
     private func transform(_ direction: FFTDirection) {
         real.withUnsafeMutableBufferPointer { r in
             imag.withUnsafeMutableBufferPointer { i in
@@ -77,6 +87,20 @@ final class VoiceNoise {
             windows.map { $0[k] }.sorted()[windows.count / 2] / Float(log(2.0))
         }
         return profile.max()! > 1e-9 ? profile : nil
+    }
+
+    // A sufficiently strong, spectrally isolated pitched source can
+    // alternate between the voice and noise classes of a speech model.
+    // Use the same Hann-like window across two blocks to reject transients.
+    var dominantTone: Int? {
+        guard let peak = power.indices.max(by: { power[$0] < power[$1] }),
+              peak >= 3, peak + 2 < Self.bins else { return nil }
+        let total = power.reduce(0, +)
+        // Positive-frequency energy of a 1024-point FFT, 480 windowed
+        // samples. Ignore quiet room tones below roughly -36 dBFS RMS.
+        guard total > 0.00025 * Float(Self.size * Self.hop / 2),
+              power[(peak - 2)...(peak + 2)].reduce(0, +) > 0.995 * total else { return nil }
+        return peak
     }
 
     private func updateMask(_ mic: [Float], next: [Float]) {

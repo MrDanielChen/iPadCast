@@ -1,10 +1,48 @@
 import Foundation
 
+/// The recording queue publishes a new anchor only at segment boundaries.
+/// Reading a marker never waits for disk I/O or the delayed level meter.
+final class MarkerClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var base = 0
+    private var origin: TimeInterval?
+
+    func start(at time: TimeInterval, base: Int) {
+        lock.withLock {
+            self.base = base
+            origin = time
+        }
+    }
+
+    func freeze(at frame: Int) {
+        lock.withLock {
+            base = frame
+            origin = nil
+        }
+    }
+
+    func seconds(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Double {
+        lock.withLock {
+            let position = origin.map { max(0, Int((time - $0) * 48_000)) } ?? 0
+            return Double(base + position) / 48_000
+        }
+    }
+}
+
 /// Schedule against an absolute 48 kHz timeline. Waiting a full interval
 /// from the most recent timer callback would accumulate rounding error.
 struct VideoCadence {
     let interval: Int
     init(fps: Int32) { interval = fps == 60 ? 800 : 1_600 }
+
+    // Anchor each buffered input to its nearest grid point. A late tick
+    // can drain multiple distinct inputs without stamping them all "now".
+    func buffered(arrived: Int, at now: Int, after last: Int) -> Int? {
+        let nearest = (max(0, arrived) + interval / 2) / interval * interval
+        let slot = max(last + interval, nearest)
+        guard slot <= now else { return nil }
+        return slot
+    }
 
     func next(at now: Int, after last: Int, changed: Bool) -> Int? {
         let slot = now / interval * interval
@@ -200,6 +238,22 @@ final class CaptureMixer {
         iPad = iPadDB == nil ? nil : CaptureTrack(channels: 2)
         iPadGain = Float(pow(10, min(6, max(-36, iPadDB ?? 0)) / 20))
     }
+
+    // Only the take queue transfers processing state. Allocate new
+    // tracks so buffered input after the cut can never be replayed.
+    private init(afterPause old: CaptureMixer) {
+        resuming = true
+        voice = old.voice
+        voice?.resume()
+        mic = old.mic == nil ? nil : CaptureTrack(channels: 1)
+        iPad = old.iPad == nil ? nil : CaptureTrack(channels: 2)
+        iPadGain = old.iPadGain
+        limiter = old.limiter
+        voiceLimiter = old.voiceLimiter
+        padLimiter = old.padLimiter
+    }
+
+    func resumed() -> CaptureMixer { CaptureMixer(afterPause: self) }
 
     /// Produce one block of interleaved stereo. Only the final block in a
     /// segment can be shorter than 10 ms. A missing input contributes silence.

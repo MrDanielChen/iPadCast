@@ -397,6 +397,8 @@ struct InterfaceReview {
 
         let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
         try Data(contentsOf: fixture).write(to: output.appendingPathComponent("Tracks.mov"), options: .atomic)
+        let stems = fixture.deletingLastPathComponent().appendingPathComponent("Resolve.mov")
+        try Data(contentsOf: stems).write(to: output.appendingPathComponent("Resolve.mov"), options: .atomic)
     }
 
     private func checkWindowBacking() {

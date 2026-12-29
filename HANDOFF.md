@@ -1,5 +1,13 @@
 # iPadCast handoff
 
+## Playback, capture and inspector checks for 0.2.12 (build 28)
+
+- Enter and exit full screen with Stream Details focused in the narrowest test-card window. Test the green button, the menu command and AX separately, including a background window.
+- Use arrows, type-to-select, Return and Escape in both input menus with keyboard navigation off. Check the active row and the trigger after dismissal. Repeat in a long list with disabled devices.
+- With transparency enabled, compare docked and floating panels in light and dark rooms. Check the one-pixel inner seam, moving outer rim, scroll clearance, switch motion and collapsed effects after calibration. Finish setup at widths 480 and 910 pt with a picture and on the welcome screen.
+- Record two sources across pauses. Compare early markers, sustained tones, speech, silent joins, originals and the normalized mix. Inspect the recording diagnostic log for timer delay, rejected video appends and dropped source frames under load.
+- Check actual Resolve timelines for both the original three-track MOV and the optional two-track editing copy. Keep synthetic and physical-device evidence separate.
+
 ## Recording controls and pause joins for 0.2.12 (build 27)
 
 Check the right column with an ordinary save and with a silent input at

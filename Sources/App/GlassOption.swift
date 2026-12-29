@@ -27,3 +27,18 @@ struct GlassOption<Value: Hashable>: Identifiable, Equatable {
         return available[(index + (delta % count) + count) % count].id
     }
 }
+
+/// Type-to-select remains independent of the system's keyboard navigation
+/// preference. A new query after a pause starts at the top of the list.
+struct GlassSearch {
+    private var prefix = ""
+    private var lastKey = -Double.infinity
+
+    mutating func match<Value>(_ text: String, in options: [GlassOption<Value>],
+                               at now: TimeInterval) -> Value? {
+        if now - lastKey > 0.75 { prefix = "" }
+        lastKey = now
+        prefix += text
+        return options.first { $0.enabled && $0.name.localizedStandardContains(prefix) }?.id
+    }
+}

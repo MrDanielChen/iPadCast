@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// A popover gets first refusal on Escape. Suppress the enclosing panel's
 /// cancel shortcut until this trigger has finished dismissing its menu.
@@ -15,12 +16,14 @@ struct GlassPicker<Value: Hashable>: View {
     @Binding var selection: Value
     let options: [GlassOption<Value>]
     @State private var presented = false
+    @State private var host = GlassMenuHost()
 
     var body: some View {
         GlassMenuButton(title: title, value: options.first { $0.id == selection }?.name ?? "—",
                         presented: $presented) {
-            GlassMenuList(options: options, selection: $selection) { presented = false }
+            GlassMenuList(options: options, selection: $selection, host: host) { presented = false }
         }
+        .background(GlassTriggerAnchor(host: host))
         .disabled(!options.contains(where: \.enabled))
     }
 }
@@ -32,6 +35,7 @@ struct GlassMenuButton<Items: View>: View {
     @ViewBuilder let items: () -> Items
     @Environment(\.isEnabled) private var enabled
     @FocusState private var focused: Bool
+    @State private var closing = false
 
     var body: some View {
         Button { presented.toggle() } label: {
@@ -47,8 +51,9 @@ struct GlassMenuButton<Items: View>: View {
             .frame(minHeight: 28)
         }
         .liquidButton(compact: true)
+        .focusable(true, interactions: .edit)
         .focused($focused)
-        .preference(key: GlassMenuOpen.self, value: presented)
+        .preference(key: GlassMenuOpen.self, value: presented || closing)
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .help(value)
@@ -63,7 +68,14 @@ struct GlassMenuButton<Items: View>: View {
                 .onExitCommand { presented = false }
         }
         .onChange(of: presented) { _, shown in
-            if !shown && enabled { focused = true }
+            guard !shown else { return }
+            // Do not re-enable the parent's cancel action in the key event
+            // that closed this popover.
+            closing = true
+            DispatchQueue.main.async {
+                closing = false
+                if enabled && !presented { focused = true }
+            }
         }
         .onChange(of: enabled) { _, on in if !on { presented = false } }
     }
@@ -74,10 +86,11 @@ struct GlassMenuButton<Items: View>: View {
 struct GlassMenuList<Value: Hashable>: View {
     let options: [GlassOption<Value>]
     @Binding var selection: Value
+    var host: GlassMenuHost? = nil
     let dismiss: () -> Void
     @FocusState private var focused: Value?
-    @State private var prefix = ""
-    @State private var lastKey = Date.distantPast
+    @State private var highlight: Value?
+    @State private var search = GlassSearch()
     @State private var positioned = false
 
     private var visibleRows: Int { min(8, options.count) }
@@ -110,32 +123,40 @@ struct GlassMenuList<Value: Hashable>: View {
                 // focused the first button. Preserve focus on hot-plug.
                 await Task.yield()
                 guard !Task.isCancelled else { return }
-                let current = positioned ? (focused ?? selection) : selection
+                let current = positioned ? (highlight ?? selection) : selection
                 let target = GlassOption.next(in: options, from: current, by: 0)
                 positioned = true
+                highlight = target
                 focused = target
                 if let target { proxy.scrollTo(target) }
             }
-            .onChange(of: focused) { _, id in if positioned, let id { proxy.scrollTo(id) } }
-            .onKeyPress(keys: [.downArrow, .upArrow, .return]) { key in
-                if key.key == .return {
-                    guard let focused else { return .ignored }
-                    choose(focused)
-                } else {
-                    focused = GlassOption.next(in: options, from: focused, by: key.key == .downArrow ? 1 : -1)
-                }
-                return .handled
+            .onChange(of: highlight) { _, id in
+                if positioned, let id { focused = id; proxy.scrollTo(id) }
             }
-            .onKeyPress(characters: .alphanumerics) { key in
-                guard key.modifiers.intersection([.command, .control, .option]).isEmpty else { return .ignored }
-                let now = Date()
-                if now.timeIntervalSince(lastKey) > 0.75 { prefix = "" }
-                lastKey = now
-                prefix += key.characters
-                if let row = options.first(where: { $0.enabled && $0.name.localizedStandardContains(prefix) }) {
-                    focused = row.id
+            .onChange(of: focused) { _, id in
+                if positioned, let id { highlight = id }
+            }
+            .background {
+                if let host {
+                    GlassMenuKeys(host: host) { event in
+                        guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+                        switch event.keyCode {
+                        case 53: dismiss()
+                        case 36, 76, 49:
+                            if let target = highlight { choose(target) }
+                        case 125, 126:
+                            search = GlassSearch()
+                            highlight = GlassOption.next(in: options, from: highlight ?? selection,
+                                                         by: event.keyCode == 125 ? 1 : -1)
+                        default:
+                            guard let text = event.characters, !text.isEmpty,
+                                  text.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) })
+                            else { return false }
+                            if let id = search.match(text, in: options, at: event.timestamp) { highlight = id }
+                        }
+                        return true
+                    }
                 }
-                return .handled
             }
         }
     }
@@ -161,11 +182,77 @@ struct GlassMenuList<Value: Hashable>: View {
             }
         }
         .liquidButton(compact: true, bare: true, radius: 10)
+        .focusable(true, interactions: .edit)
         .focused($focused, equals: option.id)
+        .overlay {
+            if highlight == option.id && focused == nil {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
         .disabled(!option.enabled)
         .accessibilityLabel(option.name)
         .accessibilityAddTraits(current ? .isSelected : [])
         .help(option.hint ?? option.name)
+    }
+}
+
+// Popovers can leave the sheet as the key window when full keyboard
+// access is off. Consume navigation before its default/cancel equivalents.
+// Never observe other apps, unrelated windows or a closed menu.
+final class GlassMenuHost {
+    weak var trigger: NSView?
+}
+
+private struct GlassTriggerAnchor: NSViewRepresentable {
+    let host: GlassMenuHost
+    func makeNSView(context: Context) -> NSView {
+        let anchor = NSView(frame: .zero)
+        host.trigger = anchor
+        return anchor
+    }
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
+private struct GlassMenuKeys: NSViewRepresentable {
+    let host: GlassMenuHost
+    let handle: (NSEvent) -> Bool
+
+    final class Anchor: NSView {
+        weak var host: GlassMenuHost?
+        var handle: ((NSEvent) -> Bool)?
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            removeMonitor()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, let window = self.window, window.isVisible,
+                      let target = event.window ?? NSApp.keyWindow,
+                      target === window || target === self.host?.trigger?.window,
+                      self.handle?(event) == true else { return event }
+                return nil
+            }
+        }
+
+        func removeMonitor() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor(frame: .zero) }
+    func updateNSView(_ view: Anchor, context: Context) {
+        view.host = host
+        view.handle = handle
+    }
+    static func dismantleNSView(_ view: Anchor, coordinator: ()) {
+        view.removeMonitor()
+        view.handle = nil
     }
 }
 

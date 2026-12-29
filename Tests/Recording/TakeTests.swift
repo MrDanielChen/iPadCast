@@ -195,6 +195,23 @@ enum TakeTests {
         let picture = try await asset.loadTracks(withMediaType: .video)
         precondition(picture.count == 1)
         try checkPicture(asset, picture[0])
+        let editURL = folder.appendingPathComponent("Resolve.mov")
+        try await EditingMovie.save(from: url, to: editURL)
+        let copy = AVURLAsset(url: editURL)
+        let stems = try await copy.loadTracks(withMediaType: .audio)
+        precondition(stems.count == 2)
+        for (i, stem) in stems.enumerated() {
+            let audio = try readMix(copy, stem)
+            precondition(audio == decoded[i + 1], "Editing copy changed the source samples")
+        }
+        let copiedPicture = try await copy.loadTracks(withMediaType: .video)
+        precondition(copiedPicture.count == 1)
+        try checkPicture(copy, copiedPicture[0])
+        do {
+            try await EditingMovie.save(from: url, to: editURL)
+            fatalError("Unexpected overwrite")
+        } catch TakeError.saving {}
+        print("Two-track editing copy retained video, mono voice and stereo iPad without the mix.")
         print("MOV Mix, Voice and iPad tracks passed playback flags, sync, isolation, gain, pause, retry and normalization.")
         return url
     }
@@ -297,6 +314,19 @@ enum TakeTests {
         precondition(history.contains("reason=storage") && history.contains("Error -9 (AVFoundation -11800)"))
         for key in ["pairing-code", "secret-device-id", "private-path"] { precondition(!history.contains(key)) }
         defaults.removePersistentDomain(forName: suite)
+
+        let burst = RecordingFeed()
+        burst.bufferVideo(true)
+        let testFrame = image(320, 180)
+        for _ in 0..<16 { burst.show(testFrame) }
+        let pending = burst.pendingVideo(after: nil)
+        precondition(pending.pictures.count == 12 && pending.dropped == 4)
+        let retry = burst.pendingVideo(after: pending.pictures[4].sequence)
+        precondition(retry.pictures.count == 7 && retry.dropped == 0)
+        burst.bufferVideo(false)
+        precondition(burst.pendingVideo(after: nil).pictures.isEmpty && burst.frame != nil)
+        burst.clear()
+        precondition(burst.frame == nil)
 
         let url = folder.appendingPathComponent("interrupted.mov")
         var dry = VoiceSettings()
@@ -485,16 +515,22 @@ enum TakeTests {
         print("First use, valid defaults, audio shortcut, per-mode gains and device changes passed.")
         controls.start()
         try await waitFor { controls.state == .recording }
+        try await Task.sleep(nanoseconds: 30_000_000)
+        controls.mark(.example)
+        try await Task.sleep(nanoseconds: 65_000_000)
+        controls.mark(.retake)
+        precondition(controls.markers.count == 2 && controls.markers[0].seconds >= 0.025)
+        precondition(controls.markers[1].seconds - controls.markers[0].seconds >= 0.055)
         for i in 0..<55 {
             feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: ProcessInfo.processInfo.systemUptime)
             try await Task.sleep(nanoseconds: 10_000_000)
         }
         controls.mark(.example)
-        precondition(controls.elapsed > 0 && controls.markerFile != nil && controls.markers.count == 1)
+        precondition(controls.elapsed > 0 && controls.markerFile != nil && controls.markers.count == 3)
         controls.togglePause()
         try await waitFor { controls.state == .paused }
         controls.mark(.retake)
-        precondition(controls.markers.count == 1)
+        precondition(controls.markers.count == 3)
         var replied = false
         precondition(controls.finishForQuit { replied = true })
         try await waitFor { replied && !controls.active && !controls.verifying }

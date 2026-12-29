@@ -5,6 +5,20 @@ import Foundation
         checkLayout()
         checkControls()
         checkRail()
+        for width: CGFloat in [480, 831, 832, 910, 1_920] {
+            for live in [false, true] {
+                var presentation = MirrorPresentation()
+                let layout = MirrorLayout(width: width)
+                presentation.showInspector()
+                presentation.finishedEditing(in: layout, hasPicture: live)
+                precondition(presentation.folded == (live && width < 832))
+                if presentation.folded { presentation.toggleRail() }
+                precondition(presentation.showsInspector)
+                presentation.toggleInspector()
+                presentation.finishedEditing(in: layout, hasPicture: live)
+                precondition(!presentation.showsTools)
+            }
+        }
         checkRecordingDraft()
         print("Inspector and rail layout, presentation mode, recording drafts and input validation passed.")
     }

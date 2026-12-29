@@ -53,6 +53,8 @@ struct MicrophoneView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var tested = false
     @State private var menuOpen = false
+    @State private var inspectEffects = false
+    private var hasReport: Bool { recorder.checkedSource == .microphone && recorder.report != nil }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -65,12 +67,15 @@ struct MicrophoneView: View {
                     if !recorder.micAvailable {
                         Label(loc("Device unavailable"), systemImage: "exclamationmark.triangle")
                     }
-                    VoiceControls().disabled(recorder.active || !recorder.hasMic)
+                    VoiceControls(compact: hasReport, inspectEffects: $inspectEffects)
+                        .disabled(recorder.active || !recorder.hasMic)
                     if tested && !recorder.notice.isEmpty { RecorderNotice() }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
             }
+            .id(hasReport) // Return to the start of the editor when results arrive.
+            .onChange(of: hasReport) { _, _ in inspectEffects = false }
             // Keep the result and A/B controls in view even when the
             // Balanced effect editor above them needs to scroll.
             if recorder.checkedSource == .microphone, recorder.report != nil {
@@ -110,7 +115,7 @@ struct MicrophoneView: View {
         .accessibilityLabel(loc("Microphone Setup"))
         .liquidButton()
         .frostedWindow()
-        .interactiveDismissDisabled(recorder.checking != nil)
+        .interactiveDismissDisabled(menuOpen || recorder.checking != nil)
         .onDisappear {
             if recorder.checking == .microphone && recorder.state != .saving { recorder.stop() }
             recorder.stopListening()
@@ -190,6 +195,8 @@ private struct VoiceControls: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var loc: Language
 
+    let compact: Bool
+    @Binding var inspectEffects: Bool
     private enum Section { case noise, eq, dynamics }
     @State private var section: Section = .noise
 
@@ -199,6 +206,19 @@ private struct VoiceControls: View {
                 VoiceSelector()
             }
             LevelSlider(title: loc("Gain"), value: $recorder.voice.gain, range: -24...18, labelWidth: 88)
+            if compact {
+                DisclosureGroup(loc("Effects"), isExpanded: $inspectEffects) {
+                    adjustments.padding(.top, 8)
+                }
+            } else {
+                adjustments
+            }
+        }
+        .toggleStyle(PanelSwitchStyle()).controlSize(.small)
+    }
+
+    private var adjustments: some View {
+        VStack(alignment: .leading, spacing: 12) {
             if recorder.style == .balanced { effects }
             HStack {
                 Button(loc("Reset preset")) { recorder.voice = recorder.style.preset }
@@ -208,7 +228,6 @@ private struct VoiceControls: View {
                 }
             }.buttonStyle(.link)
         }
-        .toggleStyle(PanelSwitchStyle()).controlSize(.small)
     }
 
     @ViewBuilder private var effects: some View {

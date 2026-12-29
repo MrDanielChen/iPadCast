@@ -13,5 +13,9 @@ echo "1641712c9ae31f3b364e8b2f2e0ec3ce24330e76055c151f695941b0ea5d3987  $archive
 tar -xzf "$archive" --strip-components=1
 target=()
 if [[ "$(uname)" == Darwin ]]; then target=(-mmacosx-version-min=14.0); fi
-cc -O3 -Iinclude -Isrc -DRNNOISE_BUILD "${target[@]}" -c src/{denoise,rnn,rnn_data,pitch,kiss_fft,celt_lpc}.c
+# Compile against the pinned definition instead of guessing the size or
+# layout of an opaque RNNoise state in Swift.
+printf '\nvoid ipadcast_voice_cut(DenoiseState *state);\n' >> include/rnnoise.h
+cc -O3 -Iinclude -Isrc -DRNNOISE_BUILD "${target[@]}" -c ../../Sources/Recording/VoiceCut.c -o denoise.o
+cc -O3 -Iinclude -Isrc -DRNNOISE_BUILD "${target[@]}" -c src/{rnn,rnn_data,pitch,kiss_fft,celt_lpc}.c
 ar rcs libVoice.a denoise.o rnn.o rnn_data.o pitch.o kiss_fft.o celt_lpc.o

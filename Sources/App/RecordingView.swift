@@ -55,6 +55,7 @@ struct RecordingView: View {
     var visible = true
     var folded = false
     var toggleFold: () -> Void = {}
+    var finishedEditing: () -> Void = {}
     let close: () -> Void
 
     private var expanded: Bool { visible && !folded }
@@ -79,7 +80,7 @@ struct RecordingView: View {
                     if markerTools {
                         markerPanel.transition(.opacity)
                     } else {
-                        LocalRecordingView().transition(.opacity)
+                        LocalRecordingView(finishedEditing: finishedEditing).transition(.opacity)
                     }
                 }
                 .padding(.bottom, 12)

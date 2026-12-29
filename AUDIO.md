@@ -15,7 +15,9 @@ Click **Audio only…** on the welcome screen to set up a microphone, or **⇧�
 
 **Editing a split MOV.** Some editors, including DaVinci Resolve 19, can turn on all three tracks when creating a timeline. This duplicates the signal and can clip the export. Check the mixer after import. Keep only track 1 for the finished mix, or mute track 1 and use tracks 2 and 3 for an independent remix. The default playback flag in a MOV cannot override the editor’s timeline settings.
 
-**Pausing during sound.** The processed mix and editing tracks fade down and back up for 5 ms on each side of a pause. This smooths the phase change without inserting time, moving markers or altering the original source WAVs. When editing those raw files, check the joins and add short fades as needed.
+**Editing copy.** After checking a three-track recording, iPadCast can save a second MOV alongside it on request. This copy carries the original picture, mono voice and stereo iPad audio. Import the copy by itself in Resolve. There is no mix track to mute. The two sources keep their individual levels. Mix loudness normalization applies only to the original mix. Allow space for another copy of the video.
+
+**Pausing during sound.** The processed mix and editing tracks fade down and back up for 5 ms on each side of a pause. This smooths the phase change without inserting time, moving markers or altering the original source WAVs. Balanced keeps its noise estimates and compressor envelope across pauses within one take. Audio buffers, overlap, filter delay and pitch samples are cleared. When editing those raw files, check the joins and add short fades as needed.
 
 A mic check keeps a short sample in memory for comparison. Closing the panel, changing devices, starting a new check or recording, and quitting release it. Preferences include device selection, processing and destination. Audio processing runs locally. The recorder never uploads audio.
 

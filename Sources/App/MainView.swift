@@ -91,7 +91,10 @@ struct MainView: View {
                 // RecordingView owns just the currently visible controls.
                 let visible = presentation.showsTools
                 RecordingView(markerTools: $markerTools, visible: visible,
-                              folded: folded, toggleFold: { presentation.toggleRail() }) {
+                              folded: folded, toggleFold: { presentation.toggleRail() },
+                              finishedEditing: {
+                                  presentation.finishedEditing(in: layout, hasPicture: hasPicture)
+                              }) {
                     if presentation.showsTools { presentation.toggleInspector() }
                 }
                 .frame(width: layout.editorWidth)
@@ -151,12 +154,16 @@ struct MainView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { event in
-            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window,
-                  windowFit.original != nil else { return }
-            window.resizeIncrements = NSSize(width: 1, height: 1)
+            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
+            // AppKit can hide a focused toolbar item before didEnter. Give
+            // the stable window responder the focus before it walks its key
+            // views. This also covers the green button and AX entry paths.
+            window.releaseMirrorFocus()
+            if windowFit.original != nil { window.resizeIncrements = NSSize(width: 1, height: 1) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
             guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
+            window.releaseMirrorFocus()
             presentation.enterFullScreen()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
@@ -362,6 +369,13 @@ struct MainView: View {
         }
         .help(title + "  " + shortcut)
         .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+extension NSWindow {
+    @MainActor func releaseMirrorFocus() {
+        guard attachedSheet == nil, firstResponder !== self else { return }
+        makeFirstResponder(nil)
     }
 }
 

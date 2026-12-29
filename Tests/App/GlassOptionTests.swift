@@ -17,6 +17,13 @@ import Foundation
         precondition(next("last", -1) == "first")
         precondition(GlassOption.next(in: [choices[0]], from: "gone", by: 1) == nil)
         precondition(GlassOption<String>.next(in: [], from: nil, by: 1) == nil)
+        var search = GlassSearch()
+        let devices = choices + [GlassOption("system", "System default"), GlassOption("mic", "Studio Mic")]
+        precondition(search.match("s", in: devices, at: 1) == "first")
+        precondition(search.match("t", in: devices, at: 1.1) == "system")
+        precondition(search.match("u", in: devices, at: 1.3) == "mic")
+        precondition(search.match("missing", in: devices, at: 3) == nil)
+        precondition(search.match("usb", in: devices, at: 4) == "first")
         print("Glass menu IDs, keyboard traversal, unavailable and reserved inputs passed.")
     }
 }

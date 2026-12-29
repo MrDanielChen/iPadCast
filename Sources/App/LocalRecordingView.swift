@@ -6,6 +6,7 @@ struct LocalRecordingView: View {
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var loc: Language
     @State private var editing = false
+    var finishedEditing: () -> Void = {}
 
     private var waitingForVideo: Bool { recorder.movie && engine.metrics.frames == 0 }
 
@@ -21,7 +22,10 @@ struct LocalRecordingView: View {
     var body: some View {
         Group {
             if (!recorder.configured || editing) && (!recorder.active || recorder.checking != nil) {
-                RecordingPreferences { editing = false }
+                RecordingPreferences {
+                    editing = false
+                    finishedEditing()
+                }
             } else {
                 session
             }
@@ -131,9 +135,35 @@ struct LocalRecordingView: View {
                 }
                 .id(url)
             }
+            if recorder.savedWithTracks { editingTracks }
             if !recorder.originals.isEmpty { caption(loc("Original WAVs saved beside the mix.")) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var editingTracks: some View {
+        if let file = recorder.editingCopy {
+            Label(file.lastPathComponent, systemImage: "checkmark.circle")
+                .lineLimit(1).truncationMode(.middle).privacySensitive()
+                .help(file.path).font(.callout)
+        } else {
+            HStack(spacing: 6) {
+                Text(loc("Resolve may play all tracks. Use A1 alone or mute A1 and use A2 + A3."))
+                    .supportingText()
+                Spacer(minLength: 0)
+                if recorder.editingCopyBusy {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Button(loc("Editing copy")) { recorder.exportEditingCopy() }
+                        .buttonStyle(.link).font(.callout).fixedSize()
+                        .help(loc("Save a Resolve MOV with just voice and iPad audio next to the original."))
+                        .accessibilityHint(loc("Save a Resolve MOV with just voice and iPad audio next to the original."))
+                }
+            }
+            if recorder.editingCopyFailed {
+                caption(loc("Couldn’t save the editing copy. Check free space and the destination file name."))
+            }
+        }
     }
 
     @ViewBuilder private var mixLevels: some View {

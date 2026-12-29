@@ -88,12 +88,36 @@ import Foundation
                 }
             }
             precondition(frames == fps * 10)
+            // Six real frames arrive during a 200 ms stall at 30 fps.
+            var sent = 0
+            for i in 1...6 {
+                let due = clock.buffered(arrived: i * clock.interval - 12, at: 6 * clock.interval, after: sent)
+                precondition(due == i * clock.interval)
+                sent = due!
+            }
+            precondition(clock.buffered(arrived: 0, at: sent + 1, after: sent) == nil)
             precondition(clock.next(at: 23_999, after: 0, changed: false) == nil)
             precondition(clock.next(at: 24_000, after: 0, changed: false) == 24_000)
         }
         print("Video cadence held 30 and 60 fps with an asynchronous timer.")
+        let clock = MarkerClock()
+        for segment in 0..<4 {
+            let start = Double(100 + 9 * segment)
+            let base = 48_001 * segment
+            clock.start(at: start, base: base)
+            var last = Double(base) / 48_000
+            for ms in [30, 100, 200, 280, 340] {
+                let t = clock.seconds(at: start + Double(ms) / 1000)
+                precondition(t > last && abs(t * 48_000 - Double(base + 48 * ms)) <= 1.001)
+                last = t
+            }
+            clock.freeze(at: base + 48_001)
+            precondition(clock.seconds(at: start + 5) == Double(base + 48_001) / 48_000)
+        }
+        print("Sample-based markers passed at 30–340 ms across four segments and frozen pauses.")
         drift()
         pauseEdges()
+        balancedResume()
         try calibration()
         try speechNoise()
     }
@@ -147,6 +171,50 @@ import Foundation
             }
         }
         print("Pause edges passed 144 cases including partial blocks, delayed packets, raw PCM and three-track timing.")
+    }
+
+    // Adapt on a voiced signal, pause during a steady tone and check
+    // source isolation, RMS 0.5–1.5 s from the cut, and a silent restart.
+    private static func balancedResume() {
+        var mixer = CaptureMixer(mic: VoiceSettings(), iPadDB: 0)
+        func segment(blocks: Int, voiced: Bool) -> [Double] {
+            var energies = [Double]()
+            var fed = 0
+            for block in 0..<blocks {
+                while fed < min(blocks, block + 8) {
+                    var input = [Float](repeating: 0, count: 480)
+                    for i in input.indices {
+                        let t = Double(fed * 480 + i) / 48_000
+                        if voiced && fed < 1_200 {
+                            if fed < 800 && (fed % 130) < 110 {
+                                let f = 2 * Double.pi * t * Double(150 + (fed / 40) % 7 * 15)
+                                let speech = sin(f) + 0.38 * sin(2 * f) + 0.17 * cos(4 * f)
+                                input[i] = Float(speech * 0.09 * abs(sin(12 * t)))
+                            }
+                        } else {
+                            input[i] = Float(0.18 * sin(2 * Double.pi * 503 * t))
+                        }
+                    }
+                    mixer.mic?.add(input, at: Double(fed) / 100)
+                    fed += 1
+                }
+                let audio = mixer.renderBlock(until: blocks * 480, separate: true, drainingPause: fed == blocks)
+                precondition(audio.iPad.allSatisfy { $0 == 0 })
+                energies.append(audio.voice.reduce(0.0) { $0 + Double($1 * $1) })
+            }
+            return energies
+        }
+        let before = segment(blocks: 1_600, voiced: true)
+        mixer = mixer.resumed()
+        let after = segment(blocks: 200, voiced: false)
+        let db = 10 * log10(after[50..<150].reduce(0, +) / before[1450..<1550].reduce(0, +))
+        print("Balanced 503 Hz A2 resume change \(db) dB")
+        precondition(abs(db) < 0.5)
+        mixer = mixer.resumed()
+        for _ in 0..<10 {
+            let block = mixer.renderBlock(until: 4_800, separate: true)
+            precondition(block.mix.allSatisfy { $0 == 0 } && block.voice.allSatisfy { $0 == 0 })
+        }
     }
 
     // Measure hiss under a voiced signal, where a gate alone cannot help.

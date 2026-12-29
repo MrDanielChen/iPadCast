@@ -137,7 +137,9 @@ struct IPadCastApp: App {
                 Button(engine.muted ? loc("Unmute iPad Audio") : loc("Mute iPad Audio")) { engine.muted.toggle() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                 Button(presentation.fullScreen ? loc("Exit Full Screen") : loc("Enter Full Screen")) {
-                    engine.mirror.surface?.window?.toggleFullScreen(nil)
+                    guard let window = engine.mirror.surface?.window else { return }
+                    window.releaseMirrorFocus()
+                    window.toggleFullScreen(nil)
                 }.keyboardShortcut("f", modifiers: [.command, .control])
             }
             CommandMenu(loc("Recording")) {

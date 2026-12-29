@@ -96,6 +96,9 @@ final class VoiceStrip {
     private let state: OpaquePointer?
     private let cleaner: VoiceNoise?
     private var pending: [Float]?
+    private var toneBin: Int?
+    private var toneFrames = 0
+    private var tonalBlend: Float = 0
     private var cut = Biquad(.lowCut, 75, 0)
     private var presenceHold = 0
     private var noiseGain: Float = 1
@@ -123,6 +126,21 @@ final class VoiceStrip {
 
     deinit { if let state { rnnoise_destroy(state) } }
 
+    /// Keep level envelopes and noise adaptation within the same take.
+    /// Re-prime the two lookahead stages from the new segment only.
+    func resume() {
+        pending = nil
+        toneBin = nil
+        toneFrames = 0
+        tonalBlend = 0
+        if let state { ipadcast_voice_cut(state) }
+        cleaner?.cut()
+        cut = Biquad(.lowCut, 75, 0)
+        low = Biquad(.bass, 150, settings.low)
+        mid = Biquad(.presence, 2_200, settings.mid)
+        high = Biquad(.treble, 5_000, settings.high)
+    }
+
     /// The spectral filter and RNNoise each use 10 ms of lookahead from
     /// the existing mix queue. The returned samples still belong to mic.
     func render(_ mic: [Float], next: [Float], following: [Float]) -> [Float] {
@@ -130,6 +148,7 @@ final class VoiceStrip {
         var dry = mic
         var output = mic
         var nextExpansion: Float = 1
+        var nextBlend: Float = 0
         if let state {
             func suppress(_ samples: [Float]) -> Float {
                 let pcm = samples.map { min(1, max(-1, $0)) * 32768 }
@@ -141,6 +160,14 @@ final class VoiceStrip {
                 dry = cleaner?.render(mic, next: next) ?? mic
                 _ = suppress(dry)
             }
+            // The cleaner currently describes the dry block, before it
+            // advances to the lookahead. For a sustained isolated tone use
+            // its spectral mask alone, crossfading the speech estimator
+            // out over 100 ms. Transients and broadband voice retain it.
+            let bin = cleaner?.dominantTone
+            toneFrames = bin == nil ? 0 : (bin == toneBin ? toneFrames + 1 : 1)
+            toneBin = bin
+            nextBlend = toneFrames >= 20 ? min(1, tonalBlend + 0.1) : max(0, tonalBlend - 0.25)
             let ahead = cleaner?.render(next, next: following) ?? next
             pending = ahead
             // Steady hiss can survive RNNoise. Ease down the residual by at
@@ -170,7 +197,8 @@ final class VoiceStrip {
         for i in output.indices {
             var sample = dry[i]
             if state != nil {
-                sample += Float(min(1, max(0, settings.isolation))) * (output[i] / 32768 - sample)
+                let blend = tonalBlend + (nextBlend - tonalBlend) * Float(i + 1) / Float(output.count)
+                sample += Float(min(1, max(0, settings.isolation))) * (1 - blend) * (output[i] / 32768 - sample)
                 sample *= expansion + (nextExpansion - expansion) * Float(i + 1) / Float(output.count)
             }
             if settings.lowCut { sample = Float(cut.step(Double(sample))) }
@@ -194,6 +222,7 @@ final class VoiceStrip {
             }
             output[i] = sample * volume
         }
+        tonalBlend = nextBlend
         expansion = nextExpansion
         return output
     }

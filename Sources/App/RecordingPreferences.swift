@@ -52,6 +52,7 @@ struct RecordingPreferences: View {
     @State private var padLevels = false
     @State private var options: Bool
     @State private var showingFormat = false
+    @State private var showTrackHint = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private enum Section { case files }
 
@@ -162,7 +163,11 @@ struct RecordingPreferences: View {
         // A temporarily missing input must not erase the stored preference.
         let canSplit = recorder.canSplit
         let enabled = Binding(get: { canSplit && recorder.separateTracks },
-                              set: { value in if canSplit { recorder.separateTracks = value } })
+                              set: { value in
+                                  guard canSplit else { return }
+                                  recorder.separateTracks = value
+                                  showTrackHint = value
+                              })
         let hint = canSplit ? loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.") + "\n" +
                               loc("Edit with track 1 or tracks 2 and 3.")
                             : loc("Enable video and both audio inputs to separate tracks.")
@@ -244,6 +249,10 @@ struct RecordingPreferences: View {
             Toggle(loc("Save original WAVs"), isOn: $recorder.keepSources)
                 .help(loc("Also saves each selected input before effects and volume changes."))
                 .accessibilityHint(loc("Also saves each selected input before effects and volume changes."))
+            if showTrackHint && recorder.canSplit && recorder.separateTracks {
+                Text(loc("Resolve may play all tracks. Use A1 alone or mute A1 and use A2 + A3."))
+                    .supportingText().padding(.top, 4)
+            }
             Divider().padding(.top, 10).padding(.bottom, 4)
             VerifyRecordingButton { formatInfo }
         }
@@ -270,7 +279,7 @@ struct RecordingFileInfo: View {
             if recorder.canSplit && recorder.separateTracks {
                 Divider()
                 Text(loc("1 Mix  ·  2 Voice  ·  3 iPad"))
-                Text(loc("Edit with track 1 or tracks 2 and 3.")).supportingText()
+                Text(loc("Resolve may play all tracks. Use A1 alone or mute A1 and use A2 + A3.")).supportingText()
             }
             if recorder.keepSources {
                 Text(loc("Also saves each selected input before effects and volume changes.")).supportingText()
@@ -292,6 +301,7 @@ struct RecordingFileInfo: View {
 struct RecordingPreferencesSheet: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @Environment(\.dismiss) private var dismiss
+    @State private var menuOpen = false
 
     var body: some View {
         RecordingPreferences(options: true) { dismiss() }
@@ -299,7 +309,8 @@ struct RecordingPreferencesSheet: View {
             .frame(width: 400, height: 466)
             .liquidButton().frostedWindow()
             .watchInputs()
-            .interactiveDismissDisabled(recorder.checking != nil)
+            .onPreferenceChange(GlassMenuOpen.self) { menuOpen = $0 }
+            .interactiveDismissDisabled(menuOpen || recorder.checking != nil)
             .onDisappear {
                 if recorder.checking == .iPad { recorder.stop() }
             }
@@ -324,8 +335,10 @@ private struct SourceSwitch: ToggleStyle {
                             GlassSymbol(name: configuration.isOn ? on : off, color: Color(white: 0.16))
                                 .font(.system(size: 13, weight: .medium))
                                 .contentTransition(.identity)
-                                .transaction { $0.animation = nil }
                         }
+                        // Composite the symbol and capsule before moving
+                        // either. All descendants share the same transform.
+                        .compositingGroup()
                         .offset(x: configuration.isOn ? 12 : -12)
                 }
                 .smoothChange(configuration.isOn)

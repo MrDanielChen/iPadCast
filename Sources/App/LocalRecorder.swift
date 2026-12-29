@@ -43,6 +43,10 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var tuned = false
     @Published var matchVolume = true { didSet { stopListening() } }
     @Published private(set) var lastFile: URL?
+    @Published private(set) var savedWithTracks = false
+    @Published private(set) var editingCopyBusy = false
+    @Published private(set) var editingCopy: URL?
+    @Published private(set) var editingCopyFailed = false
     @Published private(set) var earlierMovie: URL?
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
@@ -263,6 +267,9 @@ final class LocalRecorder: ObservableObject {
                 verifying = false
                 verified = nil
                 lastFile = nil
+                savedWithTracks = false
+                editingCopy = nil
+                editingCopyFailed = false
                 earlierMovie = nil
                 originals = []
                 loudness = nil
@@ -404,8 +411,27 @@ final class LocalRecorder: ObservableObject {
         verification = Task {
             let stats = try? await RecordingProbe.analyze(url)
             guard !Task.isCancelled, lastFile == url else { return }
+            savedWithTracks = stats?.count == 3 && url.pathExtension.lowercased() == "mov"
             verified = stats?.first
             verifying = false
+        }
+    }
+
+    /// An explicit export only. Do not double storage on normal takes.
+    func exportEditingCopy() {
+        guard let source = lastFile, savedWithTracks, !active, !editingCopyBusy else { return }
+        let name = source.deletingPathExtension().lastPathComponent
+        let output = source.deletingLastPathComponent().appendingPathComponent(name + " - Resolve.mov")
+        editingCopyBusy = true
+        editingCopyFailed = false
+        Task {
+            defer { editingCopyBusy = false }
+            do {
+                try await EditingMovie.save(from: source, to: output)
+                if source == lastFile { editingCopy = output }
+            } catch {
+                if source == lastFile { editingCopyFailed = true }
+            }
         }
     }
 
@@ -530,14 +556,15 @@ final class LocalRecorder: ObservableObject {
     }
 
     func mark(_ kind: OBSMarkKind) {
-        guard state == .recording else { return }
+        guard state == .recording, let session else { return }
+        let seconds = session.markerClock.seconds()
         let title: String
         switch kind {
         case .example: example += 1; title = "Example \(example)"
         case .retake: title = "Retake"
         case .mistake: title = "Slip"
         }
-        markers.append(OBSMarker(title: title, seconds: elapsed, source: "iPadCast"))
+        markers.append(OBSMarker(title: title, seconds: seconds, source: "iPadCast"))
         do { markerFile = try OBSMarker.save(markers, in: folder, file: markerFile) }
         catch { notice = "CSV write failed. Check space and Movies access." }
     }
@@ -566,6 +593,7 @@ extension LocalRecorder {
         markerFile = folder.appendingPathComponent("Sample.csv")
         if padSilent { markers = []; markerFile = nil }
         if phase == .idle {
+            savedWithTracks = separateTracks && movie && includePad && hasMic
             lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")
             var levels = RecordingLevels()
             levels.add([silent ? 0 : 0.5])

@@ -512,3 +512,7 @@ Edit with track 1 or tracks 2 and 3.	剪輯時只開混音（1）或分軌（2�
 Normalize loudness	統一響度	统一响度
 Save original WAVs	另存原音 WAV	另存原声 WAV
 File details	檔案資料	文件信息
+Resolve may play all tracks. Use A1 alone or mute A1 and use A2 + A3.	Resolve 可能疊聲。只開 A1，或靜音 A1 後用 A2 + A3。	Resolve 可能叠声。只开 A1，或静音 A1 后用 A2 + A3。
+Editing copy	剪輯副本	剪辑副本
+Save a Resolve MOV with just voice and iPad audio next to the original.	在原檔旁另存只含人聲和 iPad 聲音兩軌的 Resolve MOV。	在原文件旁另存仅含人声和 iPad 声音两轨的 Resolve MOV。
+Couldn’t save the editing copy. Check free space and the destination file name.	無法儲存剪輯副本。請檢查可用空間及目標檔名。	无法保存剪辑副本。请检查可用空间及目标文件名。

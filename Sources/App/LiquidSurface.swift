@@ -116,11 +116,34 @@ struct InspectorSurface: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.displayScale) private var scale
     @State private var light: CGPoint?
 
     @ViewBuilder func body(content: Content) -> some View {
         if docked {
-            surface(content, in: Rectangle())
+            // The video and toolbar own their edges. A clipped four-point
+            // stroke here used to look like an extra two-point step at the join.
+            content.clipped()
+                .background { LiquidBackdrop(shape: Rectangle(), panel: true) }
+                .overlay(alignment: .leading) {
+                    Color.primary.opacity(contrast == .increased ? 0.7 : 0.19)
+                        .frame(width: 1 / max(1, scale))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
+                .overlay {
+                    if contrast != .increased {
+                        let rim = DockedRim()
+                        ZStack {
+                            rim.stroke(.white.opacity(scheme == .dark ? 0.32 : 0.62), lineWidth: 1.5)
+                            if let light, !reduceMotion {
+                                rim.stroke(.white.opacity(0.92), lineWidth: 4)
+                                    .mask { Circle().frame(width: 94, height: 94).blur(radius: 13).position(light) }
+                            }
+                        }
+                        .clipped().allowsHitTesting(false).accessibilityHidden(true)
+                    }
+                }
+                .onContinuousHover(perform: followLight)
         } else {
             floating(content)
         }
@@ -170,15 +193,27 @@ struct InspectorSurface: ViewModifier {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point) where !reduceMotion && !strong:
-                    let next = CGPoint(x: (point.x / 4).rounded() * 4, y: (point.y / 4).rounded() * 4)
-                    if next != light { light = next }
-                default:
-                    if light != nil { light = nil }
-                }
-            }
+            .onContinuousHover(perform: followLight)
+    }
+
+    private func followLight(_ phase: HoverPhase) {
+        switch phase {
+        case .active(let point) where !reduceMotion && contrast != .increased:
+            let next = CGPoint(x: (point.x / 4).rounded() * 4, y: (point.y / 4).rounded() * 4)
+            if next != light { light = next }
+        default:
+            if light != nil { light = nil }
+        }
+    }
+}
+
+private struct DockedRim: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+        }
     }
 }
 
