@@ -260,19 +260,27 @@ struct Preferences: View {
 struct VideoQualityMenu: View {
     @EnvironmentObject private var loc: Language
     @Binding var options: Options
+    @State private var advanced = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(loc("Resolution")).sectionHeading()
+            HStack {
+                Text(loc("Video Quality")).sectionHeading()
+                Spacer()
+                SymbolButton(loc("Allow HEVC when available"), advanced ? "chevron.up" : "ellipsis") {
+                    advanced.toggle()
+                }
+                .accessibilityAddTraits(advanced ? .isSelected : [])
+            }
             GlassSegments(title: loc("Resolution"), selection: $options.size,
                           options: Size.allCases.map { GlassOption($0, $0.title) })
-            Text(loc("Frame Rate")).sectionHeading().padding(.top, 4)
             GlassSegments(title: loc("Frame Rate"), selection: $options.fps, options: [
                 GlassOption(Int32(30), "30 fps"), GlassOption(Int32(60), "60 fps")
             ])
-            Divider().padding(.vertical, 2)
-            Toggle(loc("Allow HEVC when available"), isOn: $options.hevc)
-                .toggleStyle(PanelSwitchStyle())
+            if advanced {
+                Toggle(loc("Allow HEVC when available"), isOn: $options.hevc)
+                    .toggleStyle(PanelSwitchStyle()).padding(.top, 4)
+            }
         }
         .padding(16).frame(width: 292)
     }

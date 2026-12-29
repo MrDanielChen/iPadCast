@@ -44,7 +44,6 @@ struct StreamDetails: View {
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var loc: Language
     @EnvironmentObject private var recorder: LocalRecorder
-    @EnvironmentObject private var obs: OBSController
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -88,7 +87,7 @@ struct StreamDetails: View {
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)
-                .disabled(obs.recording || recorder.usesMirror)
+                .disabled(recorder.usesMirror)
             }
         }
         .padding(20)

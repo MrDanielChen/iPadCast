@@ -1,14 +1,14 @@
 import SwiftUI
 
 enum RecordingMode {
-    case video, audio, obs
+    case capture, markers
 }
 
 /// The rail offers non-destructive actions only. The top chevron stays
 /// in the same place when switching between the rail and editor.
 struct RecordingRail: View {
     @EnvironmentObject private var recorder: LocalRecorder
-    @EnvironmentObject private var obs: OBSController
+    @EnvironmentObject private var timer: MarkerTimer
     @EnvironmentObject private var loc: Language
     @Namespace private var selection
     @Binding var mode: RecordingMode
@@ -16,7 +16,7 @@ struct RecordingRail: View {
     let toggleFold: () -> Void
     let close: () -> Void
 
-    private var active: Bool { recorder.recording || obs.active }
+    private var active: Bool { recorder.recording || timer.active }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -27,18 +27,17 @@ struct RecordingRail: View {
                 shortcuts
             } else {
                 VStack(spacing: 4) {
-                    item(.video, loc("iPad video"), "ipad.landscape")
-                    item(.audio, loc("Audio only"), "mic")
-                    item(.obs, loc("OBS & Timer"), "timer")
+                    item(.capture, loc("Recording"), "record.circle")
+                    item(.markers, loc("Start Marker Timer"), "timer")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(loc("Recording mode"))
-                .disabled(recorder.active || obs.active || obs.busy)
+                .disabled(recorder.active || timer.active)
                 .smoothChange(mode)
             }
             Spacer(minLength: 4)
             if active {
-                let markers = recorder.recording ? recorder.markers : obs.markers
+                let markers = recorder.recording ? recorder.markers : timer.markers
                 let count = markers.count
                 Text(verbatim: String(count))
                     .lineLimit(1).minimumScaleFactor(0.65)
@@ -73,26 +72,23 @@ struct RecordingRail: View {
     }
 
     @ViewBuilder private var shortcuts: some View {
-        let local = recorder.recording
-        let paused = local ? recorder.paused : obs.paused
-        if local || obs.recording {
-            RailButton(paused ? loc("Resume") : loc("Pause"), paused ? "play.fill" : "pause.fill",
-                       hint: local ? "⌥⌘P" : nil) {
-                if local { recorder.togglePause() } else { obs.togglePause() }
-            }
-            .disabled(local ? recorder.state == .pausing : obs.busy)
+        let paused = timer.active ? timer.paused : recorder.paused
+        RailButton(paused ? loc("Resume") : loc("Pause"), paused ? "play.fill" : "pause.fill",
+                   hint: timer.active ? nil : "⌥⌘P") {
+            if timer.active { timer.togglePause() } else { recorder.togglePause() }
         }
+        .disabled(recorder.state == .pausing)
         Group {
-            RailButton(loc("Mark Example"), "bookmark", hint: "⌥⌘1") { mark(.example) }
-            RailButton(loc("Mark Retake"), "arrow.counterclockwise", hint: "⌥⌘2") { mark(.retake) }
-            RailButton(loc("Mark Slip"), "text.bubble", hint: "⌥⌘3") { mark(.mistake) }
+            RailButton(loc("Mark Example"), OBSMarkKind.example.symbol, hint: "⌥⌘1") { mark(.example) }
+            RailButton(loc("Mark Retake"), OBSMarkKind.retake.symbol, hint: "⌥⌘2") { mark(.retake) }
+            RailButton(loc("Mark Slip"), OBSMarkKind.mistake.symbol, hint: "⌥⌘3") { mark(.mistake) }
         }
         .disabled(paused)
     }
 
     private func mark(_ kind: OBSMarkKind) {
         if recorder.recording { recorder.mark(kind) }
-        else if obs.active { obs.mark(kind) }
+        else if timer.active { timer.mark(kind) }
     }
 }
 
@@ -174,30 +170,13 @@ struct RailButton: View {
 /// responds to meter updates. It has no clock, animation loop or audio tap.
 struct RecordingWaterline: View {
     @EnvironmentObject private var recorder: LocalRecorder
-    @EnvironmentObject private var obs: OBSController
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        if contrast != .increased {
-            if reduceMotion || (!recorder.recording && !obs.recording) || recorder.paused || obs.paused {
-                Waterline(level: -60)
-            } else if recorder.recording {
-                Waterline(level: max(recorder.hasMic ? recorder.mic.db ?? -60 : -60,
-                                     recorder.includePad ? recorder.iPad.db ?? -60 : -60))
-            } else {
-                OBSWaterline(mic: obs.microphone, pad: obs.iPadAudio)
-            }
-        }
-    }
-
-    private struct OBSWaterline: View {
-        @ObservedObject var mic: OBSAudioInput
-        @ObservedObject var pad: OBSAudioInput
-
-        var body: some View {
-            Waterline(level: max(mic.available && !mic.muted ? mic.reading.db ?? -60 : -60,
-                                 pad.available && !pad.muted ? pad.reading.db ?? -60 : -60))
+        if contrast != .increased, !reduceMotion, recorder.recording, !recorder.paused {
+            Waterline(level: max(recorder.hasMic ? recorder.mic.db ?? -60 : -60,
+                                 recorder.includePad ? recorder.iPad.db ?? -60 : -60))
         }
     }
 
@@ -207,16 +186,15 @@ struct RecordingWaterline: View {
 
         var body: some View {
             let amount = CGFloat(min(1, max(0, (level + 60) / 60)))
-            let blue = Color(red: 0.21, green: 0.57, blue: 0.90)
+            let ink = Color.primary
             let dark = scheme == .dark
             GeometryReader { bounds in
-                let rail = bounds.size.width < 80
-                let height = (rail ? 24 : 18) + amount * (rail ? 11 : 6)
+                let height = 18 + amount * 10
                 ZStack {
                     Wave(crest: -3 - 3 * amount)
-                        .fill(blue.opacity(dark ? 0.15 : 0.12))
+                        .fill(ink.opacity(0.045))
                     Wave(crest: 6 + 4 * amount)
-                        .fill(blue.opacity(dark ? 0.34 : 0.25))
+                        .fill(ink.opacity(0.10))
                         .overlay(Wave(crest: 6 + 4 * amount)
                             .stroke(.white.opacity(dark ? 0.36 : 0.86), lineWidth: 1))
                 }

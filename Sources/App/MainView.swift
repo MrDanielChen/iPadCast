@@ -14,9 +14,8 @@ extension MirrorPresentation {
     /// The toolbar shortcut is for a live, local video take. Mode changes
     /// and device selection stay in the inspector and never start capture.
     @MainActor func offersVideoRecording(engine: Engine, recorder: LocalRecorder,
-                                         obs: OBSController, external: Bool) -> Bool {
-        guard !hidesControls, !showsInspector, !external, !obs.active, !obs.busy,
-              !obs.connected, !obs.connecting, !recorder.active, recorder.movie,
+                                         timer: MarkerTimer, markerTools: Bool) -> Bool {
+        guard !hidesControls, !showsInspector, !markerTools, !timer.active, !recorder.active, recorder.movie,
               !engine.testing, engine.canSharePicture, !engine.metrics.stale else { return false }
         return recorder.micAvailable && (recorder.hasMic || recorder.includePad)
     }
@@ -25,15 +24,14 @@ extension MirrorPresentation {
 struct MainView: View {
     @EnvironmentObject var engine: Engine
     @EnvironmentObject var recorder: LocalRecorder
-    @EnvironmentObject var obs: OBSController
+    @EnvironmentObject var timer: MarkerTimer
     @EnvironmentObject var loc: Language
     @EnvironmentObject var updates: UpdateChecker
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var presentation: MirrorPresentation
     @State private var windowFit = WindowFit()
     @State private var saveFailed = false
-    @State private var externalTools = false
-    @State private var draft = RecordingDraft()
+    @State private var markerTools = false
 
     private var focus: Bool { presentation.hidesControls }
     private var fullscreen: Bool { presentation.fullScreen }
@@ -44,26 +42,15 @@ struct MainView: View {
             (recorder.checking == .microphone || (!recorder.movie && recorder.recording))
     }
     private var canQuickRecord: Bool {
-        presentation.offersVideoRecording(engine: engine, recorder: recorder, obs: obs, external: externalTools)
+        presentation.offersVideoRecording(engine: engine, recorder: recorder, timer: timer, markerTools: markerTools)
     }
 
     private var warning: String? {
         if recorder.state == .recording {
             if (recorder.freeGB ?? 100) < 5 { return loc("Less than 5 GB left on the recording drive") }
-            if recorder.hasMic {
-                if recorder.mic.inputHot { return loc("Input at full scale. Lower the mic gain.") }
-                if recorder.mic.hot { return loc("Microphone") + " · " + loc("Near clipping") }
-                if recorder.mic.quiet { return loc("Microphone") + " · " + loc("No sound for 8 seconds.") }
-            }
+            if let sound = recorder.liveAlerts.first?.title(loc, live: true), !presentation.showsInspector { return sound }
             if recorder.movie && engine.metrics.stale { return loc("No new frames for 6 seconds") }
         }
-        if obs.recording && !obs.paused {
-            if !engine.active && !engine.testing { return loc("Recording without a mirror signal") }
-            if let mic = obs.microphone.warning(loc, engine: engine, recording: true) { return mic }
-            if let iPad = obs.iPadAudio.warning(loc, engine: engine, recording: true) { return iPad }
-        }
-        if let gb = obs.freeGB, gb < 5 { return loc("Less than 5 GB left on the recording drive") }
-        if obs.recording && !obs.paused && engine.metrics.stale { return loc("No new frames for 6 seconds") }
         if engine.metrics.errors > 0 && !hasPicture { return loc("Cannot decode video. Try H.264.") }
         return nil
     }
@@ -79,18 +66,23 @@ struct MainView: View {
         GeometryReader { geometry in
             let folded = presentation.folded
             let layout = MirrorLayout(width: geometry.size.width, folded: folded)
-            let covered = presentation.showsInspector && layout.overlaysPicture
+            let covered = presentation.showsInspector && layout.overlaysPicture && !hasPicture
             // A sliver of the welcome instructions is unreadable behind a
             // narrow inspector. Keep the live surface mounted throughout.
             let compactIdle = layout.overlaysPicture && !hasPicture
             ZStack(alignment: compactIdle ? .center : .trailing) {
                 picture
-                    .padding(.trailing, presentation.showsTools ? layout.pictureInset : 0)
+                    .background {
+                        // Never put a blur or vibrancy view behind the video layer.
+                        if fitPicture { Color.black.ignoresSafeArea() }
+                        else { Color(nsColor: .windowBackgroundColor).ignoresSafeArea() }
+                    }
+                    .padding(.trailing, presentation.showsTools ? layout.pictureInset(hasPicture: hasPicture) : 0)
                     .opacity(covered && compactIdle ? 0 : 1)
                     .disabled(covered)
                     .accessibilityHidden(covered)
                 if covered {
-                    Color.black.opacity(compactIdle ? 0 : 0.16)
+                    Color(nsColor: .windowBackgroundColor)
                         .contentShape(Rectangle())
                         .onTapGesture { presentation.toggleInspector() }
                         .accessibilityHidden(true)
@@ -98,15 +90,16 @@ struct MainView: View {
                 // Keep the inspector's layout and controls alive across toggles. Moving
                 // a stable surface also lets a second click reverse an in-flight slide.
                 let visible = presentation.showsTools
-                RecordingView(draft: $draft, external: $externalTools, visible: visible,
+                RecordingView(markerTools: $markerTools, visible: visible,
                               folded: folded, toggleFold: { presentation.toggleRail() }) {
                     if presentation.showsTools { presentation.toggleInspector() }
                 }
                 .frame(width: layout.editorWidth)
                 .frame(width: layout.inspectorWidth, alignment: .trailing)
-                .recordingPanel(visible: visible)
-                .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
-                .padding(.vertical, MirrorLayout.inset)
+                .padding(.horizontal, layout.overlaysPicture ? 0 : MirrorLayout.inset)
+                .padding(.vertical, compactIdle ? 0 : MirrorLayout.inset)
+                .recordingPanel(visible: visible && folded, docked: !compactIdle)
+                .padding(.vertical, compactIdle ? MirrorLayout.inset : 0)
                 .offset(x: visible || compactIdle || reduceMotion ? 0 : layout.inspectorWidth + MirrorLayout.inset)
                 .opacity(visible ? 1 : 0)
                 .disabled(!visible)
@@ -121,13 +114,7 @@ struct MainView: View {
         }
         .ignoresSafeArea(.container, edges: focus ? .top : [])
         .frame(minWidth: fitPicture ? 96 : MirrorLayout.minimumWidth, minHeight: fitPicture ? 96 : 390)
-        .background {
-            if fitPicture { Color.black.ignoresSafeArea() }
-            else {
-                Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-                if !hasPicture { LiquidBackdrop(shape: Rectangle()).ignoresSafeArea() }
-            }
-        }
+        .background(.clear)
         .navigationTitle(engine.testing ? loc("Test Card") : loc("Screen Mirroring"))
         .navigationSubtitle(subtitle)
         .toolbar { tools }
@@ -143,17 +130,17 @@ struct MainView: View {
         .onReceive(NotificationCenter.default.publisher(for: UpdateSession.willRelaunch)) { event in
             guard let targetBuild = event.object as? String else { return }
             UpdateSession(movie: recorder.movie, movieSound: recorder.movieSound, waveSound: recorder.waveSound,
-                          keepSources: recorder.keepSources, external: externalTools, inspector: presentation.wantsInspector,
+                          keepSources: recorder.keepSources, external: markerTools, inspector: presentation.wantsInspector,
                           folded: presentation.folded)
                 .save(for: targetBuild)
         }
         .onAppear {
-            guard let session = UpdateSession.consume(), !recorder.active, !obs.active else { return }
+            guard let session = UpdateSession.consume(), !recorder.active, !timer.active else { return }
             recorder.movie = session.movie
             recorder.movieSound = session.movieSound
             recorder.waveSound = session.waveSound
             recorder.keepSources = session.keepSources
-            externalTools = session.external
+            markerTools = session.external
             if session.inspector {
                 presentation.showInspector()
                 if session.folded == true { presentation.toggleRail() }
@@ -174,13 +161,13 @@ struct MainView: View {
             presentation.exitFullScreen()
         }
         .onChange(of: warning) { _, value in
-            if (recorder.recording || obs.recording) && value != nil { NSApp.requestUserAttention(.informationalRequest) }
+            if recorder.recording && value != nil { NSApp.requestUserAttention(.informationalRequest) }
         }
         .onChange(of: recorder.notice) { _, value in
             if !value.isEmpty && !presentation.showsInspector { presentation.showInspector() }
         }
-        .onChange(of: obs.message) { _, message in
-            if presentation.visibleTools == .rail && message.hasPrefix("CSV write failed") {
+        .onChange(of: timer.writeFailed) { _, failed in
+            if failed && !presentation.showsInspector {
                 presentation.showInspector()
             }
         }
@@ -215,7 +202,7 @@ struct MainView: View {
                         AudioStage(showTime: !presentation.showsInspector && !focus)
                     } else {
                         ReceiverWelcome(showAudio: !presentation.showsTools) {
-                            externalTools = false
+                            markerTools = false
                             recorder.movie = false
                             presentation.toggleInspector()
                         }
@@ -318,7 +305,7 @@ struct MainView: View {
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
-           engine.pin.isEmpty, !obs.active, !recorder.active {
+           engine.pin.isEmpty, !timer.active, !recorder.active {
             ToolbarItem(placement: .primaryAction) {
                 if case .available(let release) = updates.state, release.hasArchive, !updates.cameraEnabled,
                    updates.installation != .failed, updates.installation != .busy, updates.transfer == .idle {
@@ -334,7 +321,7 @@ struct MainView: View {
                     .disabled(recorder.usesMirror)
             }
         }
-        if (recorder.recording || obs.active) && !presentation.showsInspector && !audioStage {
+        if (recorder.recording || timer.active) && !presentation.showsInspector && !audioStage {
             ToolbarItem(placement: .status) { RecordingStatus() }
         }
         if hasPicture {

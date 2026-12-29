@@ -64,7 +64,7 @@ struct ReviewRunner {
         Task { @MainActor in
             do {
                 let review = try InterfaceReview()
-                try await review.run(port: Int(CommandLine.arguments[2])!)
+                try await review.run()
                 NSApp.terminate(nil)
             } catch {
                 fatalError("Interface review failed: \(error)")
@@ -131,8 +131,7 @@ struct ReviewApp: App {
 struct InterfaceReview {
     let engine = Engine()
     let recorder: LocalRecorder
-    let obs: OBSController
-    let timer: OBSController
+    let timer: MarkerTimer
     let updates: UpdateChecker
     let language: Language
     let output: URL
@@ -142,11 +141,10 @@ struct InterfaceReview {
     init() throws {
         let args = CommandLine.arguments
         let directory = URL(fileURLWithPath: args[1])
-        output = URL(fileURLWithPath: args[3])
-        let translations = URL(fileURLWithPath: args[4])
+        output = URL(fileURLWithPath: args[2])
+        let translations = URL(fileURLWithPath: args[3])
         recorder = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
-        obs = OBSController(markerDirectory: directory)
-        timer = OBSController(markerDirectory: directory)
+        timer = MarkerTimer(directory: directory)
         let info = try PropertyListSerialization.propertyList(
             from: Data(contentsOf: translations.deletingLastPathComponent().appendingPathComponent("Info.plist")),
             format: nil) as! [String: Any]
@@ -225,7 +223,7 @@ struct InterfaceReview {
         precondition(shell.mirror.surface === surface)
     }
 
-    func run(port: Int) async throws {
+    func run() async throws {
         defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
         var open = MirrorPresentation()
         open.toggleInspector()
@@ -261,12 +259,13 @@ struct InterfaceReview {
             camera.check()
             try await wait("camera fixture") { camera.state == .ready }
             try await render("camera", 410, nil, CameraView(camera: camera))
-            try await render("video-tools", 328, 366, inspector(external: false), dark: true)
+            try await render("video-tools", 328, 366, inspector(), dark: true)
             try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
             recorder.movie = false
-            try await render("audio", 328, 640, inspector(external: false))
+            try await render("audio", 328, 640, inspector())
             recorder.movie = true
-            try await render("connection", 328, 540, inspector(), dark: true)
+            try await render("marker-tools", 328, 366, inspector(markers: true), dark: true)
+            try await render("microphone", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
         }
         language.choice = "en"
         try await updateViews()
@@ -276,9 +275,6 @@ struct InterfaceReview {
                              MainView(presentation: .constant(rail)).environment(\.reviewRailFocus, true),
                              dark: dark)
         }
-        var invalid = RecordingDraft()
-        invalid.port = "70000"
-        try await render("invalid-port", 328, 366, inspector(invalid))
         try await render("details", 300, nil, StreamDetails())
         engine.pin = "0427"
         try await render("pairing", 480, 354, ReceiverWelcome(), dark: true)
@@ -306,7 +302,7 @@ struct InterfaceReview {
             language.choice = locale
             let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
             local.separateTracks = false
-            let panel = inspector(external: false).environmentObject(local)
+            let panel = inspector().environmentObject(local)
             try await render("ready", 328, 366, panel)
             local.separateTracks = true
             try await render("tracks", 328, 540, panel, dark: locale == "en")
@@ -319,12 +315,25 @@ struct InterfaceReview {
             local.deviceID = MicDevice.system
             local.previewTake(.recording)
             try await render("local", 328, 366, panel, dark: true)
+            try await render("rail-recording", 1060, 640, MainView(presentation: .constant(rail))
+                .environmentObject(local), dark: locale != "zh-Hans")
+            local.previewTake(.recording, silent: true)
+            try await render("live-alert", 328, 366, panel)
             local.previewTake(.paused)
             try await render("local-paused", 328, 366, panel)
+            if locale == "en" {
+                try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)).environmentObject(local))
+            }
             local.previewTake(.idle)
             try await render("saved", 328, 640, panel)
             local.previewTake(.idle, silent: true)
             try await render("silent", 328, 366, panel, dark: true)
+            local.previewTake(.idle, silent: true, multiple: true)
+            try await render("multi-alert", 328, 366, panel)
+            local.movie = false
+            precondition(!local.includePad && local.separateTracks)
+            local.movie = true
+            precondition(local.includePad && local.separateTracks)
             local.separateTracks = false
         }
         language.choice = "en"
@@ -336,54 +345,17 @@ struct InterfaceReview {
         engine.metrics = Metrics()
         engine.active = false
 
-        timer.startTimer()
-        try await render("timer-empty", 328, 540, inspector().environmentObject(timer), dark: true)
+        timer.start()
+        try await render("timer-empty", 328, 540, inspector(markers: true), dark: true)
         timer.mark(.example)
-        try await render("first-marker", 328, 540, inspector().environmentObject(timer), dark: true)
+        try await render("first-marker", 328, 540, inspector(markers: true), dark: true)
         timer.mark(.retake)
-        try await render("timer", 328, 540, inspector().environmentObject(timer), dark: true)
+        try await render("timer", 328, 540, inspector(markers: true), dark: true)
         try await render("rail-timer", 480, 390, MainView(presentation: .constant(rail)).environmentObject(timer))
-        timer.stopTimer()
+        timer.togglePause()
+        try await render("timer-paused", 328, 366, inspector(markers: true))
+        timer.stop()
 
-        obs.connect(port: port, password: "test")
-        try await wait { obs.connected && obs.inputs.count == 2 }
-        try await render("choose-mic", 480, 396, MicrophoneView(input: obs.microphone))
-        obs.select("Course mic", for: obs.microphone)
-        obs.select("iPad capture", for: obs.iPadAudio)
-        try await wait { obs.microphone.syncOffset == -20 && obs.iPadAudio.syncOffset == 0
-            && obs.microphone.reading.db != nil && obs.iPadAudio.reading.db != nil }
-        var draft = RecordingDraft()
-        draft.microphone.updateOffset(input: obs.microphone.session, milliseconds: -20)
-        draft.microphone.expanded = true
-        for locale in ["en", "zh-HK", "zh-Hans"] {
-            language.choice = locale
-            let dark = locale == "zh-HK"
-            try await render("sound", 328, 785, inspector(draft), dark: dark)
-            try await render("microphone", 480, 396,
-                             MicrophoneView(input: obs.microphone), dark: dark)
-        }
-        language.choice = "en"
-        let initial = try await obs.readMicrophone()
-        var preset = initial.settings
-        preset.speechPreset(available: initial.available)
-        _ = try await obs.applyMicrophone(preset, to: initial)
-        try await wait { obs.microphone.reading.db != nil }
-        try await render("speech-preset", 480, 396, MicrophoneView(input: obs.microphone), dark: true)
-        obs.startRecording()
-        try await wait { obs.recording }
-        obs.mark(.example)
-        try await wait { obs.message == "OBS accepted the chapter" }
-        for locale in ["en", "zh-HK", "zh-Hans"] {
-            language.choice = locale
-            try await render("rail-recording", 1060, 640, MainView(presentation: .constant(rail)), dark: locale != "zh-Hans")
-            try await render("recording", 328, 640, inspector(), dark: locale != "zh-Hans")
-        }
-        obs.togglePause()
-        try await wait { obs.paused }
-        language.choice = "en"
-        try await render("rail-paused", 480, 390, MainView(presentation: .constant(rail)))
-        try await render("paused", 328, 366, inspector())
-        obs.disconnect()
         let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
         try Data(contentsOf: fixture).write(to: output.appendingPathComponent("Tracks.mov"), options: .atomic)
     }
@@ -391,10 +363,13 @@ struct InterfaceReview {
     private func checkToolbar() {
         var tools = MirrorPresentation()
         let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
-        func offered(external: Bool = false) -> Bool {
-            tools.offersVideoRecording(engine: engine, recorder: local, obs: obs, external: external)
+        func offered(markers: Bool = false) -> Bool {
+            tools.offersVideoRecording(engine: engine, recorder: local, timer: timer, markerTools: markers)
         }
-        precondition(offered() && !offered(external: true))
+        precondition(offered() && !offered(markers: true))
+        timer.start()
+        precondition(!offered())
+        timer.stop()
         tools.showInspector()
         precondition(!offered())
         tools.toggleRail()
@@ -464,12 +439,12 @@ struct InterfaceReview {
         language.choice = "en"
     }
 
-    private func inspector(_ draft: RecordingDraft = RecordingDraft(), external: Bool = true) -> some View {
-        RecordingView(draft: .constant(draft), external: .constant(external), close: {})
+    private func inspector(markers: Bool = false) -> some View {
+        RecordingView(markerTools: .constant(markers), close: {})
             .recordingPanel()
     }
 
-    private func wait(_ state: String = "simulated OBS", until ready: () -> Bool) async throws {
+    private func wait(_ state: String = "fixture", until ready: () -> Bool) async throws {
         for _ in 0..<100 {
             if ready() { return }
             try await Task.sleep(for: .milliseconds(50))
@@ -483,7 +458,7 @@ struct InterfaceReview {
         let root = content
             .frame(width: width, height: height)
             .background(Color(nsColor: .windowBackgroundColor))
-            .environmentObject(engine).environmentObject(obs).environmentObject(language).environmentObject(updates)
+            .environmentObject(engine).environmentObject(timer).environmentObject(language).environmentObject(updates)
             .environmentObject(recorder)
             .environment(\.locale, language.locale)
             .environment(\.colorScheme, dark ? .dark : .light)

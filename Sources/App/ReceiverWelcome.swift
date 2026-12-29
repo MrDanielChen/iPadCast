@@ -5,7 +5,7 @@ struct ReceiverWelcome: View {
     @EnvironmentObject private var loc: Language
 
     @EnvironmentObject private var recorder: LocalRecorder
-    @EnvironmentObject private var obs: OBSController
+    @EnvironmentObject private var timer: MarkerTimer
     var showAudio = false
     var openAudio: () -> Void = {}
 
@@ -27,7 +27,7 @@ struct ReceiverWelcome: View {
                 unavailable
             }
             if engine.pin.isEmpty && !engine.active && !engine.testing &&
-                !recorder.active && !obs.connected && !obs.connecting && !obs.active {
+                !recorder.active && !timer.active {
                 // Reserve the same height to avoid a vertical jump as tools slide in.
                 ZStack {
                     if showAudio && !starting {

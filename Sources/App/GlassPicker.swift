@@ -4,24 +4,14 @@ struct GlassPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
     let options: [GlassOption<Value>]
-    var alignWith: String?
     @State private var presented = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            if let alignWith {
-                ZStack(alignment: .leading) {
-                    Text(alignWith).hidden()
-                    Text(title)
-                }
-                .fixedSize().accessibilityHidden(true)
-            }
-            GlassMenuButton(title: title, value: options.first { $0.id == selection }?.name ?? "—",
-                            presented: $presented) {
-                GlassMenuList(options: options, selection: $selection) { presented = false }
-            }
-            .disabled(!options.contains(where: \.enabled))
+        GlassMenuButton(title: title, value: options.first { $0.id == selection }?.name ?? "—",
+                        presented: $presented) {
+            GlassMenuList(options: options, selection: $selection) { presented = false }
         }
+        .disabled(!options.contains(where: \.enabled))
     }
 }
 
@@ -154,8 +144,14 @@ struct GlassSegments<Value: Hashable>: View {
                 Button {
                     if !active { selection = item.id }
                 } label: {
-                    Text(verbatim: item.name).font(.callout.weight(active ? .semibold : .regular))
-                        .lineLimit(1).minimumScaleFactor(0.83)
+                    Group {
+                        if let symbol = item.symbol {
+                            Image(systemName: symbol).font(.system(size: 14, weight: .medium))
+                        } else {
+                            Text(verbatim: item.name).font(.callout.weight(active ? .semibold : .regular))
+                                .lineLimit(1).minimumScaleFactor(0.83)
+                        }
+                    }
                         .frame(maxWidth: .infinity, minHeight: 26)
                         .background {
                             if active {

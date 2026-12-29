@@ -523,11 +523,13 @@ final class LocalRecorder: ObservableObject {
 // Tests/App/review.py only. Exercise the real views without starting a session,
 // opening a microphone or reading a recording from the user's Mac.
 extension LocalRecorder {
-    func previewTake(_ phase: State, silent: Bool = false) {
+    func previewTake(_ phase: State, silent: Bool = false, multiple: Bool = false) {
         state = phase
         elapsed = 83
-        mic = SoundMeter.Reading(db: -14)
-        iPad = SoundMeter.Reading(db: -26)
+        mic = SoundMeter.Reading(db: silent ? -100 : -14, quiet: silent)
+        iPad = SoundMeter.Reading(db: -26, hot: silent)
+        self.silent = multiple ? [.microphone, .iPad] : []
+        normalizationFailed = multiple
         markers = [OBSMarker(title: "Example 1", seconds: 74.2, source: "iPadCast")]
         markerFile = folder.appendingPathComponent("Sample.csv")
         if phase == .idle {

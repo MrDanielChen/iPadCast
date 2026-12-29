@@ -10,7 +10,6 @@ struct VerifyRecordingButton: View {
     }
 
     @EnvironmentObject private var loc: Language
-    var external = false
     @State private var selecting = false
     @State private var file: Selection?
     @State private var tracks: [RecordingLevels] = []
@@ -81,8 +80,7 @@ struct VerifyRecordingButton: View {
         } catch let failure {
             guard !Task.isCancelled, file?.id == selection.id else { return }
             if case RecordingProbe.Failure.noTracks = failure {
-                error = external ? "No readable audio tracks. Check OBS Output settings or remux MKV to MP4."
-                                 : "No readable audio tracks. Choose a file with sound."
+                error = "No readable audio tracks. Choose a file with sound."
             } else {
                 error = "Could not read audio. Try an MP4, MOV or WAV file."
             }

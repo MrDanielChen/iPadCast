@@ -6,12 +6,14 @@ struct GlassOption<Value: Hashable>: Identifiable, Equatable {
     let id: Value
     let name: String
     let hint: String?
+    let symbol: String?
     let enabled: Bool
 
-    init(_ id: Value, _ name: String, hint: String? = nil, enabled: Bool = true) {
+    init(_ id: Value, _ name: String, hint: String? = nil, symbol: String? = nil, enabled: Bool = true) {
         self.id = id
         self.name = name
         self.hint = hint
+        self.symbol = symbol
         self.enabled = enabled
     }
 

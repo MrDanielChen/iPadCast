@@ -66,7 +66,7 @@ struct MirrorPresentation {
     }
 }
 
-/// The rail always sits beside the picture. Only the full panel can overlay it.
+/// Live video and the inspector occupy disjoint regions, even at minimum width.
 /// Keep the editor at its expanded width while clipping it during a fold.
 struct MirrorLayout {
     static let minimumWidth: CGFloat = 480
@@ -82,5 +82,10 @@ struct MirrorLayout {
         overlaysPicture = !folded && width < Self.minimumWidth + inspectorWidth + Self.inset * 2
     }
 
-    var pictureInset: CGFloat { overlaysPicture ? 0 : inspectorWidth + Self.inset * 2 }
+    var pictureInset: CGFloat { pictureInset(hasPicture: false) }
+
+    func pictureInset(hasPicture: Bool) -> CGFloat {
+        if overlaysPicture { return hasPicture ? inspectorWidth : 0 }
+        return inspectorWidth + Self.inset * 2
+    }
 }

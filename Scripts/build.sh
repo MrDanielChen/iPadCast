@@ -17,7 +17,7 @@ while IFS= read -r line; do
 done < <(cat .build/receiver-link.txt .build/video-link.txt)
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$(uname -m)-apple-macos14.0" \
     -F .build/sparkle -framework Sparkle \
-    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift \
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,Recording,Camera}/*.swift Sources/OBS/{OBSMarker,SoundCheck}.swift \
     .build/libReceiver.a .build/libVideo.a .build/voice/libVoice.a "${flags[@]}" \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$base/MacOS/iPadCast"
 cp Resources/Info.plist "$base/"

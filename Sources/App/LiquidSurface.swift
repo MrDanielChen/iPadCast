@@ -1,4 +1,19 @@
 import SwiftUI
+import AppKit
+
+/// Only the inspector samples the desktop. AppKit owns the backdrop blur,
+/// including transitions between active, inactive and high-contrast windows.
+private struct DesktopMaterial: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.blendingMode = .behindWindow
+        view.material = .sidebar
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
 
 /// Keeping each material behind its content
 /// prevents the system's glass vibrancy from recolouring labels and meters.
@@ -16,13 +31,16 @@ struct LiquidBackdrop<S: Shape>: View {
             } else {
                 if opaque {
                     shape.fill(Color(nsColor: .windowBackgroundColor))
-                    shape.fill(Color.white.opacity(scheme == .light ? (panel ? 0.40 : 0.62) : (panel ? 0.035 : 0)))
+                    shape.fill(Color.white.opacity(scheme == .light ? 0.62 : 0))
+                } else if panel {
+                    DesktopMaterial()
                 } else {
                     material
                 }
-                // One neutral tint. The changing scene supplies the colour.
-                shape.fill(Color(red: 0.48, green: 0.69, blue: 0.84)
-                    .opacity(panel ? (scheme == .dark ? 0.09 : 0.085) : 0.025))
+                if panel {
+                    // A luminance step only. Leave the hue of the mirror untouched.
+                    shape.fill(Color.primary.opacity(scheme == .light ? 0.026 : 0.042))
+                }
             }
         }
         .clipShape(shape)
@@ -46,12 +64,21 @@ struct LiquidBackdrop<S: Shape>: View {
 /// Specular reflection follows the pointer only along the edge. There is
 /// no animation clock or hit-testing overlay on the recording controls.
 struct InspectorSurface: ViewModifier {
+    var docked: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
     @State private var light: CGPoint?
 
     @ViewBuilder func body(content: Content) -> some View {
+        if docked {
+            surface(content, in: Rectangle())
+        } else {
+            floating(content)
+        }
+    }
+
+    @ViewBuilder private func floating(_ content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
             surface(content, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(20)), isUniform: true))
@@ -67,14 +94,23 @@ struct InspectorSurface: ViewModifier {
         let strong = contrast == .increased
         let dark = scheme == .dark
         return content.clipShape(shape)
-            .background { LiquidBackdrop(shape: shape, panel: true) }
+            .background {
+                LiquidBackdrop(shape: shape, panel: true)
+                    .shadow(color: .black.opacity(strong ? 0 : (dark ? 0.12 : 0.07)), radius: 3, y: 1)
+            }
             .overlay {
                 ZStack {
-                    shape.stroke(Color.primary.opacity(strong ? 0.64 : (dark ? 0.16 : 0.12)), lineWidth: 1)
+                    shape.stroke(Color.primary.opacity(strong ? 0.70 : (dark ? 0.21 : 0.19)), lineWidth: 1)
                     if !strong {
-                        shape.stroke(.white.opacity(dark ? 0.06 : 0.36), lineWidth: 6)
+                        // Catch the light on opposite corners of the inner lip.
+                        // The mask varies opacity only along the one-point rim.
+                        shape.stroke(.white.opacity(dark ? 0.45 : 0.97), lineWidth: 2.5)
                             .clipShape(shape)
-                        shape.stroke(.white.opacity(dark ? 0.20 : 0.90), lineWidth: 2)
+                            .mask {
+                                LinearGradient(colors: [.white, .white.opacity(0.16), .white.opacity(0.68)],
+                                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                            }
+                        shape.stroke(.white.opacity(dark ? 0.055 : 0.20), lineWidth: 4)
                             .clipShape(shape)
                         if let light, !reduceMotion {
                             shape.stroke(.white.opacity(0.90), lineWidth: 4)

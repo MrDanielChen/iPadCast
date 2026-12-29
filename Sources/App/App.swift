@@ -29,7 +29,7 @@ struct IPadCastApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var engine: Engine
     @StateObject private var recorder: LocalRecorder
-    @StateObject private var obs = OBSController()
+    @StateObject private var timer = MarkerTimer()
     @StateObject private var loc = Language()
     @StateObject private var updates = UpdateChecker(cameraEnabled: VirtualCamera.identifier != nil)
     @State private var presentation = MirrorPresentation()
@@ -41,11 +41,11 @@ struct IPadCastApp: App {
         _recorder = StateObject(wrappedValue: LocalRecorder(feed: feed))
     }
 
-    private var canMark: Bool { recorder.recording ? recorder.state == .recording : obs.active && !obs.paused }
+    private var canMark: Bool { recorder.recording ? recorder.state == .recording : timer.active && !timer.paused }
 
     private func mark(_ kind: OBSMarkKind) {
         if recorder.recording { recorder.mark(kind) }
-        else { obs.mark(kind) }
+        else { timer.mark(kind) }
     }
 
     private func exportRecordingLog() {
@@ -76,7 +76,7 @@ struct IPadCastApp: App {
     var body: some Scene {
         Window("iPadCast", id: "mirror") {
             MainView(presentation: $presentation)
-                .environmentObject(engine).environmentObject(obs).environmentObject(loc)
+                .environmentObject(engine).environmentObject(timer).environmentObject(loc)
                 .environmentObject(updates).environmentObject(recorder)
                 .environment(\.locale, loc.locale)
                 .disabled(updates.installation == .restarting)
@@ -84,10 +84,10 @@ struct IPadCastApp: App {
                     delegate.engine = engine
                     delegate.recorder = recorder
                     if updates.installHandler == nil {
-                        let idle = { [engine, recorder, obs, weak updates] in
+                        let idle = { [engine, recorder, timer, weak updates] in
                             updates?.editingSettings == false &&
                             !recorder.active && !recorder.verifying && !recorder.rendering && recorder.listening == nil &&
-                            !obs.active && !obs.busy && !engine.active && !engine.testing &&
+                            !timer.active && !engine.active && !engine.testing &&
                             engine.pin.isEmpty && !engine.camera.state.sharing
                         }
                         delegate.updates = updates
@@ -133,7 +133,7 @@ struct IPadCastApp: App {
                 Divider()
                 Button(engine.testing ? loc("Exit Test Card") : loc("Show Test Card")) { engine.toggleTest() }
                     .keyboardShortcut("t", modifiers: [.command, .shift])
-                    .disabled(recorder.usesMirror || (!engine.testing && (!engine.canShowTestCard || obs.recording)))
+                    .disabled(recorder.usesMirror || (!engine.testing && !engine.canShowTestCard))
                 Button(engine.muted ? loc("Unmute iPad Audio") : loc("Mute iPad Audio")) { engine.muted.toggle() }
                     .keyboardShortcut("m", modifiers: [.command, .shift])
                 Button(presentation.fullScreen ? loc("Exit Full Screen") : loc("Enter Full Screen")) {
@@ -174,7 +174,7 @@ struct IPadCastApp: App {
 
         Settings {
             Preferences(options: engine.options)
-                .environmentObject(recorder).environmentObject(obs)
+                .environmentObject(recorder).environmentObject(timer)
                 .environmentObject(engine).environmentObject(loc).environmentObject(updates)
                 .environment(\.locale, loc.locale)
                 .disabled(updates.installation == .restarting)

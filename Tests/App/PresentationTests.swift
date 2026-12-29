@@ -21,6 +21,8 @@ import Foundation
             precondition(rail.pictureInset == 80 && CGFloat(width) - rail.pictureInset >= 400)
             precondition(layout.inspectorWidth + MirrorLayout.inset * 2 <= CGFloat(width))
             precondition(layout.pictureInset >= previousInset)
+            let liveInset = layout.pictureInset(hasPicture: true)
+            precondition(liveInset >= layout.inspectorWidth && CGFloat(width) - liveInset >= 152)
             if layout.overlaysPicture {
                 precondition(layout.pictureInset == 0)
             } else {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only idle controls cross an update. Never encode a recording, a Tune
-/// preview, an OBS connection or the contents of the recording draft.
+/// preview or a running timer. Keep the old external key for the marker tab.
 struct UpdateSession: Codable, Equatable {
     let movie, movieSound, waveSound, keepSources, external, inspector: Bool
 

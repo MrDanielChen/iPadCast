@@ -40,7 +40,6 @@ struct CameraMenu: View {
 struct CameraView: View {
     @EnvironmentObject var loc: Language
     @EnvironmentObject var engine: Engine
-    @EnvironmentObject private var obs: OBSController
     @EnvironmentObject private var recorder: LocalRecorder
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var camera: VirtualCamera
@@ -162,7 +161,7 @@ struct CameraView: View {
                 Button(loc("Start Virtual Camera")) { camera.start() }.liquidButton(prominent: true)
             } else if engine.canShowTestCard && !engine.testing {
                 Button(loc("Show Test Card")) { engine.toggleTest() }
-                    .disabled(obs.recording || recorder.usesMirror)
+                    .disabled(recorder.usesMirror)
             }
         case .starting, .live:
             Button(loc("Stop Virtual Camera")) { camera.stop() }

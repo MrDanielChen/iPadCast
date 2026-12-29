@@ -13,7 +13,7 @@ Scripts/build-sparkle.sh
 Scripts/build-denoiser.sh
 swiftc -swift-version 5 -typecheck -target "$(uname -m)-apple-macos14.0" \
     -F .build/sparkle -framework Sparkle \
-    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift
+    -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,Recording,Camera}/*.swift Sources/OBS/{OBSMarker,SoundCheck}.swift
 swiftc -swift-version 5 -O -import-objc-header .build/voice/include/rnnoise.h \
     Sources/Recording/{VoiceStrip,VoiceNoise,CaptureMixer,VoiceCalibration}.swift Sources/OBS/SoundCheck.swift \
     Tests/Recording/MixTests.swift .build/voice/libVoice.a -o .build/test-capture
@@ -30,11 +30,14 @@ swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pai
 .build/test-pairing
 swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
 .build/test-language
+swiftc -swift-version 5 Sources/App/{MarkerTimer,RecordingAlerts}.swift Sources/OBS/{OBSMarker,SoundCheck}.swift \
+    Sources/Audio/RecordingLevels.swift Tests/App/RecordingToolsTests.swift -o .build/test-recording-tools
+.build/test-recording-tools
 swiftc -swift-version 5 Sources/App/GlassOption.swift Tests/App/GlassOptionTests.swift -o .build/test-glass-options
 .build/test-glass-options
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
-swiftc -swift-version 5 Sources/App/{MirrorPresentation,RecordingDraft}.swift Sources/OBS/OBSSettings.swift \
+swiftc -swift-version 5 Sources/App/MirrorPresentation.swift Tests/OBS/RecordingDraft.swift Sources/OBS/OBSSettings.swift \
     Tests/App/PresentationTests.swift -o .build/test-presentation
 .build/test-presentation
 Tests/Receiver/run.sh

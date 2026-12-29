@@ -488,3 +488,16 @@ Finish the current session before updating.	請先結束目前的工作階段再
 Apply or cancel changes before updating.	請先套用或取消變更再更新。	请先应用或取消更改再更新。
 Update failed. Try again or check the release on GitHub.	更新失敗。請再試一次或前往 GitHub 查看版本。	更新失败。请重试或前往 GitHub 查看版本。
 Too many incorrect codes. Try again in	輸錯配對碼次數過多。請稍後再試，尚餘	配对码输错次数过多。请稍后重试，剩余
+Microphone silent	咪高峰沒有收音	麦克风没有声音
+iPad audio silent	iPad 沒有聲音	iPad 没有声音
+Check the microphone input.	請檢查咪高峰輸入。	请检查麦克风输入。
+Check the iPad volume and connection.	請檢查 iPad 音量及連線。	请检查 iPad 音量和连接。
+Lower the iPad volume.	請調低 iPad 音量。	请调低 iPad 音量。
+Recording details	錄製詳情	录制详情
+Audio details	收音詳情	收音详情
+Lower the mic gain.	請調低咪高峰增益。	请调低麦克风增益。
+No sound detected	沒有偵測到聲音	未检测到声音
+Turn off video for audio only.	關閉畫面即可只錄音。	关闭画面即可仅录音。
+Enable video and both audio inputs to separate tracks.	開啟畫面和兩個音源即可分軌。	开启画面和两个音源即可分轨。
+Gain	增益	增益
+Check & tune	測試及調校	测试并调校
