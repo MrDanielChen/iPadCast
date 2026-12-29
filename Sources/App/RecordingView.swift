@@ -106,6 +106,9 @@ struct RecordingView: View {
                     LocalRecordingView(visible: expanded).transition(.opacity)
                 }
             }
+            // Keep scrollable rows above the coloured waterline, including
+            // when the window is at its minimum height.
+            .padding(.bottom, 26)
             .smoothChange(mode.wrappedValue)
             .opacity(folded ? 0 : 1)
             .disabled(!expanded)

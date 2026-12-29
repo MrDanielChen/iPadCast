@@ -5,6 +5,19 @@ import SwiftUI
 // It can't start a receiver or read a Mac's actual name or pairing information.
 func macName() -> String { "Studio Mac" }
 
+// A headless host may decline a key-window focus request. Keep separate
+// snapshots of the rendering state and the actual window's focus behaviour.
+private struct ReviewRailFocus: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var reviewRailFocus: Bool {
+        get { self[ReviewRailFocus.self] }
+        set { self[ReviewRailFocus.self] = newValue }
+    }
+}
+
 @MainActor
 final class Engine: ObservableObject {
     let mirror = MirrorLayer(feed: RecordingFeed())
@@ -248,6 +261,11 @@ struct InterfaceReview {
         language.choice = "en"
         try await updateViews()
         try await render("rail-dark", 480, 390, MainView(presentation: .constant(rail)), dark: true)
+        for dark in [false, true] {
+            try await render(dark ? "rail-focus-dark" : "rail-focus", 480, 390,
+                             MainView(presentation: .constant(rail)).environment(\.reviewRailFocus, true),
+                             dark: dark)
+        }
         var invalid = RecordingDraft()
         invalid.port = "70000"
         try await render("invalid-port", 328, 366, inspector(invalid))

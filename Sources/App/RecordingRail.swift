@@ -52,7 +52,7 @@ struct RecordingRail: View {
                 .keyboardShortcut(canDismiss ? .cancelAction : nil)
         }
         .padding(.top, 8)
-        .padding(.bottom, 20)
+        .padding(.bottom, active ? 32 : 20)
         .frame(width: MirrorLayout.railWidth)
     }
 
@@ -123,12 +123,19 @@ struct RailButton: View {
         self.action = action
     }
 
-    // macOS 26 can invert the dynamic label colour of a selected button.
-    // Our selection tile stays light, so resolve the ink against the tile.
+    // Dynamic label colours can invert independently on macOS 26 glass.
+    // Resolve all symbols against the same surface, including selection.
     private var ink: Color {
-        guard selected else { return Color(nsColor: .labelColor) }
-        return scheme == .dark ? .white : Color(white: contrast == .increased ? 0 : 0.13)
+        let strong = contrast == .increased
+        return Color(white: scheme == .dark ? (strong ? 1 : 0.94) : (strong ? 0 : 0.13))
     }
+
+    #if INTERFACE_REVIEW
+    @Environment(\.reviewRailFocus) private var reviewFocus
+    private var showsFocus: Bool { focused || (reviewFocus && symbol == "chevron.left") }
+    #else
+    private var showsFocus: Bool { focused }
+    #endif
 
     var body: some View {
         Button(action: action) {
@@ -153,7 +160,7 @@ struct RailButton: View {
         }
         #endif
         .overlay {
-            if focused {
+            if showsFocus {
                 Self.tile.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
                                        lineWidth: contrast == .increased ? 3 : 2)
                     .allowsHitTesting(false)
@@ -212,7 +219,7 @@ struct RecordingWaterline: View {
                                               depth.opacity(dark ? 0.48 : 0.32)],
                                      startPoint: .topLeading, endPoint: .bottomTrailing))
                 .overlay(Wave().stroke(.white.opacity(dark ? 0.32 : 0.65), lineWidth: 1))
-                .frame(height: 30 + 26 * CGFloat(amount))
+                .frame(height: 30 + 18 * CGFloat(amount))
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
