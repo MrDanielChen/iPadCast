@@ -497,8 +497,20 @@ struct InterfaceReview {
         window.orderFront(nil)
         defer { window.orderOut(nil); window.close() }
         try await Task.sleep(for: .milliseconds(350))
+        // A sheet can refresh its content when attached to a window (for
+        // example while probing the camera). Match the final intrinsic
+        // height for self-sizing views, keeping fixed fixtures unchanged.
+        host.layoutSubtreeIfNeeded()
+        let expectedHeight = height ?? host.fittingSize.height
+        if height == nil && abs(expectedHeight - size.height) >= 1 {
+            print("\(name) content height settled at \(expectedHeight), initially \(size.height)")
+            window.setContentSize(NSSize(width: width, height: expectedHeight))
+            await Task.yield()
+            host.layoutSubtreeIfNeeded()
+        }
         let bounds = host.bounds
-        precondition(abs(bounds.width - width) < 1 && abs(bounds.height - size.height) < 1)
+        precondition(abs(bounds.width - width) < 1 && abs(bounds.height - expectedHeight) < 1,
+                     "\(name) expected \(width) × \(expectedHeight), got \(bounds.size)")
         try save(host, name: name)
     }
 

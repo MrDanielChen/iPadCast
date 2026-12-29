@@ -66,7 +66,10 @@ struct CameraView: View {
                 Spacer()
                 SymbolButton(loc("Close"), "xmark") { dismiss() }.keyboardShortcut(.cancelAction)
             }
+            // The asynchronous device check briefly replaces the status
+            // and hides the action. Keep the sheet steady during that probe.
             status.fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 20, alignment: .leading)
             if let failure = camera.failure {
                 Label(loc(failure), systemImage: "exclamationmark.triangle")
                     .fixedSize(horizontal: false, vertical: true)
@@ -84,6 +87,7 @@ struct CameraView: View {
                 Spacer()
                 action
             }
+            .frame(minHeight: 28)
         }
         .padding(20).frame(width: 410)
         .liquidButton()
