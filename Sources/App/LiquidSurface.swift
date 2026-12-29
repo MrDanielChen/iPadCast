@@ -1,6 +1,54 @@
 import SwiftUI
 import AppKit
 
+/// Clear the window backing only while the desktop pane is visible. SwiftUI
+/// draws an opaque sibling behind the mirror. Restore AppKit's original
+/// backing on hide, fullscreen, accessibility changes and window moves.
+struct SidebarWindowGround: NSViewRepresentable {
+    let enabled: Bool
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    final class Anchor: NSView {
+        private var previous: (opaque: Bool, color: NSColor)?
+        var transparent = false { didSet { updateBacking() } }
+
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow !== window { restore() }
+            super.viewWillMove(toWindow: newWindow)
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            updateBacking()
+        }
+
+        private func updateBacking() {
+            guard let window else { return }
+            guard transparent else { restore(); return }
+            if previous == nil { previous = (window.isOpaque, window.backgroundColor) }
+            if window.isOpaque { window.isOpaque = false }
+            if window.backgroundColor != .clear { window.backgroundColor = .clear }
+        }
+
+        func restore() {
+            guard let previous, let window else { return }
+            window.backgroundColor = previous.color
+            window.isOpaque = previous.opaque
+            self.previous = nil
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor(frame: .zero) }
+    func updateNSView(_ view: Anchor, context: Context) {
+        let on = enabled && !opaque && contrast != .increased
+        if view.transparent != on { view.transparent = on }
+    }
+    static func dismantleNSView(_ view: Anchor, coordinator: ()) { view.restore() }
+}
+
 /// Only the inspector samples the desktop. AppKit owns the backdrop blur,
 /// including transitions between active, inactive and high-contrast windows.
 private struct DesktopMaterial: NSViewRepresentable {

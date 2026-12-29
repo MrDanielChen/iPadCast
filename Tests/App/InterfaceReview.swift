@@ -225,6 +225,7 @@ struct InterfaceReview {
 
     func run() async throws {
         defer { UserDefaults.standard.removePersistentDomain(forName: preferenceSuite) }
+        checkWindowBacking()
         var open = MirrorPresentation()
         open.toggleInspector()
         var rail = open
@@ -304,6 +305,8 @@ struct InterfaceReview {
             local.separateTracks = false
             let panel = inspector().environmentObject(local)
             try await render("ready", 328, 366, panel)
+            try await render("compact-picture", 480, 390, MainView(presentation: .constant(open))
+                .environmentObject(local), dark: locale == "en")
             local.separateTracks = true
             try await render("tracks", 328, 540, panel, dark: locale == "en")
             local.deviceID = "missing-input"
@@ -358,6 +361,29 @@ struct InterfaceReview {
 
         let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
         try Data(contentsOf: fixture).write(to: output.appendingPathComponent("Tracks.mov"), options: .atomic)
+    }
+
+    private func checkWindowBacking() {
+        // Exercise window lifecycle independently of the runner's own
+        // transparency preference, without capturing the desktop.
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 160),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.backgroundColor = .black
+        window.isOpaque = true
+        let anchor = SidebarWindowGround.Anchor(frame: .zero)
+        window.contentView!.addSubview(anchor)
+        for _ in 0..<3 {
+            anchor.transparent = true
+            precondition(!window.isOpaque && window.backgroundColor == .clear)
+            anchor.transparent = false
+            precondition(window.isOpaque && window.backgroundColor == .black)
+        }
+        anchor.transparent = true
+        anchor.removeFromSuperview()
+        precondition(window.isOpaque && window.backgroundColor == .black)
+        print("Window backing passed open, close and detach checks")
     }
 
     private func checkToolbar() {

@@ -26,6 +26,21 @@ extension SoundCheck.Advice {
 }
 
 extension RecordingAlert {
+    var sourceSymbol: String? {
+        switch self {
+        case .silent(let source), .overload(let source): return source == .microphone ? "mic.fill" : "ipad.landscape"
+        default: return nil
+        }
+    }
+
+    func shortTitle(_ loc: Language, live: Bool) -> String {
+        switch self {
+        case .silent: return live ? loc("No sound for 8 seconds.") : loc("No sound detected")
+        case .overload: return loc("Near clipping")
+        default: return title(loc, live: live)
+        }
+    }
+
     func title(_ loc: Language, live: Bool = false) -> String {
         switch self {
         case .silent(let source):
@@ -86,7 +101,8 @@ struct SoundSummary<Details: View>: View {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .symbolRenderingMode(.palette).foregroundStyle(.black, .orange)
                     }
-                    Text(title).font(.callout.weight(.medium))
+                    if let symbol = alerts.first?.sourceSymbol { Image(systemName: symbol) }
+                    Text(alerts.first?.shortTitle(loc, live: live) ?? title).font(.callout.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     if alerts.count > 1 {
@@ -113,7 +129,14 @@ struct SoundSummary<Details: View>: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(alerts.indices, id: \.self) { index in
                         let issue = alerts[index]
-                        if index != 0 { Text(issue.title(loc, live: live)).fontWeight(.medium) }
+                        if index != 0 {
+                            HStack {
+                                if let symbol = issue.sourceSymbol { Image(systemName: symbol) }
+                                Text(issue.shortTitle(loc, live: live)).fontWeight(.medium)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(issue.title(loc, live: live))
+                        }
                         if let hint = issue.guidance(loc) { Text(hint).supportingText() }
                     }
                     details()

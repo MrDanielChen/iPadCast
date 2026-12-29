@@ -66,10 +66,10 @@ struct MainView: View {
         GeometryReader { geometry in
             let folded = presentation.folded
             let layout = MirrorLayout(width: geometry.size.width, folded: folded)
-            let covered = presentation.showsInspector && layout.overlaysPicture && !hasPicture
             // A sliver of the welcome instructions is unreadable behind a
             // narrow inspector. Keep the live surface mounted throughout.
             let compactIdle = layout.overlaysPicture && !hasPicture
+            let covered = presentation.showsInspector && compactIdle
             ZStack(alignment: compactIdle ? .center : .trailing) {
                 picture
                     .background {
@@ -78,7 +78,7 @@ struct MainView: View {
                         else { Color(nsColor: .windowBackgroundColor).ignoresSafeArea() }
                     }
                     .padding(.trailing, presentation.showsTools ? layout.pictureInset(hasPicture: hasPicture) : 0)
-                    .opacity(covered && compactIdle ? 0 : 1)
+                    .opacity(covered ? 0 : 1)
                     .disabled(covered)
                     .accessibilityHidden(covered)
                 if covered {
@@ -114,12 +114,15 @@ struct MainView: View {
         }
         .ignoresSafeArea(.container, edges: focus ? .top : [])
         .frame(minWidth: fitPicture ? 96 : MirrorLayout.minimumWidth, minHeight: fitPicture ? 96 : 390)
-        .background(.clear)
+        .background {
+            SidebarWindowGround(enabled: presentation.showsTools && !fullscreen)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
         .navigationTitle(engine.testing ? loc("Test Card") : loc("Screen Mirroring"))
         .navigationSubtitle(subtitle)
         .toolbar { tools }
         .sheet(isPresented: $presentation.showingCamera) { CameraView(camera: engine.camera) }
-        .toolbarBackground(.hidden, for: .windowToolbar)
+        .toolbarBackground(presentation.showsTools ? .visible : .hidden, for: .windowToolbar)
         .toolbar(focus ? .hidden : .visible, for: .windowToolbar)
         .autoHideFullScreenToolbar()
         .task(id: fullscreen ? nil : (fitPicture ? engine.metrics.pictureSize : CGSize.zero)) {
@@ -160,7 +163,7 @@ struct MainView: View {
             guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
             presentation.exitFullScreen()
         }
-        .onChange(of: warning) { _, value in
+        .onChange(of: warning ?? recorder.liveAlerts.first?.title(loc, live: true)) { _, value in
             if recorder.recording && value != nil { NSApp.requestUserAttention(.informationalRequest) }
         }
         .onChange(of: recorder.notice) { _, value in

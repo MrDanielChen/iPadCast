@@ -1,5 +1,16 @@
 # iPadCast handoff
 
+## Simplified recording tools for 0.2.12 (build 25)
+
+Verify the desktop shows through the recording sidebar on a Mac. Place
+a window behind the app and move it. The mirror should remain opaque,
+including when recording, folding or resizing. Check Reduce Transparency,
+Increase Contrast and VoiceOver names. Verify that the video switch changes
+MOV to WAV and that toggling either source keeps the remembered split
+track preference. Compare the three microphone setup columns, saved
+warnings, keyboard markers and the manual CSV timer. In OBS add a Syphon
+Client and record there. The production app excludes the OBS controller.
+
 ## Liquid Glass candidate for 0.2.12 (build 24)
 
 Compare light and dark mode at 480 × 390. Check the rail, mode selector,

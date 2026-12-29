@@ -98,10 +98,10 @@ toolbar to start a video. Press **⇧⌘R** to change inputs or the save folder.
 Press **⌥⌘1** for an example, **⌥⌘2** for a retake or **⌥⌘3** for a slip.
 iPadCast saves the markers as a CSV beside your recording.
 
-For timestamps alone, choose **OBS → Start Marker Timer** while
-disconnected from OBS. With OBS connected, the timer starts when OBS
-begins recording. In either mode of the OBS tools, click a marker to copy
-its timecode or **Show CSV** to locate the file in Finder.
+For timestamps alone, select the timer icon and click **Start Marker Timer**.
+Start, pause and stop this clock manually alongside an external recording.
+Click a timecode to copy it, the count to see earlier markers, or the folder
+to locate the CSV in Finder.
 
 ## Controls
 
@@ -110,15 +110,13 @@ time to open Settings. Use the info button for **Stream Details** and the
 idle test card. Mute appears with the picture. Use **View → Always on Top**
 to pin the window and the green window button to enter full screen.
 
-The rightmost toolbar button opens the recording tools beside the picture
-in wide windows or over it in narrow ones. The clock and recording controls
-stay visible while you scroll. Hiding the tools preserves pending
-connection and audio sync edits for the current session. Pick a mode at the
-top. Click the arrow at the top right to fold the panel into a narrow strip.
-Select a mode to reopen it. During a recording, the strip offers pause,
-resume and three marker buttons. The count shows how many markers you have
-added. The blue wave at the bottom follows the input level. Use **Stop and
-save** in the toolbar to finish a local take while the tools are folded.
+In build 25 the rightmost toolbar button opens the recording tools beside
+the picture. Use the record icon for local capture or the timer icon for
+timestamps. Collapse the sidebar with the top right arrow. During capture
+the strip offers pause, resume and the three markers. The toolbar's red
+square stops and saves the local take. Hover over any icon for its name.
+The sidebar uses the desktop material when transparency is available.
+The mirror and all recorded frames remain opaque.
 
 | Action | Shortcut |
 | --- | --- |
@@ -175,23 +173,23 @@ VirtualCamera4Mac instead.
 ## Recording in iPadCast
 
 1. Click **Audio only…** on the welcome screen to set up a mic, or use
-   **⇧⌘R** for all tools. Choose **iPad video** for a MOV or
-   **Audio only** for a WAV. Audio only works with just your Mac and a mic.
-2. Select the mic. Choose **Speech** or **Singing** in **Voice processing**. **Check & tune mic**
+   **⇧⌘R** for all tools. The three switches control video, iPad sound
+   and separate MOV tracks. Turn off video to save a WAV.
+2. Select the mic and open the sliders beside it. Choose **Speech** or **Singing**. **Check & tune**
    requests permission, measures two quiet seconds, then takes five seconds
    of your normal speaking or singing. Compare **Original** with **Tuned**.
    Use **Undo** to restore the previous settings. You can adjust isolation,
    low cut, three-band EQ, the compressor and gain under **Voice processing**.
 3. Turn **iPad audio** on if needed. Open **iPad volume** and play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
-   Select **Mic off** to record iPad audio by itself. With the mic and **iPad audio**
+   Select **Off** to record iPad audio by itself. With the mic and **iPad audio**
    on, turn on **Separate MOV tracks** to edit the sources in one movie. Track 1
    plays the mix. In your editor, mute it and enable **Voice** (2) and **iPad** (3).
 4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
    original inputs before effects and volume changes. Choose **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.
    Press the red square (**⇧⌘S**) to stop and save. iPadCast checks up to the
-   first 30 seconds of audio. The inspector shows the filename. Open the take from
+   first 30 seconds of audio. Expand the audio result for peaks, other warnings and troubleshooting. Open the take from
    the selected recording folder. The default folder is `~/Movies/iPadCast`.
 
 The MOV contains the decoded iPad image in H.264, without the Mac desktop
@@ -210,11 +208,11 @@ recording time, versions, error codes and outcomes. It excludes audio, video,
 paths and device identifiers. Review it before sharing it in a GitHub issue.
 iPadCast never uploads it automatically.
 
-## Optional OBS recording
+## Multi-scene recording in OBS
 
-Press **⇧⌘R** and choose **OBS → Connect to OBS** to control OBS on this Mac.
-In this mode, OBS saves the video. The [OBS setup guide](OBS.md) covers
-Syphon, microphone setup, audio sync, recording alerts and chapter markers.
+Add a Syphon Client in OBS and select iPadCast. Switch scenes, set
+audio levels and record in OBS. The optional CSV timer in iPadCast
+runs independently. See the [Syphon setup guide](OBS.md).
 
 ## Drawing on iPad
 

@@ -110,8 +110,8 @@ struct LocalRecordingView: View {
         if recorder.state == .checking || recorder.recording {
             if !recorder.liveAlerts.isEmpty {
                 SoundSummary(alerts: recorder.liveAlerts, live: true) {
-                    if recorder.hasMic { Text(loc("Microphone") + "  " + db(recorder.mic.db)) }
-                    if recorder.includePad { Text(loc("iPad audio") + "  " + db(recorder.iPad.db)) }
+                    if recorder.hasMic { Label(db(recorder.mic.db), systemImage: "mic.fill").accessibilityLabel(loc("Microphone")).accessibilityValue(db(recorder.mic.db)) }
+                    if recorder.includePad { Label(db(recorder.iPad.db), systemImage: "ipad.landscape").accessibilityLabel(loc("iPad audio")).accessibilityValue(db(recorder.iPad.db)) }
                 }
             }
             VStack(spacing: 5) {

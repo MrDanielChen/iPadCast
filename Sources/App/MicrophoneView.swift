@@ -5,9 +5,9 @@ struct MicrophonePicker: View {
     @EnvironmentObject private var loc: Language
 
     private var micOptions: [GlassOption<String>] {
-        var options = [GlassOption(MicDevice.off, loc("Mic off")), GlassOption(MicDevice.system, loc("System default"))]
+        var options = [GlassOption(MicDevice.off, loc("Off")), GlassOption(MicDevice.system, loc("System default"))]
         if !recorder.micAvailable {
-            options.append(GlassOption(recorder.deviceID, loc("Choose a Microphone"), enabled: false))
+            options.append(GlassOption(recorder.deviceID, loc("Device unavailable"), enabled: false))
         }
         return options + recorder.devices.map { GlassOption($0.id, $0.name) }
     }
@@ -17,25 +17,32 @@ struct MicrophonePicker: View {
     }
 }
 
-/// Labels and fields share the same left edges, including the gain slider.
-/// Keep scrolling inside the sheet, with no extra inset on individual rows.
+/// Use identical side columns for the device, voice and effects rows.
 private struct MicSetting<Field: View>: View {
     let title: String
     let symbol: String
     let field: Field
+    var refresh: (() -> Void)?
 
-    init(_ title: String, _ symbol: String, @ViewBuilder field: () -> Field) {
+    init(_ title: String, _ symbol: String, refresh: (() -> Void)? = nil, @ViewBuilder field: () -> Field) {
         self.title = title
         self.symbol = symbol
+        self.refresh = refresh
         self.field = field()
     }
+
+    @EnvironmentObject private var loc: Language
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol).font(.system(size: 15))
                 .frame(width: 24).help(title).accessibilityHidden(true)
             field.frame(maxWidth: .infinity)
-            Color.clear.frame(width: 26, height: 1).accessibilityHidden(true)
+            if let refresh {
+                SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: refresh)
+            } else {
+                Color.clear.frame(width: 26, height: 1).accessibilityHidden(true)
+            }
         }
     }
 }
@@ -50,12 +57,8 @@ struct MicrophoneView: View {
         VStack(spacing: 14) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "mic.fill").font(.system(size: 17))
-                            .frame(width: 24)
-                            .accessibilityLabel(loc("Input device"))
+                    MicSetting(loc("Input device"), "mic.fill", refresh: recorder.refresh) {
                         MicrophonePicker()
-                        SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: recorder.refresh)
                     }
                     .disabled(recorder.active)
                     if !recorder.micAvailable {
