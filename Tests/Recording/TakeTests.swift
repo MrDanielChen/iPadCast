@@ -115,9 +115,10 @@ enum TakeTests {
                 if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
             }
             if video && segment == 0 {
+                // Request the cut on the source timeline, even on a cold writer.
+                session.setPaused(true)
                 precondition(started.wait(timeout: deadline) == .success)
                 if finished.wait(timeout: .now()) == .success { return try saved!.get() }
-                session.setPaused(true)
                 precondition(transition.wait(timeout: .now() + 3) == .success)
                 let recorded = session.markerClock.seconds()
                 print("First movie segment: \(recorded)s")
@@ -657,6 +658,49 @@ enum TakeTests {
         print("USB movie timing, early iPad audio at start/resume, stream reset and other routes passed.")
     }
 
+    // Hold a real writer tick across each control request, like a slow
+    // first image conversion. No assumptions about encoder or runner speed.
+    static func delayedControls(_ folder: URL) throws {
+        let url = folder.appendingPathComponent("delayed-controls.wav")
+        let plan = TakePlan(mode: .wave, url: url, iPadDB: 0)
+        let occupied = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
+        let paused = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
+        var holdNextTick = true
+        var saved: Result<TakeResult, Error>?
+        let session = TakeSession(plan: plan, feed: RecordingFeed()) { event in
+            switch event {
+            case .progress where holdNextTick:
+                holdNextTick = false
+                occupied.signal()
+                precondition(release.wait(timeout: .now() + 5) == .success)
+            case .paused(true): paused.signal()
+            case .paused(false): holdNextTick = true
+            case .complete(let result):
+                saved = result
+                finished.signal()
+            default: break
+            }
+        }
+        session.start()
+        for stop in [false, true] {
+            precondition(occupied.wait(timeout: .now() + 5) == .success)
+            Thread.sleep(forTimeInterval: 0.04) // Let the next timer tick become due.
+            let before = session.markerClock.seconds()
+            if stop { session.stop() } else { session.setPaused(true) }
+            let after = session.markerClock.seconds()
+            Thread.sleep(forTimeInterval: 0.4)
+            release.signal()
+            precondition((stop ? finished : paused).wait(timeout: .now() + 5) == .success)
+            let cut = session.markerClock.seconds()
+            precondition((before...after).contains(cut), "Delayed control moved the cut to \(cut)s")
+            if !stop { session.setPaused(false) }
+        }
+        let result = try saved!.get()
+        let audio = try AVAudioFile(forReading: url)
+        precondition(result.url == url && audio.length == Int64((session.markerClock.seconds() * rate).rounded()))
+        print("Pause and stop held their requested sample positions across 400 ms writer stalls.")
+    }
+
     static func disconnectedBeforeStart() {
         let feed = RecordingFeed()
         let failed = DispatchSemaphore(value: 0)
@@ -677,6 +721,7 @@ enum TakeTests {
         disconnectedBeforeStart()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
+        try delayedControls(folder)
         var original = VoiceSettings()
         original.bypass()
         for video in [false, true] {

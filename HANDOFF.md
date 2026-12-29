@@ -1,8 +1,13 @@
 # iPadCast handoff
 
+## After 0.2.12 · Pause timing on busy writers
+
+- Actions run 52589798683 recorded 1.102 s before a pause requested after 700 ms of input. TakeSession used the time the writer handled the request. Sample the press before dispatch, keep a pending timer from writing past it, and allow 60 ms for input callbacks after the queue accepts the cut. Resume still anchors to live input.
+- On 2026-12-30, delaying the first portrait conversion by 730 ms reproduced a cut at 1.108 s for a request at 0.701 s. The fix cut at 0.703 s for a request at 0.703 s and saved a 1.412 s MOV. TakeTests.delayedControls holds a writer callback across Pause and Stop for 400 ms each and checks the saved sample count against the marker clock.
+- For the synthetic MOV, send both 700 ms segments as soon as the input tap is live. Waiting for `.started` prepended encoder startup as silence. On 2026-12-30, adding 420 ms between `startTimeline()` and opening the writer gave 2.014 s with the old fixture and 1.417 s after correcting the input timing. Keep the 1.4 ± 0.3 s duration and decoded tone checks. WAV starts after the file opens.
+
 ## Release 0.2.12 (build 29)
 
-- For the synthetic MOV, send the two 700 ms segments from the moment the audio listener is ready. The timeline includes encoder startup. Waiting for `.started` before sending the first sample added artificial silence on a cold Mac (1.831 s total in Actions run 52579532480, attempt 4). On 2026-12-30, adding 420 ms between `startTimeline()` and opening the writer locally gave 2.014 s with the old fixture and 1.417 s with the fix. Keep the 1.4 ± 0.3 s duration and the decoded tone checks. WAV starts after the file opens.
 - In a normal window, ⇧⌘R alternates between the left rail and the expanded tools. The rail’s red circle starts a take directly with the selected sources, even before the first visit to Recording defaults. The red square saves and shows the file. Test the next few transitions in a real window after saving. A detached view can animate correctly when the app window jumps. Keep the rail and picture on one local animation and preserve Reduce Motion.
 - Use one native Settings scene. The sidebar level preference is independent of receiver options so applying it cannot restart the stream. Test Off, Only while recording and Always (default) with the same signal. Hidden meters must stop polling. Use a separate monitor counter for each test window.
 - Encoder warm-up enables buffering before the first frame. If startup fails, always release that queue even when the recording clock never started. After a failed start, mirroring twelve test frames must leave zero pending for the recorder. Keep the latest frame available for preview.

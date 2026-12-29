@@ -62,6 +62,7 @@ final class TakeSession: @unchecked Sendable {
     }
 
     private let queue = DispatchQueue(label: "iPadCast.recording", qos: .userInitiated)
+    private let pendingControls = DispatchGroup()
     private let feed: RecordingFeed
     let plan: TakePlan
     let markerClock = MarkerClock()
@@ -103,7 +104,7 @@ final class TakeSession: @unchecked Sendable {
     private var paused = false
     private var stopping = false
     private var completed = false
-    private var cut: (frame: Int, time: Double, pause: Bool)?
+    private var cut: (frame: Int, drainStart: Double, pause: Bool)?
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     init(plan: TakePlan, feed: RecordingFeed, diagnostics: RecordingDiagnostics? = nil,
@@ -247,11 +248,22 @@ final class TakeSession: @unchecked Sendable {
     func deferNextAudio(track: Int = 0) { queue.async { self.writer?.deferAudioTrack = track } }
     #endif
 
-    func setPaused(_ pause: Bool) {
+    // A cold image conversion can occupy the writer queue across a button
+    // press. Capture the cut on the caller's clock before waiting for the queue.
+    private func enqueueControl(_ apply: @escaping (Double) -> Void) {
+        pendingControls.enter()
+        let requested = now
         queue.async {
+            defer { self.pendingControls.leave() }
+            apply(requested)
+        }
+    }
+
+    func setPaused(_ pause: Bool) {
+        enqueueControl { requested in
             guard !self.completed, !self.stopping, self.cut == nil, pause != self.paused else { return }
             if pause {
-                self.endSegment(stop: false)
+                self.endSegment(stop: false, requested: requested)
             } else {
                 self.mixer = self.mixer.resumed()
                 self.micBridge = PCMBridge(channels: 1)
@@ -270,7 +282,7 @@ final class TakeSession: @unchecked Sendable {
         }
     }
 
-    func stop() { queue.async { self.endSegment(stop: true) } }
+    func stop() { enqueueControl { self.endSegment(stop: true, requested: $0) } }
 
     private var elapsedFrames: Int {
         if paused || origin == 0 { return segmentBase }
@@ -284,24 +296,29 @@ final class TakeSession: @unchecked Sendable {
         endSegment(stop: true)
     }
 
-    private func endSegment(stop: Bool) {
+    private func endSegment(stop: Bool, requested: Double? = nil) {
         guard !completed, !stopping else { return }
         if stop {
             stopping = true
             notify(.finishing)
             if paused { finish(); return }
         }
-        let time = now
         if cut == nil {
-            let frame = max(1, Int((time - origin) * 48_000))
+            // Give queued input callbacks their full drain window even when
+            // the requested media boundary is already in the past.
+            let drainStart = now
+            let frame = max(1, Int(((requested ?? drainStart) - origin) * 48_000))
             let end = min(frame, plan.duration ?? frame)
             markerClock.freeze(at: segmentBase + end)
-            cut = (end, time, !stop)
+            cut = (end, drainStart, !stop)
         }
     }
 
     private func tick() throws {
         let time = now
+        // Sample time first. A timer already queued ahead of a control must
+        // not write past its cutoff. Yield this tick without blocking the queue.
+        guard pendingControls.wait(timeout: .now()) == .success else { return }
         if !stopping {
             if let generation, feed.frame?.generation != generation { interrupt(.mirror) }
             if let microphone, microphone.device?.isConnected != true || (!paused && time - lastMic > 2) {
@@ -324,7 +341,7 @@ final class TakeSession: @unchecked Sendable {
                 // PTS 0 in the MOV video track.
                 if slot - videoFrame >= cadence.interval / 2 {
                     guard try writer.image(picture.image, at: slot) else {
-                        if let cut, time - cut.time > 4 { throw TakeError.timeout }
+                        if let cut, time - cut.drainStart > 4 { throw TakeError.timeout }
                         if elapsed + segmentBase - movieBase - writer.frames > 96_000 { throw TakeError.timeout }
                         return
                     }
@@ -338,7 +355,8 @@ final class TakeSession: @unchecked Sendable {
                 // Consume the lookahead up to the cut, never a paused frame.
                 // Keep a full MOV tick (1/600 s) for the last image so
                 // the session end cannot round to its presentation time.
-                try writePictures(at: cut.time, elapsed: cut.frame - 80, generation: generation, draining: true)
+                let boundary = origin + Double(cut.frame) / 48_000
+                try writePictures(at: boundary, elapsed: cut.frame - 80, generation: generation, draining: true)
                 feed.bufferVideo(false)
             } else {
                 try writePictures(at: time, elapsed: elapsed, generation: generation)
@@ -348,11 +366,11 @@ final class TakeSession: @unchecked Sendable {
         // Delay only the commit to disk, not timestamps. This absorbs network
         // bursts and gives the denoiser its next frame. At a cut allow the
         // final device callback to arrive and pad only the exact missing tail.
-        let closing = cut.map { time - $0.time >= 0.06 } ?? false
+        let closing = cut.map { time - $0.drainStart >= 0.06 } ?? false
         let limit = cut?.frame ?? elapsed
         let ready = closing ? limit : max(0, limit - 9_600)
         if ready - mixer.frame > 96_000 { throw TakeError.timeout }
-        if let cut, time - cut.time > 4 { throw TakeError.timeout }
+        if let cut, time - cut.drainStart > 4 { throw TakeError.timeout }
         // Backfill the new part before live audio. These samples already went
         // to the meter and original WAVs. Respect backpressure on this input too.
         if let replayAudio, let writer {
