@@ -75,13 +75,26 @@ enum TakeTests {
             case .finishing: break
             case .complete(let result):
                 saved = result
-                started.signal()
                 finished.signal()
+                started.signal()
             }
         }
         session.start()
-        precondition(started.wait(timeout: .now() + 10) == .success)
-        if let saved { return try saved.get() }
+        let deadline = DispatchTime.now() + 10
+        if video {
+            // Live inputs run while the MOV encoder opens. Waiting for .started
+            // here would prepend the entire cold start as silence to our tones.
+            precondition(plan.iPadDB != nil)
+            while !feed.wantsAudio {
+                if finished.wait(timeout: .now() + .milliseconds(1)) == .success {
+                    return try saved!.get()
+                }
+                precondition(DispatchTime.now() < deadline, "Movie input did not open")
+            }
+        } else {
+            precondition(started.wait(timeout: deadline) == .success)
+            if finished.wait(timeout: .now()) == .success { return try saved!.get() }
+        }
         precondition(feed.wantsAudio == (plan.iPadDB != nil))
         let blocks = check ? 700 : 70
         for segment in 0..<(video ? 2 : 1) {
@@ -102,8 +115,13 @@ enum TakeTests {
                 if remaining > 0 { Thread.sleep(forTimeInterval: remaining) }
             }
             if video && segment == 0 {
+                precondition(started.wait(timeout: deadline) == .success)
+                if finished.wait(timeout: .now()) == .success { return try saved!.get() }
                 session.setPaused(true)
                 precondition(transition.wait(timeout: .now() + 3) == .success)
+                let recorded = session.markerClock.seconds()
+                print("First movie segment: \(recorded)s")
+                precondition(abs(recorded - Double(blocks) / 100) < 0.3, "Unexpected duration before pause")
                 Thread.sleep(forTimeInterval: 0.5)
                 session.setPaused(false)
                 precondition(transition.wait(timeout: .now() + 3) == .success)
