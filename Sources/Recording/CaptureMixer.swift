@@ -141,12 +141,22 @@ struct CaptureReading {
     let dropped: Bool
 }
 
+/// All channels in a block share one timestamp and one cut point. Editing
+/// tracks are post-effects and pre-mix. Raw WAVs remain a separate opt-in.
+struct TakeAudio {
+    let mix: [Float]
+    var voice: [Float] = []
+    var iPad: [Float] = []
+    var frames: Int { mix.count / 2 }
+}
+
 final class CaptureMixer {
     let mic: CaptureTrack?
     let iPad: CaptureTrack?
     private let voice: VoiceStrip?
     private let iPadGain: Float
     private var limiter = MixLimiter()
+    private var voiceLimiter = MixLimiter(), padLimiter = MixLimiter()
     private var micLevel = BlockLevels(), iPadLevel = BlockLevels()
     private(set) var frame = 0
     private(set) var rawMic = [Float]()
@@ -162,8 +172,12 @@ final class CaptureMixer {
     /// Produce one block of interleaved stereo. Only the final block in a
     /// segment can be shorter than 10 ms. A missing input contributes silence.
     func render(until limit: Int = .max) -> [Float] {
+        renderBlock(until: limit, separate: false).mix
+    }
+
+    func renderBlock(until limit: Int, separate: Bool) -> TakeAudio {
         let count = min(VoiceStrip.frames, max(0, limit - frame))
-        guard count > 0 else { return [] }
+        guard count > 0 else { return TakeAudio(mix: []) }
         let raw = mic?.block(until: limit) ?? []
         let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [],
                                    following: mic?.block(offset: 2 * VoiceStrip.frames, until: limit) ?? [])
@@ -186,7 +200,14 @@ final class CaptureMixer {
         mic?.advance()
         iPad?.advance()
         frame += count
-        return mix
+        guard separate, let speech, let stereo else { return TakeAudio(mix: mix) }
+        // An isolated input can exceed full scale even when the two sources
+        // cancel in the mix. Keep its protection independent of the other track.
+        var vocal = Array(speech.prefix(count))
+        var pad = stereo.prefix(count * 2).map { $0 * iPadGain }
+        voiceLimiter.process(&vocal, channels: 1)
+        padLimiter.process(&pad)
+        return TakeAudio(mix: mix, voice: vocal, iPad: pad)
     }
 
     func reading() -> CaptureReading {

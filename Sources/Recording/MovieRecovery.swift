@@ -1,28 +1,54 @@
 import AVFoundation
 
-/// Keep just over one MOV fragment of mixed PCM. If the writer fails, only
-/// complete fragments can be read back. Retain no extra video surfaces.
+/// Hold the same six-second window for every requested MOV track. A failed
+/// writer can lose its last fragment. Recovery never retains video surfaces.
 final class MovieRecovery {
     static let fragmentSeconds = 5
-    private var pcm = [Float](repeating: 0, count: (fragmentSeconds + 1) * 48_000 * 2)
-    private var next = 0
-    private var available = 0
+    private let mix = History(channels: 2)
+    private let voice: History?
+    private let pad: History?
 
-    func remember(_ samples: [Float]) {
-        // Each mixer block is at most 10 ms. Pause can produce a short block.
-        let count = min(pcm.count - next, samples.count)
-        pcm.replaceSubrange(next..<(next + count), with: samples.prefix(count))
-        if count < samples.count {
-            pcm.replaceSubrange(0..<(samples.count - count), with: samples.dropFirst(count))
-        }
-        next = (next + samples.count) % pcm.count
-        available = min(pcm.count, available + samples.count)
+    init(separate: Bool) {
+        voice = separate ? History(channels: 1) : nil
+        pad = separate ? History(channels: 2) : nil
     }
 
-    func tail(frames: Int) -> [Float] {
-        let count = min(available, max(0, frames) * 2)
-        if count <= next { return Array(pcm[(next - count)..<next]) }
-        return Array(pcm.suffix(count - next)) + pcm.prefix(next)
+    func remember(_ audio: TakeAudio) {
+        mix.append(audio.mix)
+        voice?.append(audio.voice)
+        pad?.append(audio.iPad)
+    }
+
+    func tail(frames: Int) -> TakeAudio {
+        TakeAudio(mix: mix.tail(frames), voice: voice?.tail(frames) ?? [], iPad: pad?.tail(frames) ?? [])
+    }
+
+    private final class History {
+        private let channels: Int
+        private var pcm: [Float]
+        private var next = 0
+        private var available = 0
+
+        init(channels: Int) {
+            self.channels = channels
+            pcm = .init(repeating: 0, count: (MovieRecovery.fragmentSeconds + 1) * 48_000 * channels)
+        }
+
+        func append(_ samples: [Float]) {
+            let count = min(pcm.count - next, samples.count)
+            pcm.replaceSubrange(next..<(next + count), with: samples.prefix(count))
+            if count < samples.count {
+                pcm.replaceSubrange(0..<(samples.count - count), with: samples.dropFirst(count))
+            }
+            next = (next + samples.count) % pcm.count
+            available = min(pcm.count, available + samples.count)
+        }
+
+        func tail(_ frames: Int) -> [Float] {
+            let count = min(available, max(0, frames) * channels)
+            if count <= next { return Array(pcm[(next - count)..<next]) }
+            return Array(pcm.suffix(count - next)) + pcm.prefix(next)
+        }
     }
 
     /// Only inspect a failed writer's local file, on the recorder queue.

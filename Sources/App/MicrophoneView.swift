@@ -84,6 +84,7 @@ struct MicrophoneView: View {
         }
         .padding(20)
         .frame(width: 480, height: showEffects ? 560 : 396)
+        .frostedWindow()
         .interactiveDismissDisabled(working)
         .task(id: input.session) { await load() }
         .onChange(of: obs.connected) { _, on in if !on { dismiss() } }

@@ -24,23 +24,72 @@ extension View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    func recordingPanel() -> some View { modifier(InspectorSurface()) }
+    func recordingPanel(visible: Bool = true) -> some View {
+        frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .background(alignment: .bottom) {
+                if visible { RecordingWaterline() }
+            }
+            .modifier(InspectorSurface())
+    }
+
+    /// Let the system own the shape and title bar of sheets and popovers.
+    func frostedWindow() -> some View {
+        background { FrostedLight().background(.thinMaterial) }
+    }
+
+    func markerCount() -> some View {
+        font(.callout.weight(.semibold).monospacedDigit())
+            .padding(.horizontal, 6).frame(minWidth: 26, minHeight: 22)
+            .background(Color.primary.opacity(0.08), in: Capsule())
+            .contentTransition(.numericText())
+    }
 }
 
-/// The inspector is the only custom material. Never blur, mask, or tint the picture.
+/// A soft reflection gives the glass some colour even beside a mirror, where
+/// the window behind it is flat. Keep this layer out of the video path.
+struct FrostedLight: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+    var panel = false
+
+    var body: some View {
+        let dark = scheme == .dark
+        let ice = Color(red: 0.47, green: 0.80, blue: 0.99)
+        let blue = Color(red: 0.21, green: 0.48, blue: 0.84)
+        if reduceTransparency || contrast == .increased {
+            Color(nsColor: .windowBackgroundColor)
+        } else {
+            ZStack {
+                LinearGradient(colors: [.white.opacity(dark ? 0.09 : 0.50),
+                                        ice.opacity(dark ? 0.05 : 0.08),
+                                        blue.opacity(dark ? 0.12 : 0.17)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                EllipticalGradient(colors: [ice.opacity(dark ? 0.24 : 0.43), .clear],
+                                   center: UnitPoint(x: 1.03, y: 0.43), endRadiusFraction: 0.54)
+                EllipticalGradient(colors: [blue.opacity(dark ? 0.22 : 0.16), .clear],
+                                   center: UnitPoint(x: 0.02, y: 0.94), endRadiusFraction: 0.55)
+            }
+            .opacity(panel ? 1 : 0.55)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+}
+
+/// Draw the material behind the controls so native picker labels and symbols
+/// don't inherit glass vibrancy on top of the white selection highlight.
 private struct InspectorSurface: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     @ViewBuilder func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
-            let shape = ConcentricRectangle(corners: .concentric(minimum: .fixed(16)), isUniform: true)
-            if reduceTransparency || contrast == .increased {
-                opaque(content, in: shape)
-            } else {
-                content.clipShape(shape).glassEffect(.regular, in: shape)
-            }
+            let shape = ConcentricRectangle(corners: .concentric(minimum: .fixed(20)), isUniform: true)
+            surface(content, in: shape) { Color.clear.glassEffect(.regular, in: shape) }
         } else {
             legacyPanel(content)
         }
@@ -49,20 +98,37 @@ private struct InspectorSurface: ViewModifier {
         #endif
     }
 
-    @ViewBuilder private func legacyPanel(_ content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        if reduceTransparency || contrast == .increased {
-            opaque(content, in: shape)
-        } else {
-            content.clipShape(shape).background(.regularMaterial, in: shape)
-        }
+    private func legacyPanel(_ content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        return surface(content, in: shape) { shape.fill(.thinMaterial) }
     }
 
-    private func opaque<S: Shape>(_ content: Content, in shape: S) -> some View {
+    private func surface<S: Shape, Backdrop: View>(_ content: Content, in shape: S,
+                                                   @ViewBuilder backdrop: () -> Backdrop) -> some View {
+        let opaque = reduceTransparency || contrast == .increased
+        let dark = scheme == .dark
+        let rim = LinearGradient(colors: [.white.opacity(dark ? 0.42 : 0.96),
+                                          .white.opacity(dark ? 0.09 : 0.35),
+                                          .white.opacity(dark ? 0.25 : 0.67)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing)
         content
-            .background(Color(nsColor: .controlBackgroundColor))
             .clipShape(shape)
-            .overlay(shape.stroke(Color(nsColor: .separatorColor)))
+            .background {
+                if opaque {
+                    shape.fill(Color(nsColor: .controlBackgroundColor))
+                } else {
+                    backdrop()
+                    FrostedLight(panel: true).clipShape(shape)
+                        .shadow(color: .black.opacity(dark ? 0.46 : 0.23), radius: 7, y: 4)
+                }
+            }
+            .overlay {
+                if opaque {
+                    shape.stroke(Color(nsColor: .separatorColor)).allowsHitTesting(false)
+                } else {
+                    shape.stroke(rim, lineWidth: 1).allowsHitTesting(false)
+                }
+            }
     }
 }
 

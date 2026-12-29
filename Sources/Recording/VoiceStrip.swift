@@ -204,14 +204,13 @@ struct MixLimiter {
     private var gain: Float = 1
     private let release = Float(exp(-1.0 / 4_800))
 
-    mutating func process(_ stereo: inout [Float]) {
-        let peak = stereo.reduce(Float(0)) { max($0, abs($1)) }
+    mutating func process(_ samples: inout [Float], channels: Int = 2) {
+        let peak = samples.reduce(Float(0)) { max($0, abs($1)) }
         let ceiling: Float = peak > 0.7943 ? 0.7943 / peak : 1
         gain = min(gain, ceiling)
         guard gain < 1 else { return }
-        for i in stride(from: 0, to: stereo.count, by: 2) {
-            stereo[i] *= gain
-            stereo[i + 1] *= gain
+        for i in stride(from: 0, to: samples.count, by: channels) {
+            for c in 0..<channels { samples[i + c] *= gain }
             gain = min(ceiling, 1 - (1 - gain) * release)
             if gain > 0.9998 && ceiling == 1 { gain = 1 }
         }

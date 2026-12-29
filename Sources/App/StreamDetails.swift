@@ -93,6 +93,7 @@ struct StreamDetails: View {
         }
         .padding(20)
         .frame(width: 300, alignment: .leading)
+        .frostedWindow()
     }
 
     private func value(_ label: String, _ reading: String) -> some View {

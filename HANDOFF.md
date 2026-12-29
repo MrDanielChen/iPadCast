@@ -1,5 +1,18 @@
 # iPadCast handoff
 
+## Frosted recording tools and MOV tracks candidate for 0.2.12 (build 23)
+
+Run the interface review on macOS 15 and 26. It opens a muted, synthetic
+MOV in the playback view. Check the keyboard ring on the folded chevron
+at 480 × 390. Inspect the glass edge, selection and waterline in both
+appearances, with Reduce Motion and then Reduce Transparency. Check the
+adjacent picture for any tint. Confirm the native menus still work.
+
+Record with both inputs and Separate MOV tracks on. Test playback from
+the saved file and import into an editor. Solo track 2 (mono voice) and
+track 3 (stereo iPad) on both sides of a pause. Only the mix should play
+by default. Check the original WAV option independently.
+
 ## Recording controls candidate for 0.2.12 (build 22)
 
 Use system menus and disclosure controls throughout. Device, connection

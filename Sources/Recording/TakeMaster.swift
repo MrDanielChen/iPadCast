@@ -1,9 +1,8 @@
 import AVFoundation
 import Darwin
 
-/// Offline work on the recorder queue. TakeWriter always writes packed 24-bit
-/// stereo. A sample cursor lets us change just those bytes in a sibling copy,
-/// preserving the original movie's video packets, edit list and timestamps.
+/// The first track is the playable stereo mix. Only its 24-bit PCM extents
+/// are changed in the copy, preserving editing tracks, video and timestamps.
 enum TakeMaster {
     static func read(_ url: URL, consume: ([Float]) -> Void) throws {
         let file = try FileHandle(forReadingFrom: url)
@@ -86,7 +85,9 @@ enum TakeMaster {
                               body: (UInt64, Int, Int) throws -> Void) throws {
         let asset = AVURLAsset(url: url)
         let tracks = asset.tracks(withMediaType: .audio)
-        guard tracks.count == 1, let track = tracks.first,
+        guard let track = tracks.first, tracks.count == 1 || (
+                tracks.count == 3 && track.isEnabled &&
+                tracks.dropFirst().allSatisfy { !$0.isEnabled && $0.timeRange == track.timeRange }),
               let cursor = track.makeSampleCursorAtFirstSampleInDecodeOrder(),
               let format = cursor.copyCurrentSampleFormatDescription().audioStreamBasicDescription,
               format.mFormatID == kAudioFormatLinearPCM, format.mSampleRate == 48_000,

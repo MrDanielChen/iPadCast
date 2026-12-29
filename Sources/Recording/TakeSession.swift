@@ -10,6 +10,11 @@ struct TakePlan {
     var iPadDB: Double?
     var keepSources = false
     var normalize = false
+    var separateTracks = false
+
+    var embedsTracks: Bool {
+        separateTracks && mode == .movie && voice != nil && iPadDB != nil
+    }
 
     var check: SoundSource? {
         switch mode {
@@ -67,8 +72,8 @@ final class TakeSession: @unchecked Sendable {
     private var writer: TakeWriter?
     private var recovery: MovieRecovery?
     private var movieBase = 0
-    private var replayMix: [Float]?
-    private var pendingMix: [Float]?
+    private var replayAudio: TakeAudio?
+    private var pendingAudio: TakeAudio?
     private var micFile: WaveTrack?
     private var padFile: WaveTrack?
     private var microphone: MicrophoneCapture?
@@ -134,8 +139,8 @@ final class TakeSession: @unchecked Sendable {
         let first = plan.mode == .movie ? current : nil
         if plan.mode == .movie && first == nil { throw TakeError.noPicture }
         if let url = plan.url {
-            writer = try TakeWriter(url: url, first: first?.image, fps: plan.fps)
-            if first != nil { recovery = MovieRecovery() }
+            writer = try TakeWriter(url: url, first: first?.image, fps: plan.fps, separate: plan.embedsTracks)
+            if first != nil { recovery = MovieRecovery(separate: plan.embedsTracks) }
             if plan.keepSources {
                 let parent = url.deletingLastPathComponent()
                 let name = url.deletingPathExtension().lastPathComponent
@@ -206,7 +211,7 @@ final class TakeSession: @unchecked Sendable {
     }
 
     func injectLateFrame() { queue.async { self.writer?.injectLateFrame = true } }
-    func deferNextAudio() { queue.async { self.writer?.deferNextAudio = true } }
+    func deferNextAudio(track: Int = 0) { queue.async { self.writer?.deferAudioTrack = track } }
     #endif
 
     func setPaused(_ pause: Bool) {
@@ -291,24 +296,24 @@ final class TakeSession: @unchecked Sendable {
         if let cut, time - cut.time > 4 { throw TakeError.timeout }
         // Backfill the new part before live audio. These samples already went
         // to the meter and original WAVs. Respect backpressure on this input too.
-        if let replayMix, let writer {
-            guard try writer.acceptsAudio(), try writer.write(replayMix) else { return }
-            self.replayMix = nil
+        if let replayAudio, let writer {
+            guard try writer.acceptsAudio(), try writer.write(replayAudio) else { return }
+            self.replayAudio = nil
         }
-        while pendingMix != nil || (mixer.frame < ready && (closing || mixer.frame + VoiceStrip.frames <= ready)) {
+        while pendingAudio != nil || (mixer.frame < ready && (closing || mixer.frame + VoiceStrip.frames <= ready)) {
             if let writer, try !writer.acceptsAudio() { break }
             // Rendering advances the mixer. Commit this exact block (including
             // the raw tracks and meter) once, even if append needs a retry.
-            let samples = pendingMix ?? mixer.render(until: cut?.frame ?? .max)
+            let block = pendingAudio ?? mixer.renderBlock(until: cut?.frame ?? .max, separate: plan.embedsTracks)
             if let writer {
-                pendingMix = samples
-                guard try writer.write(samples) else { break }
-                pendingMix = nil
-                recovery?.remember(samples)
+                pendingAudio = block
+                guard try writer.write(block) else { break }
+                pendingAudio = nil
+                recovery?.remember(block)
             }
-            let count = samples.count / 2
+            let count = block.frames
             if plan.mode == .checkMic { result.rawMic.append(contentsOf: mixer.rawMic.prefix(count)) }
-            program?.add(samples)
+            program?.add(block.mix)
             try micFile?.write(mixer.rawMic, frames: count)
             try padFile?.write(mixer.rawPad, frames: count)
             if mixer.frame - meterFrame >= 2_400 {
@@ -324,7 +329,7 @@ final class TakeSession: @unchecked Sendable {
                 notify(.progress(TakeProgress(seconds: seconds, reading: reading, capacity: capacity)))
             }
         }
-        if closing, pendingMix == nil, mixer.frame >= limit {
+        if closing, pendingAudio == nil, mixer.frame >= limit {
             segmentBase += limit
             cut = nil
             if stopping { finish() }
@@ -338,8 +343,8 @@ final class TakeSession: @unchecked Sendable {
     private func releaseInputs() {
         completed = true
         recovery = nil
-        replayMix = nil
-        pendingMix = nil
+        replayAudio = nil
+        pendingAudio = nil
         timer?.cancel()
         timer = nil
         if let activity { ProcessInfo.processInfo.endActivity(activity) }
@@ -427,7 +432,7 @@ final class TakeSession: @unchecked Sendable {
         let name = old.url.deletingPathExtension().lastPathComponent
         let url = folder.appendingPathComponent(name + " - Part 2.mov")
         let next: TakeWriter
-        do { next = try TakeWriter(url: url, first: picture.image, fps: plan.fps) }
+        do { next = try TakeWriter(url: url, first: picture.image, fps: plan.fps, separate: plan.embedsTracks) }
         catch {
             diagnostics?.record(.couldNotContinue, frames: elapsedFrames, error: error)
             return false
@@ -435,8 +440,8 @@ final class TakeSession: @unchecked Sendable {
 
         // Hold the new picture over any replayed PCM. New video PTS start
         // at zero in the part, while progress stays on the full timeline.
-        movieBase = old.frames - audio.count / 2
-        replayMix = audio.isEmpty ? nil : audio
+        movieBase = old.frames - audio.frames
+        replayAudio = audio.frames == 0 ? nil : audio
         videoFrame = 0
         sequence = picture.sequence
         writer = next

@@ -1,6 +1,9 @@
 import AVFoundation
 
-@main enum TakeTests {
+#if !INTERFACE_REVIEW
+@main
+#endif
+enum TakeTests {
     static let rate = 48_000.0
     static func tone(_ i: Int, _ hz: Double, _ rate: Double) -> Float {
         Float(0.12 * sin(2 * Double.pi * hz * Double(i) / rate))
@@ -87,6 +90,8 @@ import AVFoundation
                 let time = first + Double(i) / 100
                 session.inject(microphone(i * 480, silent: check && i < 205), at: time)
                 if video {
+                    // Simulate backpressure after the mix or voice already committed.
+                    if plan.embedsTracks && i == 37 { session.deferNextAudio(track: segment + 1) }
                     feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: time + 0.01)
                     if i == 30 { feed.show(image(180, 320, red: true)) }
                 }
@@ -109,6 +114,72 @@ import AVFoundation
         return result
     }
 
+    static func amplitude(_ audio: [Float], _ channels: Int, _ hz: Double, _ channel: Int, _ start: Int) -> Double {
+        var x = 0.0, y = 0.0
+        for i in start..<(start + 14_400) {
+            let phase = 2 * Double.pi * hz * Double(i) / rate
+            let sample = Double(audio[i * channels + channel])
+            x += sample * cos(phase)
+            y += sample * sin(phase)
+        }
+        return 2 * hypot(x, y) / 14_400
+    }
+
+    /// Also supplies the muted playback fixture in the SwiftUI review.
+    static func editingMovie(_ folder: URL) async throws -> URL {
+        var voice = VoiceSettings()
+        voice.bypass()
+        voice.gain = -3
+        let url = folder.appendingPathComponent("Tracks.mov")
+        let plan = TakePlan(mode: .movie, url: url, voice: voice, iPadDB: -6, normalize: true, separateTracks: true)
+        precondition(plan.embedsTracks)
+        precondition(!TakePlan(mode: .wave, voice: voice, iPadDB: 0, separateTracks: true).embedsTracks)
+        precondition(!TakePlan(mode: .movie, voice: voice, separateTracks: true).embedsTracks)
+        precondition(!TakePlan(mode: .movie, iPadDB: 0, separateTracks: true).embedsTracks)
+        let result = try capture(plan)
+        precondition(result.url == url && result.originals.isEmpty && !result.normalizationFailed)
+        guard let loudness = result.loudness else { fatalError("Expected the mastered playback mix") }
+        precondition(abs(loudness.integrated + 16) < 0.1 && loudness.peak <= -1)
+        let asset = AVURLAsset(url: url)
+        let tracks = try await asset.loadTracks(withMediaType: .audio)
+        let levels = try await RecordingProbe.analyze(url)
+        precondition(tracks.count == 3 && levels.count == 3 && levels.allSatisfy { ($0.peak ?? -100) > -30 })
+        let length = try await tracks[0].load(.timeRange)
+        precondition(length.start == .zero && abs(length.duration.seconds - 1.4) < 0.3)
+        var decoded = [[Float]]()
+        for (i, track) in tracks.enumerated() {
+            let enabled = try await track.load(.isEnabled)
+            let range = try await track.load(.timeRange)
+            let formats = try await track.load(.formatDescriptions)
+            let format = CMAudioFormatDescriptionGetStreamBasicDescription(formats[0])!.pointee
+            let channels = i == 1 ? 1 : 2
+            precondition(enabled == (i == 0) && range == length)
+            precondition(format.mChannelsPerFrame == UInt32(channels) && format.mSampleRate == rate)
+            precondition(format.mBitsPerChannel == 24 && format.mFormatID == kAudioFormatLinearPCM)
+            let audio = try readMix(asset, track)
+            precondition(CMTime(value: Int64(audio.count / channels), timescale: 48_000) == length.duration)
+            decoded.append(audio)
+        }
+        // Check both sides of the pause, including gain and cross-talk.
+        for start in [8_000, 44_000] {
+            precondition(abs(amplitude(decoded[1], 1, 880, 0, start) - 0.085) < 0.005)
+            for c in 0...1 {
+                let hz = c == 0 ? 440.0 : 660.0
+                precondition(amplitude(decoded[0], 2, 880, c, start) > 0.08)
+                precondition(amplitude(decoded[0], 2, hz, c, start) > 0.05)
+                precondition(amplitude(decoded[1], 1, hz, 0, start) < 0.001)
+                precondition(abs(amplitude(decoded[2], 2, hz, c, start) - 0.060) < 0.005)
+                precondition(amplitude(decoded[2], 2, 880, c, start) < 0.001)
+                precondition(amplitude(decoded[2], 2, c == 0 ? 660 : 440, c, start) < 0.001)
+            }
+        }
+        let picture = try await asset.loadTracks(withMediaType: .video)
+        precondition(picture.count == 1)
+        try checkPicture(asset, picture[0])
+        print("MOV Mix, Voice and iPad tracks passed playback flags, sync, isolation, gain, pause, retry and normalization.")
+        return url
+    }
+
     static func verify(_ url: URL, video: Bool) async throws {
         let probe = try await RecordingProbe.analyze(url)
         precondition(probe.count == 1 && probe.first?.result == .signal)
@@ -122,21 +193,11 @@ import AVFoundation
         precondition(asbd.mFormatID == kAudioFormatLinearPCM && asbd.mSampleRate == rate)
         precondition(asbd.mChannelsPerFrame == 2 && asbd.mBitsPerChannel == 24)
         let audio = try readMix(asset, sound[0])
-        func amplitude(_ hz: Double, _ channel: Int, _ start: Int) -> Double {
-            var x = 0.0, y = 0.0
-            for i in start..<(start + 14_400) {
-                let phase = 2 * Double.pi * hz * Double(i) / rate
-                let sample = Double(audio[i * 2 + channel])
-                x += sample * cos(phase)
-                y += sample * sin(phase)
-            }
-            return 2 * hypot(x, y) / 14_400
-        }
         for start in (video ? [8_000, 44_000] : [8_000]) {
             for c in 0...1 {
-                precondition(amplitude(880, c, start) > 0.09)
-                precondition(amplitude(c == 0 ? 660 : 440, c, start) < 0.01)
-                if video { precondition(amplitude(c == 0 ? 440 : 660, c, start) > 0.09) }
+                precondition(amplitude(audio, 2, 880, c, start) > 0.09)
+                precondition(amplitude(audio, 2, c == 0 ? 660 : 440, c, start) < 0.01)
+                if video { precondition(amplitude(audio, 2, c == 0 ? 440 : 660, c, start) > 0.09) }
             }
         }
         let tracks = try await asset.loadTracks(withMediaType: .video)
@@ -372,11 +433,13 @@ import AVFoundation
         // The test tone peaks at -18.42 dBFS. Use an explicit fader value
         // well clear of the -24 dBFS warning boundary and verify both sides.
         precondition(controls.normalize)
+        precondition(!controls.separateTracks)
+        controls.separateTracks = true
         controls.normalize = false // Exercise the unchanged manual fader path.
         controls.iPadDB = 0
         controls.select(.singing)
         let saved = LocalRecorder(feed: feed, defaults: defaults)
-        precondition(!saved.normalize)
+        precondition(!saved.normalize && saved.separateTracks)
         precondition(saved.voice == .singing && saved.style == .singing && !saved.hasMic && saved.iPadDB == 0)
         controls.start()
         try await waitFor { controls.state == .recording }
@@ -447,6 +510,7 @@ import AVFoundation
         let check = try capture(TakePlan(mode: .checkMic, voice: original))
         precondition(check.rawMic.count == 336_000 && check.url == nil && check.report?.advice == .low)
         print("Seven-second in-memory microphone check passed without a device.")
+        _ = try await editingMovie(folder)
         try mastering(folder)
         try await interruptedMovie(folder)
         try await controller(folder)

@@ -41,6 +41,7 @@ struct LocalRecordingView: View {
                         VStack(spacing: 6) {
                             microphone
                             if recorder.movie || engine.active || recorder.includePad { pad }
+                            if recorder.movie && recorder.hasMic && recorder.includePad { separateTracks }
                             folder
                         }
                         Divider()
@@ -263,6 +264,18 @@ struct LocalRecordingView: View {
         .frame(minHeight: 32)
     }
 
+    private var separateTracks: some View {
+        let hint = loc("Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.")
+        return Toggle(isOn: $recorder.separateTracks) {
+            rowLabel(loc("Separate MOV tracks"), "waveform")
+        }
+        .toggleStyle(PanelSwitchStyle())
+        .frame(minHeight: 32)
+        .disabled(!recorder.micAvailable)
+        .help(hint)
+        .accessibilityHint(hint)
+    }
+
     private var padSettings: some View {
         DisclosureGroup(isExpanded: $padLevels) {
             VStack(alignment: .leading, spacing: 8) {
@@ -374,6 +387,9 @@ struct LocalRecordingView: View {
                 }
             }
             .controlSize(.large)
+            if recorder.savedSeparateTracks {
+                caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
+            }
             if recorder.normalizationFailed {
                 caption(loc("Saved the original mix. Loudness adjustment could not finish."))
             }
@@ -506,7 +522,7 @@ private struct LevelSlider: View {
     }
 }
 
-private struct TakePlayback: View {
+struct TakePlayback: View {
     @EnvironmentObject private var loc: Language
     @Environment(\.dismiss) private var dismiss
     let url: URL
@@ -522,7 +538,15 @@ private struct TakePlayback: View {
             VideoPlayer(player: player).frame(height: url.pathExtension == "wav" ? 100 : 360)
         }
         .padding(20).frame(width: 600)
-        .onAppear { player = AVPlayer(url: url); player?.play() }
+        .frostedWindow()
+        .onAppear {
+            let playback = AVPlayer(url: url)
+            #if INTERFACE_REVIEW
+            playback.isMuted = true
+            #endif
+            player = playback
+            playback.play()
+        }
         .onDisappear { player?.pause(); player = nil }
     }
 }

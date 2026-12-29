@@ -42,11 +42,8 @@ struct RecordingRail: View {
                 let markers = recorder.recording ? recorder.markers : obs.markers
                 let count = markers.count
                 Text(verbatim: String(count))
-                    .font(.callout.weight(.semibold).monospacedDigit())
                     .lineLimit(1).minimumScaleFactor(0.65)
-                    .padding(.horizontal, 6).frame(minWidth: 26, minHeight: 22)
-                    .background(Color.primary.opacity(0.08), in: Capsule())
-                    .contentTransition(.numericText()).smoothChange(count)
+                    .markerCount().smoothChange(count)
                     .accessibilityLabel(loc("Markers"))
                     .accessibilityValue(String(count))
                     .help(markers.last.map { loc($0.title) + "  " + $0.timecode } ?? loc("Markers"))
@@ -54,7 +51,8 @@ struct RecordingRail: View {
             RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
                 .keyboardShortcut(canDismiss ? .cancelAction : nil)
         }
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 20)
         .frame(width: MirrorLayout.railWidth)
     }
 
@@ -67,7 +65,7 @@ struct RecordingRail: View {
         .background {
             if selected {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.white.opacity(scheme == .light ? 0.88 : 0.18))
+                    .fill(Color.white.opacity(scheme == .light ? 0.94 : 0.18))
                     .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
                     .overlay(alignment: .trailing) {
                         Capsule().fill(Color.accentColor).frame(width: 3, height: 14)
@@ -108,6 +106,8 @@ struct RailButton: View {
     let hint: String?
     let action: () -> Void
     @State private var hovered = false
+    @FocusState private var focused: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
 
     init(_ title: String, _ symbol: String, selected: Bool = false, hint: String? = nil,
          action: @escaping () -> Void) {
@@ -119,15 +119,26 @@ struct RailButton: View {
     }
 
     var body: some View {
+        let tile = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: selected ? .semibold : .regular))
+                .foregroundStyle(Color(nsColor: .labelColor))
                 .frame(width: 40, height: 40)
-                .background(Color.primary.opacity(hovered ? 0.065 : 0),
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(Color.primary.opacity(hovered ? 0.065 : 0), in: tile)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focused($focused)
+        .focusEffectDisabled()
+        .overlay {
+            if focused {
+                tile.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
+                                  lineWidth: contrast == .increased ? 3 : 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .onHover { hovered = $0 }
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -168,29 +179,36 @@ struct RecordingWaterline: View {
     }
 
     private struct Waterline: View {
+        @Environment(\.colorScheme) private var scheme
         let level: Double
 
         var body: some View {
             let amount = min(1, max(0, (level + 60) / 60))
-            Canvas { context, size in
-                let width = size.width
-                let y = size.height - 16 - 28 * CGFloat(amount)
-                var path = Path()
-                path.move(to: CGPoint(x: 0, y: y))
-                path.addCurve(to: CGPoint(x: width, y: y - 1),
-                              control1: CGPoint(x: width * 0.38, y: y + 12),
-                              control2: CGPoint(x: width * 0.61, y: y - 10))
-                path.addLine(to: CGPoint(x: width, y: size.height))
-                path.addLine(to: CGPoint(x: 0, y: size.height))
-                path.closeSubpath()
-                let tint = Color(red: 0.21, green: 0.53, blue: 0.76)
-                context.fill(path, with: .linearGradient(Gradient(colors: [tint.opacity(0.22), tint.opacity(0.1)]),
-                                                        startPoint: CGPoint(x: 0, y: y),
-                                                        endPoint: CGPoint(x: 0, y: size.height)))
-            }
-            .frame(height: 52)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            let dark = scheme == .dark
+            let crest = Color(red: 0.42, green: 0.78, blue: 0.99)
+            let depth = Color(red: 0.12, green: 0.38, blue: 0.65)
+            Wave()
+                .fill(LinearGradient(colors: [crest.opacity(dark ? 0.32 : 0.50),
+                                              depth.opacity(dark ? 0.48 : 0.32)],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(Wave().stroke(.white.opacity(dark ? 0.32 : 0.65), lineWidth: 1))
+                .frame(height: 30 + 26 * CGFloat(amount))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private struct Wave: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: 0, y: 8))
+            path.addCurve(to: CGPoint(x: rect.width, y: 6),
+                          control1: CGPoint(x: rect.width * 0.38, y: 23),
+                          control2: CGPoint(x: rect.width * 0.61, y: -6))
+            path.addLine(to: CGPoint(x: rect.width, y: rect.height))
+            path.addLine(to: CGPoint(x: 0, y: rect.height))
+            path.closeSubpath()
+            return path
         }
     }
 }

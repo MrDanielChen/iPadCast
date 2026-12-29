@@ -34,6 +34,7 @@ struct Preferences: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
             .scrollBounceBehavior(.basedOnSize)
             .smoothChange(invalidName)
             .smoothChange(willDisconnect)
@@ -41,6 +42,7 @@ struct Preferences: View {
             actions
         }
         .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+        .frostedWindow()
         .navigationTitle(loc("iPadCast Settings"))
         .onChange(of: changed) { _, value in updates.editingSettings = value }
         .onDisappear { updates.editingSettings = false }

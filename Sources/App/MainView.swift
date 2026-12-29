@@ -104,12 +104,7 @@ struct MainView: View {
                 }
                 .frame(width: layout.editorWidth)
                 .frame(width: layout.inspectorWidth, alignment: .trailing)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .background(alignment: .bottom) {
-                    if visible { RecordingWaterline() }
-                }
-                .recordingPanel()
+                .recordingPanel(visible: visible)
                 .padding(.trailing, compactIdle ? 0 : MirrorLayout.inset)
                 .padding(.vertical, MirrorLayout.inset)
                 .offset(x: visible || compactIdle || reduceMotion ? 0 : layout.inspectorWidth + MirrorLayout.inset)
@@ -128,7 +123,10 @@ struct MainView: View {
         .frame(minWidth: fitPicture ? 96 : MirrorLayout.minimumWidth, minHeight: fitPicture ? 96 : 390)
         .background {
             if fitPicture { Color.black.ignoresSafeArea() }
-            else { Color(nsColor: .windowBackgroundColor).ignoresSafeArea() }
+            else {
+                Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
+                if !hasPicture { FrostedLight().ignoresSafeArea() }
+            }
         }
         .navigationTitle(engine.testing ? loc("Test Card") : loc("Screen Mirroring"))
         .navigationSubtitle(subtitle)

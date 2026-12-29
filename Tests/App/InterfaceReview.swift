@@ -232,17 +232,18 @@ struct InterfaceReview {
             camera.check()
             try await wait("camera fixture") { camera.state == .ready }
             try await render("camera", 410, nil, CameraView(camera: camera))
-            try await render("video-tools", 328, 366, RecordingView(draft: .constant(RecordingDraft()),
-                                                                   external: .constant(false), close: {}), dark: true)
+            try await render("video-tools", 328, 366, inspector(external: false), dark: true)
             try await render("video-compact", 480, 390, MainView(presentation: .constant(open)), dark: true)
             recorder.movie = false
-            try await render("audio", 328, 640, RecordingView(draft: .constant(RecordingDraft()),
-                                                             external: .constant(false), close: {}))
+            try await render("audio", 328, 640, inspector(external: false))
             recorder.movie = true
             try await render("connection", 328, 540, inspector(), dark: true)
         }
         language.choice = "en"
         try await updateViews()
+        let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
+        try await render("playback", 600, nil, TakePlayback(url: fixture))
+        try await render("rail-dark", 480, 390, MainView(presentation: .constant(rail)), dark: true)
         var invalid = RecordingDraft()
         invalid.port = "70000"
         try await render("invalid-port", 328, 366, inspector(invalid))
@@ -272,9 +273,11 @@ struct InterfaceReview {
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
             let local = LocalRecorder(feed: RecordingFeed(), defaults: UserDefaults(suiteName: preferenceSuite)!)
-            let panel = RecordingView(draft: .constant(RecordingDraft()), external: .constant(false),
-                                      close: {}).environmentObject(local)
+            local.separateTracks = false
+            let panel = inspector(external: false).environmentObject(local)
             try await render("ready", 328, 366, panel)
+            local.separateTracks = true
+            try await render("tracks", 328, 540, panel, dark: locale == "en")
             local.deviceID = "missing-input"
             try await render("missing-input", 328, 366, panel, dark: true)
             local.deviceID = MicDevice.off
@@ -290,6 +293,7 @@ struct InterfaceReview {
             try await render("saved", 328, 640, panel)
             local.previewTake(.idle, silent: true)
             try await render("silent", 328, 366, panel, dark: true)
+            local.separateTracks = false
         }
         language.choice = "en"
         try await render("readout", 480, 36, StreamStatus().font(.callout))
@@ -426,8 +430,9 @@ struct InterfaceReview {
         language.choice = "en"
     }
 
-    private func inspector(_ draft: RecordingDraft = RecordingDraft()) -> some View {
-        RecordingView(draft: .constant(draft), external: .constant(true), close: {})
+    private func inspector(_ draft: RecordingDraft = RecordingDraft(), external: Bool = true) -> some View {
+        RecordingView(draft: .constant(draft), external: .constant(external), close: {})
+            .recordingPanel()
     }
 
     private func wait(_ state: String = "simulated OBS", until ready: () -> Bool) async throws {

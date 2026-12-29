@@ -86,6 +86,7 @@ struct CameraView: View {
             }
         }
         .padding(20).frame(width: 410)
+        .frostedWindow()
         .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if camera.external && !camera.state.sharing { refresh() }

@@ -40,16 +40,41 @@ final class WaveTrack {
     }
 }
 
-/// A single, immediately playable stereo mix. The mixer works in float, and
-/// the file retains uncompressed 24-bit PCM at the same rate as Resolve.
+/// Keep the mix first and enabled. Editors can solo the two ungrouped
+/// tracks, while normal playback doesn't sum the same sources twice.
 final class TakeWriter {
+    private struct SoundTrack {
+        let input: AVAssetWriterInput
+        let format: AVAudioFormat
+        let samples: KeyPath<TakeAudio, [Float]>
+
+        init(_ writer: AVAssetWriter, _ samples: KeyPath<TakeAudio, [Float]>, channels: Int, title: String) throws {
+            self.samples = samples
+            guard let pcm = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000,
+                                          channels: AVAudioChannelCount(channels), interleaved: true) else {
+                throw TakeError.audioOutput
+            }
+            format = pcm
+            let track = AVAssetWriterInput(mediaType: .audio, outputSettings: WaveTrack.format(channels),
+                                           sourceFormatHint: pcm.formatDescription)
+            track.expectsMediaDataInRealTime = true
+            track.marksOutputTrackAsEnabled = samples == \TakeAudio.mix
+            let name = AVMutableMetadataItem()
+            name.identifier = .quickTimeMetadataDisplayName
+            name.value = title as NSString
+            track.metadata = [name]
+            guard writer.canAdd(track) else { throw TakeError.audioOutput }
+            writer.add(track)
+            input = track
+        }
+    }
+
     private let movie: AVAssetWriter?
     private var wave: WaveTrack?
-    private let audio: AVAssetWriterInput?
+    private let audio: [SoundTrack]
+    private var nextTrack = 0
     private let video: AVAssetWriterInput?
     private let adaptor: AVAssetWriterInputPixelBufferAdaptor?
-    private let stereo = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48_000,
-                                       channels: 2, interleaved: true)!
     private let width: Int, height: Int
     private lazy var context = CIContext(options: [.cacheIntermediates: false])
     private(set) var frames = 0
@@ -61,17 +86,17 @@ final class TakeWriter {
     // Bypass the normal monotonic timestamp guard to exercise a terminal
     // AVAssetWriter error with real on-disk fragments.
     var injectLateFrame = false
-    var deferNextAudio = false
+    var deferAudioTrack: Int?
     #endif
 
-    init(url: URL, first: CVPixelBuffer?, fps: Int32) throws {
+    init(url: URL, first: CVPixelBuffer?, fps: Int32, separate: Bool = false) throws {
         self.url = url
         guard !FileManager.default.fileExists(atPath: url.path) else { throw TakeError.saving }
         guard let first else {
             width = 0
             height = 0
             movie = nil
-            audio = nil
+            audio = []
             video = nil
             adaptor = nil
             wave = try WaveTrack(url: url, channels: 2)
@@ -81,12 +106,12 @@ final class TakeWriter {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         movie = writer
         writer.movieFragmentInterval = CMTime(value: Int64(MovieRecovery.fragmentSeconds), timescale: 1)
-        let sound = AVAssetWriterInput(mediaType: .audio, outputSettings: WaveTrack.format(2),
-                                       sourceFormatHint: stereo.formatDescription)
-        sound.expectsMediaDataInRealTime = true
-        guard writer.canAdd(sound) else { throw TakeError.audioOutput }
-        writer.add(sound)
-        audio = sound
+        var tracks = [try SoundTrack(writer, \.mix, channels: 2, title: "Mix")]
+        if separate {
+            tracks.append(try SoundTrack(writer, \.voice, channels: 1, title: "Voice"))
+            tracks.append(try SoundTrack(writer, \.iPad, channels: 2, title: "iPad"))
+        }
+        audio = tracks
 
         width = (CVPixelBufferGetWidth(first) + 1) & ~1
         height = (CVPixelBufferGetHeight(first) + 1) & ~1
@@ -164,46 +189,61 @@ final class TakeWriter {
     }
 
     func acceptsAudio() throws -> Bool {
-        guard let movie, let audio else { return wave != nil }
+        guard let movie else { return wave != nil }
         guard movie.status == .writing else { throw movie.error ?? TakeError.saving }
-        return audio.isReadyForMoreMediaData
+        return audio[nextTrack].input.isReadyForMoreMediaData
     }
 
-    func write(_ samples: [Float]) throws -> Bool {
-        let count = samples.count / 2
-        guard count > 0 else { return true }
+    /// A later input may apply backpressure after an earlier input accepted
+    /// this block. Resume at that input, advancing the shared clock only once.
+    func write(_ block: TakeAudio) throws -> Bool {
+        guard block.frames > 0 else { return true }
         if let wave {
-            try wave.write(samples, frames: count)
-        } else if let movie, let audio {
-            #if CAPTURE_TEST
-            if deferNextAudio { deferNextAudio = false; return false }
-            #endif
-            let bytes = samples.count * MemoryLayout<Float>.size
-            var storage: CMBlockBuffer?
-            guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes,
-                    blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: bytes,
-                    flags: 0, blockBufferOut: &storage) == noErr, let storage else { throw TakeError.audioOutput }
-            let copied = samples.withUnsafeBytes {
-                CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: storage,
-                                              offsetIntoDestination: 0, dataLength: bytes)
+            try wave.write(block.mix, frames: block.frames)
+        } else if let movie {
+            while nextTrack < audio.count {
+                #if CAPTURE_TEST
+                if deferAudioTrack == nextTrack { deferAudioTrack = nil; return false }
+                #endif
+                let track = audio[nextTrack]
+                guard try append(block[keyPath: track.samples], count: block.frames, to: track, movie: movie)
+                    else { return false }
+                nextTrack += 1
             }
-            var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48_000),
-                                            presentationTimeStamp: CMTime(value: Int64(frames), timescale: 48_000),
-                                            decodeTimeStamp: .invalid)
-            var stride = 2 * MemoryLayout<Float>.size
-            var buffer: CMSampleBuffer?
-            guard copied == noErr,
-                  CMSampleBufferCreateReady(allocator: nil, dataBuffer: storage, formatDescription: stereo.formatDescription,
-                    sampleCount: count, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
-                    sampleSizeEntryCount: 1, sampleSizeArray: &stride, sampleBufferOut: &buffer) == noErr,
-                  let buffer else { throw TakeError.audioOutput }
-            guard audio.isReadyForMoreMediaData else { return false }
-            guard audio.append(buffer) else {
-                if movie.status == .writing && movie.error == nil { return false }
-                throw movie.error ?? TakeError.audioOutput
-            }
+            nextTrack = 0
         } else { throw TakeError.saving }
-        frames += count
+        frames += block.frames
+        return true
+    }
+
+    private func append(_ samples: [Float], count: Int, to track: SoundTrack, movie: AVAssetWriter) throws -> Bool {
+        guard samples.count == count * Int(track.format.channelCount) else { throw TakeError.audioOutput }
+        guard movie.status == .writing else { throw movie.error ?? TakeError.saving }
+        guard track.input.isReadyForMoreMediaData else { return false }
+        let bytes = samples.count * MemoryLayout<Float>.size
+        var storage: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: nil, memoryBlock: nil, blockLength: bytes,
+                blockAllocator: nil, customBlockSource: nil, offsetToData: 0, dataLength: bytes,
+                flags: 0, blockBufferOut: &storage) == noErr, let storage else { throw TakeError.audioOutput }
+        let copied = samples.withUnsafeBytes {
+            CMBlockBufferReplaceDataBytes(with: $0.baseAddress!, blockBuffer: storage,
+                                          offsetIntoDestination: 0, dataLength: bytes)
+        }
+        var timing = CMSampleTimingInfo(duration: CMTime(value: 1, timescale: 48_000),
+                                        presentationTimeStamp: CMTime(value: Int64(frames), timescale: 48_000),
+                                        decodeTimeStamp: .invalid)
+        var stride = Int(track.format.channelCount) * MemoryLayout<Float>.size
+        var buffer: CMSampleBuffer?
+        guard copied == noErr,
+              CMSampleBufferCreateReady(allocator: nil, dataBuffer: storage, formatDescription: track.format.formatDescription,
+                sampleCount: count, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+                sampleSizeEntryCount: 1, sampleSizeArray: &stride, sampleBufferOut: &buffer) == noErr,
+              let buffer else { throw TakeError.audioOutput }
+        guard track.input.isReadyForMoreMediaData else { return false }
+        guard track.input.append(buffer) else {
+            if movie.status == .writing && movie.error == nil { return false }
+            throw movie.error ?? TakeError.audioOutput
+        }
         return true
     }
 
@@ -212,7 +252,7 @@ final class TakeWriter {
         guard let movie else { completion(.success(url)); return }
         guard movie.status == .writing else { completion(.failure(movie.error ?? TakeError.saving)); return }
         movie.endSession(atSourceTime: CMTime(value: Int64(frames), timescale: 48_000))
-        audio?.markAsFinished()
+        for track in audio { track.input.markAsFinished() }
         video?.markAsFinished()
         movie.finishWriting { [url] in
             if movie.status == .completed { completion(.success(url)) }

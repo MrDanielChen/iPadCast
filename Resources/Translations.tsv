@@ -340,6 +340,9 @@ Limits true peaks to −1 dBTP. Separate WAVs keep their original levels.	真峰
 Saved the original mix. Loudness adjustment could not finish.	已儲存原來的混音。未能完成響度調整。	已保存原始混音。未能完成响度调整。
 Full mix	完整混音	完整混音
 Save separate WAVs	另存各音源的 WAV	另存各音源的 WAV
+Separate MOV tracks	人聲與 iPad 分軌	人声与 iPad 分轨
+Save the mix, voice and iPad audio in one MOV. Only the mix plays by default.	混音、人聲和 iPad 聲音會存入同一個 MOV。預設只播放混音。	混音、人声和 iPad 音频会保存在同一个 MOV 文件中。默认只播放混音。
+MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad	MOV  ·  1 混音  ·  2 人聲  ·  3 iPad	MOV  ·  1 混音  ·  2 人声  ·  3 iPad
 Also saves each selected input before effects and volume changes.	另存各個已選音源的原音，保留音效和音量調校前的聲音。	另存每个所选音源应用效果和音量调整前的原声。
 Original WAVs saved beside the mix.	原音 WAV 已儲存到混音所在的資料夾。	原声 WAV 已保存到混音所在的文件夹。
 Adjusted	調整後	调整后

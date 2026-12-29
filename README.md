@@ -184,7 +184,9 @@ VirtualCamera4Mac instead.
    low cut, three-band EQ, the compressor and gain under **Voice processing**.
 3. Turn **iPad audio** on if needed. Open **iPad volume** and play a clip during **Test iPad**. Muting
    the speakers prevents feedback while iPadCast still records that source.
-   Select **Mic off** to record iPad audio by itself.
+   Select **Mic off** to record iPad audio by itself. With the mic and **iPad audio**
+   on, turn on **Separate MOV tracks** to edit the sources in one movie. Track 1
+   plays the mix. In your editor, mute it and enable **Voice** (2) and **iPad** (3).
 4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
    original inputs before effects and volume changes. Choose **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.

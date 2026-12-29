@@ -48,11 +48,13 @@ async def review():
             "CFBundleVersion": "1",
             "NSPrincipalClass": "NSApplication",
         }))
-        subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-D", "INTERFACE_REVIEW", "-target",
-                        f"{platform.machine()}-apple-macos14.0", "-F", sparkle, "-framework", "Sparkle",
+        subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-D", "INTERFACE_REVIEW", "-D", "CAPTURE_TEST",
+                        "-target", f"{platform.machine()}-apple-macos14.0", "-framework", "AVKit",
+                        "-F", sparkle, "-framework", "Sparkle",
                         "-Xlinker", "-rpath", "-Xlinker", sparkle, "-import-objc-header",
                         voice / "include/rnnoise.h", *sources, voice / "libVoice.a",
-                        ROOT / "Tests/App/InterfaceReview.swift", "-o", exe], check=True)
+                        ROOT / "Tests/Recording/TakeTests.swift", ROOT / "Tests/App/InterfaceReview.swift",
+                        "-o", exe], check=True)
         app = web.Application()
         app.router.add_get("/", mock.handle)
         runner = web.AppRunner(app)

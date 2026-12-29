@@ -43,6 +43,7 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var tuned = false
     @Published var matchVolume = true { didSet { stopListening() } }
     @Published private(set) var lastFile: URL?
+    @Published private(set) var savedSeparateTracks = false
     @Published private(set) var earlierMovie: URL?
     @Published private(set) var originals: [URL] = []
     @Published private(set) var silent: [SoundSource] = []
@@ -58,6 +59,9 @@ final class LocalRecorder: ObservableObject {
     @Published var movie = true
     @Published var movieSound = true
     @Published var waveSound = false
+    @Published var separateTracks: Bool {
+        didSet { defaults.set(separateTracks, forKey: "separateMovieTracks") }
+    }
     @Published var keepSources = false
     @Published var normalize = true {
         didSet {
@@ -94,6 +98,7 @@ final class LocalRecorder: ObservableObject {
         self.feed = feed
         self.defaults = defaults
         deviceID = defaults.string(forKey: "localMic") ?? MicDevice.system
+        separateTracks = defaults.bool(forKey: "separateMovieTracks")
         let current = VoiceStyle(rawValue: defaults.string(forKey: "localStyle") ?? "") ?? .speech
         style = current
         voice = defaults.data(forKey: "localVoice").flatMap {
@@ -190,7 +195,8 @@ final class LocalRecorder: ObservableObject {
         if check == .microphone { settings.bypass() } // measure the room before applying effects
         let plan = TakePlan(mode: mode, url: target, fps: fps, voice: needMic ? settings : nil,
                             deviceID: needMic ? deviceID : nil, iPadDB: needPad ? iPadDB : nil,
-                            keepSources: check == nil && keepSources, normalize: check == nil && normalize)
+                            keepSources: check == nil && keepSources, normalize: check == nil && normalize,
+                            separateTracks: separateTracks)
         Task {
             if needMic {
                 let access = AVCaptureDevice.authorizationStatus(for: .audio)
@@ -234,6 +240,7 @@ final class LocalRecorder: ObservableObject {
                 verifying = false
                 verified = nil
                 lastFile = nil
+                savedSeparateTracks = false
                 earlierMovie = nil
                 originals = []
                 loudness = nil
@@ -376,6 +383,7 @@ final class LocalRecorder: ObservableObject {
             let stats = try? await RecordingProbe.analyze(url)
             guard !Task.isCancelled, lastFile == url else { return }
             verified = stats?.first
+            savedSeparateTracks = stats?.count == 3
             verifying = false
         }
     }
@@ -524,6 +532,7 @@ extension LocalRecorder {
         markerFile = folder.appendingPathComponent("Sample.csv")
         if phase == .idle {
             lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")
+            savedSeparateTracks = movie && hasMic && includePad && separateTracks
             var levels = RecordingLevels()
             levels.add([silent ? 0 : 0.5])
             verified = levels
