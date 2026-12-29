@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// A popover gets first refusal on Escape. Suppress the enclosing panel's
+/// cancel shortcut until this trigger has finished dismissing its menu.
+struct GlassMenuOpen: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        let other = nextValue()
+        value = value || other
+    }
+}
+
 struct GlassPicker<Value: Hashable>: View {
     let title: String
     @Binding var selection: Value
@@ -21,6 +31,7 @@ struct GlassMenuButton<Items: View>: View {
     @Binding var presented: Bool
     @ViewBuilder let items: () -> Items
     @Environment(\.isEnabled) private var enabled
+    @FocusState private var focused: Bool
 
     var body: some View {
         Button { presented.toggle() } label: {
@@ -36,6 +47,8 @@ struct GlassMenuButton<Items: View>: View {
             .frame(minHeight: 28)
         }
         .liquidButton(compact: true)
+        .focused($focused)
+        .preference(key: GlassMenuOpen.self, value: presented)
         .accessibilityLabel(title)
         .accessibilityValue(value)
         .help(value)
@@ -45,7 +58,12 @@ struct GlassMenuButton<Items: View>: View {
             return .handled
         }
         .popover(isPresented: $presented, arrowEdge: .bottom) {
-            items().frostedWindow().onExitCommand { presented = false }
+            items().frostedWindow()
+                .onKeyPress(.escape) { presented = false; return .handled }
+                .onExitCommand { presented = false }
+        }
+        .onChange(of: presented) { _, shown in
+            if !shown && enabled { focused = true }
         }
         .onChange(of: enabled) { _, on in if !on { presented = false } }
     }

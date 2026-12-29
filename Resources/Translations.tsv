@@ -507,4 +507,5 @@ Gain adjusted	已調整增益	已调整增益
 Background audible. Move closer or try Balanced.	有背景聲，請靠近收音位置或試用「均衡」。	有背景声，请靠近收音位置或试用“均衡”。
 Recording defaults	錄製預設	录制默认设置
 Recording settings	錄製設定	录制设置
-Mute the mix when editing the two sources separately.	分開編輯人聲和 iPad 聲音時，請將混音軌靜音。	分开编辑人声和 iPad 声音时，请将混音轨静音。
+Record iPad audio	錄入 iPad 聲音	录入 iPad 声音
+To avoid doubled audio in an editor, use track 1 alone or tracks 2 and 3 together.	剪輯時只開第 1 軌，或只開第 2、3 軌，避免疊聲。	剪辑时只开第 1 轨，或只开第 2、3 轨，避免声音叠加。

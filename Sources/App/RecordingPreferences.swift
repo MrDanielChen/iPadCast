@@ -2,23 +2,35 @@ import SwiftUI
 import AVFoundation
 
 extension View {
-    func watchInputs(visible: Bool) -> some View {
-        modifier(InputObserver(visible: visible))
+    func watchInputs() -> some View {
+        modifier(InputObserver())
     }
 }
 
 private struct InputObserver: ViewModifier {
     @EnvironmentObject private var recorder: LocalRecorder
-    let visible: Bool
 
     func body(content: Content) -> some View {
         content
+            .onAppear { recorder.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)) { _ in
-                if visible { recorder.refresh() }
+                recorder.refresh()
             }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification)) { _ in
-                if visible { recorder.refresh() }
+                recorder.refresh()
             }
+    }
+}
+
+/// Put the overlay scroller inside the existing 20 pt outer margin. The
+/// controls keep the same width whether scrolling is possible or not.
+struct SettingsScroll<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView { content().padding(.trailing, 12) }
+            .scrollBounceBehavior(.basedOnSize)
+            .padding(.trailing, -12)
     }
 }
 
@@ -28,14 +40,12 @@ struct RecordingPreferences: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var loc: Language
-    var visible = true
     var done: () -> Void
     @State private var showMicrophone = false
     @State private var padLevels = false
     @State private var options: Bool
 
-    init(visible: Bool = true, options: Bool = false, done: @escaping () -> Void) {
-        self.visible = visible
+    init(options: Bool = false, done: @escaping () -> Void) {
         self.done = done
         _options = State(initialValue: options)
     }
@@ -52,7 +62,7 @@ struct RecordingPreferences: View {
                 .liquidButton(prominent: true)
                 .disabled(recorder.active || (!recorder.hasMic && !recorder.includePad))
             }
-            ScrollView {
+            SettingsScroll {
                 VStack(alignment: .leading, spacing: 9) {
                     if recorder.checking == .iPad {
                         TestProgress()
@@ -65,14 +75,16 @@ struct RecordingPreferences: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .smoothChange(options)
                 .smoothChange(padLevels)
-                .smoothChange(recorder.hasMic)
-                .smoothChange(recorder.includePad)
+                // Source changes replace the format and optional rows as
+                // one layout update. Only the switch thumb travels.
+                .animation(nil, value: recorder.hasMic)
+                .animation(nil, value: recorder.movie)
+                .animation(nil, value: recorder.includePad)
+                .animation(nil, value: recorder.separateTracks)
             }
-            .scrollBounceBehavior(.basedOnSize)
         }
         .padding(.horizontal, 20).padding(.top, 6)
         .sheet(isPresented: $showMicrophone) { MicrophoneView() }
-        .onChange(of: visible) { _, shown in if !shown { showMicrophone = false } }
     }
 
     @ViewBuilder private var fields: some View {
@@ -120,9 +132,9 @@ struct RecordingPreferences: View {
                 .toggleStyle(SourceSwitch(on: "video.fill", off: "video.slash.fill"))
                 .help(loc("iPad video") + "\n" + loc("Turn off video for audio only."))
                 .accessibilityHint(loc("Turn off video for audio only."))
-            Toggle(loc("iPad audio"), isOn: $recorder.includePad)
+            Toggle(loc("Record iPad audio"), isOn: $recorder.includePad)
                 .toggleStyle(SourceSwitch(on: "speaker.wave.2.fill", off: "speaker.slash.fill"))
-                .help(loc("iPad audio"))
+                .help(loc("Record iPad audio"))
         }
         .padding(.leading, 30).padding(.trailing, 32)
         .accessibilityElement(children: .contain)
@@ -140,9 +152,8 @@ struct RecordingPreferences: View {
                 .toggleStyle(PanelSwitchStyle()).disabled(!available)
                 .help(hint).accessibilityHint(hint)
             if enabled.wrappedValue {
-                Text(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad")).supportingText()
-                    .help(loc("Mute the mix when editing the two sources separately."))
-                    .accessibilityHint(loc("Mute the mix when editing the two sources separately."))
+                caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
+                caption(loc("To avoid doubled audio in an editor, use track 1 alone or tracks 2 and 3 together."))
             }
         }
     }
@@ -236,8 +247,7 @@ struct RecordingPreferencesSheet: View {
             .padding(.vertical, 14)
             .frame(width: 400, height: 410)
             .liquidButton().frostedWindow()
-            .watchInputs(visible: true)
-            .onAppear { recorder.refresh() }
+            .watchInputs()
             .interactiveDismissDisabled(recorder.checking != nil)
             .onDisappear {
                 if recorder.checking == .iPad { recorder.stop() }
@@ -255,15 +265,17 @@ private struct SourceSwitch: ToggleStyle {
         Button { configuration.isOn.toggle() } label: {
             GlassLens(finish: configuration.isOn ? .accent : .well)
                 .frame(width: 64, height: 32)
-                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                .overlay {
                     Capsule().fill(.white)
                         .overlay(Capsule().strokeBorder(.black.opacity(0.14), lineWidth: 0.75))
                         .frame(width: 36, height: 28)
                         .overlay {
                             GlassSymbol(name: configuration.isOn ? on : off, color: Color(white: 0.16))
                                 .font(.system(size: 13, weight: .medium))
+                                .contentTransition(.identity)
+                                .transaction { $0.animation = nil }
                         }
-                        .padding(2)
+                        .offset(x: configuration.isOn ? 12 : -12)
                 }
                 .smoothChange(configuration.isOn)
                 .frame(height: 36)

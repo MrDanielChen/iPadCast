@@ -87,8 +87,8 @@ struct MainView: View {
                         .onTapGesture { presentation.toggleInspector() }
                         .accessibilityHidden(true)
                 }
-                // Keep the inspector's layout and controls alive across toggles. Moving
-                // a stable surface also lets a second click reverse an in-flight slide.
+                // Keep the panel surface and video mounted across toggles.
+                // RecordingView owns just the currently visible controls.
                 let visible = presentation.showsTools
                 RecordingView(markerTools: $markerTools, visible: visible,
                               folded: folded, toggleFold: { presentation.toggleRail() }) {

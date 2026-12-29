@@ -268,6 +268,9 @@ struct InterfaceReview {
             recorder.movie = true
             try await render("marker-tools", 328, 366, inspector(markers: true), dark: true)
             try await render("microphone", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
+            recorder.previewMicResult()
+            try await render("tuned", 480, 428, MicrophoneView(), dark: locale == "zh-HK")
+            recorder.clearCheck()
             recorder.select(.highFidelity)
             try await render("fidelity", 480, 254, MicrophoneView(), dark: locale == "zh-HK")
             recorder.select(.balanced)
@@ -317,7 +320,8 @@ struct InterfaceReview {
             local.includePad = true
             local.separateTracks = true
             try await render("tracks", 328, 540, RecordingPreferences(options: true, done: {})
-                                .recordingPanel().environmentObject(local), dark: locale == "en")
+                                .recordingPanel().environmentObject(local), dark: locale == "en",
+                             switching: locale == "zh-Hans" ? nil : local)
             try await render("track-order", 400, 490,
                              RecordingPreferences(options: true, done: {}).padding(.vertical, 14)
                                 .frostedWindow().environmentObject(local), dark: locale == "zh-HK")
@@ -347,10 +351,12 @@ struct InterfaceReview {
             }
             local.previewTake(.idle)
             try await render("saved", 328, 640, panel)
+            try await render("saved-wide", 354, 366, panel, dark: true)
             local.previewTake(.idle, silent: true)
             try await render("silent", 328, 366, panel, dark: true)
             local.previewTake(.idle, silent: true, multiple: true)
             try await render("multi-alert", 328, 366, panel)
+            try await render("warning-wide", 354, 366, panel, dark: true)
             local.movie = false
             precondition(!local.includePad && local.separateTracks)
             local.movie = true
@@ -498,7 +504,8 @@ struct InterfaceReview {
 
     // Render only our own view hierarchy. Never copy pixels from the screen.
     private func render<Content: View>(_ name: String, _ width: CGFloat, _ height: CGFloat?,
-                                       _ content: Content, dark: Bool = false) async throws {
+                                       _ content: Content, dark: Bool = false,
+                                       switching: LocalRecorder? = nil) async throws {
         let root = content
             .frame(width: width, height: height)
             .background(Color(nsColor: .windowBackgroundColor))
@@ -531,6 +538,24 @@ struct InterfaceReview {
         precondition(abs(bounds.width - width) < 1 && abs(bounds.height - expectedHeight) < 1,
                      "\(name) expected \(width) × \(expectedHeight), got \(bounds.size)")
         try save(host, name: name)
+        if let switching {
+            // Same mounted view. Sample at the previous overlap and again
+            // after rapid changes to catch an incorrect final source state.
+            for action in ["speaker-off", "speaker-on", "wave", "movie"] {
+                if action.hasPrefix("speaker") { switching.includePad.toggle() }
+                else { switching.movie.toggle() }
+                try await Task.sleep(for: .milliseconds(90))
+                try save(host, name: "switch-" + action)
+                try await Task.sleep(for: .milliseconds(200))
+            }
+            for _ in 0..<6 {
+                switching.includePad.toggle()
+                try await Task.sleep(for: .milliseconds(35))
+            }
+            try await Task.sleep(for: .milliseconds(320))
+            precondition(switching.movie && switching.includePad && switching.separateTracks)
+            try save(host, name: "switch-settled")
+        }
     }
 
     private func save(_ host: NSView, name: String) throws {
@@ -572,6 +597,11 @@ struct InterfaceReview {
             }
         case "local", "local-paused", "live-alert":
             for x: CGFloat in [51, 103, 174, 226, 278] { visible(x, 79) }
+        case "saved", "multi-alert", "saved-wide", "warning-wide":
+            let column = CGFloat(bitmap.pixelsWide) / scale - 33
+            visible(column, 28)
+            visible(column, 79)
+            visible(column, 148)
         default: break
         }
     }

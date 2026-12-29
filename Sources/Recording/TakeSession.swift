@@ -99,7 +99,7 @@ final class TakeSession: @unchecked Sendable {
     private var paused = false
     private var stopping = false
     private var completed = false
-    private var cut: (frame: Int, time: Double)?
+    private var cut: (frame: Int, time: Double, pause: Bool)?
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
     init(plan: TakePlan, feed: RecordingFeed, diagnostics: RecordingDiagnostics? = nil,
@@ -220,7 +220,7 @@ final class TakeSession: @unchecked Sendable {
             if pause {
                 self.endSegment(stop: false)
             } else {
-                self.mixer = CaptureMixer(mic: self.plan.voice, iPadDB: self.plan.iPadDB)
+                self.mixer = CaptureMixer(mic: self.plan.voice, iPadDB: self.plan.iPadDB, resuming: true)
                 self.micBridge = PCMBridge(channels: 1)
                 self.iPadBridge = PCMBridge(channels: 2)
                 self.origin = self.now
@@ -257,7 +257,7 @@ final class TakeSession: @unchecked Sendable {
         let time = now
         if cut == nil {
             let frame = max(1, Int((time - origin) * 48_000))
-            cut = (min(frame, plan.duration ?? frame), time)
+            cut = (min(frame, plan.duration ?? frame), time, !stop)
         }
     }
 
@@ -304,7 +304,8 @@ final class TakeSession: @unchecked Sendable {
             if let writer, try !writer.acceptsAudio() { break }
             // Rendering advances the mixer. Commit this exact block (including
             // the raw tracks and meter) once, even if append needs a retry.
-            let block = pendingAudio ?? mixer.renderBlock(until: cut?.frame ?? .max, separate: plan.embedsTracks)
+            let block = pendingAudio ?? mixer.renderBlock(until: cut?.frame ?? .max, separate: plan.embedsTracks,
+                                                           drainingPause: closing && cut?.pause == true)
             if let writer {
                 pendingAudio = block
                 guard try writer.write(block) else { break }

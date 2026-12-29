@@ -20,6 +20,7 @@ final class CaptureTrack {
     private let channels: Int
     private var data: [Float]
     private var cursor = 0
+    private var first: Int?
     private(set) var end: Int?
     private var nextRTP: UInt32?
     private var averageError = 0.0
@@ -75,6 +76,7 @@ final class CaptureTrack {
         end = start + length
         if start < cursor && cursor > 0 { dropped = true }
         guard start + length > cursor else { return }
+        if first == nil { first = max(cursor, start) }
         for i in max(0, cursor - start)..<length {
             let index = ((start + i) % Self.capacity) * channels
             if length == count {
@@ -104,6 +106,34 @@ final class CaptureTrack {
             for c in 0..<channels { result[i * channels + c] = data[index + c] }
         }
         return result
+    }
+
+    // A paused take splices unrelated phases. Taper just the processed PCM
+    // on each side, including partial blocks. Anchor to the actual packet
+    // extent so initial latency and trailing zero padding cannot hide a step.
+    private static let taper: [Float] = (0..<240).map { i in
+        // 5 ms at 48 kHz, with zero slope and curvature at both ends.
+        let t = Double(i) / 239
+        return Float(t * t * t * (10 + t * (6 * t - 15)))
+    }
+
+    func smoothPause(_ samples: inout [Float], until limit: Int, resuming: Bool, drainingPause: Bool) {
+        guard let first, let end else { return }
+        let last = min(end, limit) - 1
+        let fadeIn = resuming && cursor < first + Self.taper.count
+        let fadeOut = drainingPause && cursor + VoiceStrip.frames > last - Self.taper.count
+        guard fadeIn || fadeOut else { return }
+        for i in 0..<min(samples.count / channels, limit - cursor) {
+            let position = cursor + i
+            var gain: Float = 1
+            if fadeIn && position - first < Self.taper.count {
+                gain *= Self.taper[max(0, position - first)]
+            }
+            if fadeOut && last - position < Self.taper.count {
+                gain *= Self.taper[max(0, last - position)]
+            }
+            for channel in 0..<channels { samples[i * channels + channel] *= gain }
+        }
     }
 
     func advance() {
@@ -155,6 +185,7 @@ final class CaptureMixer {
     let iPad: CaptureTrack?
     private let voice: VoiceStrip?
     private let iPadGain: Float
+    private let resuming: Bool
     private var limiter = MixLimiter()
     private var voiceLimiter = MixLimiter(), padLimiter = MixLimiter()
     private var micLevel = BlockLevels(), iPadLevel = BlockLevels()
@@ -162,7 +193,8 @@ final class CaptureMixer {
     private(set) var rawMic = [Float]()
     private(set) var rawPad = [Float]()
 
-    init(mic settings: VoiceSettings?, iPadDB: Double?) {
+    init(mic settings: VoiceSettings?, iPadDB: Double?, resuming: Bool = false) {
+        self.resuming = resuming
         voice = settings.map(VoiceStrip.init)
         mic = settings == nil ? nil : CaptureTrack(channels: 1)
         iPad = iPadDB == nil ? nil : CaptureTrack(channels: 2)
@@ -175,24 +207,31 @@ final class CaptureMixer {
         renderBlock(until: limit, separate: false).mix
     }
 
-    func renderBlock(until limit: Int, separate: Bool) -> TakeAudio {
+    /// drainingPause is true only after the final callback grace period,
+    /// when each track’s buffered end is final for this segment.
+    func renderBlock(until limit: Int, separate: Bool, drainingPause: Bool = false) -> TakeAudio {
         let count = min(VoiceStrip.frames, max(0, limit - frame))
         guard count > 0 else { return TakeAudio(mix: []) }
         let raw = mic?.block(until: limit) ?? []
-        let speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [],
-                                   following: mic?.block(offset: 2 * VoiceStrip.frames, until: limit) ?? [])
-        let stereo = iPad?.block(until: limit)
+        var speech = voice?.render(raw, next: mic?.block(offset: VoiceStrip.frames, until: limit) ?? [],
+                                   following: mic?.block(offset: 2 * VoiceStrip.frames, until: limit) ?? []) ?? []
+        var stereo = iPad?.block(until: limit) ?? []
         rawMic = raw
-        rawPad = stereo ?? []
+        rawPad = stereo
+        // Apply once before summing and limiting. The isolated tracks share
+        // the same envelopes, and the optional original WAVs keep their PCM.
+        if drainingPause || resuming {
+            mic?.smoothPause(&speech, until: limit, resuming: resuming, drainingPause: drainingPause)
+            iPad?.smoothPause(&stereo, until: limit, resuming: resuming, drainingPause: drainingPause)
+        }
         var mix = [Float](repeating: 0, count: count * 2)
         for i in 0..<count {
-            let mono = speech?[i] ?? 0
-            if speech != nil { micLevel.add(mono, raw: raw[i]) }
+            let mono = speech.isEmpty ? 0 : speech[i]
+            if !speech.isEmpty { micLevel.add(mono, raw: raw[i]) }
             for c in 0..<2 {
                 let index = i * 2 + c
-                let original = stereo?[index] ?? 0
-                let sample = original * iPadGain
-                if stereo != nil { iPadLevel.add(sample, raw: original) }
+                let sample = stereo.isEmpty ? 0 : stereo[index] * iPadGain
+                if !stereo.isEmpty { iPadLevel.add(sample, raw: rawPad[index]) }
                 mix[index] = sample + mono
             }
         }
@@ -200,7 +239,7 @@ final class CaptureMixer {
         mic?.advance()
         iPad?.advance()
         frame += count
-        guard separate, let speech, let stereo else { return TakeAudio(mix: mix) }
+        guard separate, !speech.isEmpty, !stereo.isEmpty else { return TakeAudio(mix: mix) }
         // An isolated input can exceed full scale even when the two sources
         // cancel in the mix. Keep its protection independent of the other track.
         var vocal = Array(speech.prefix(count))

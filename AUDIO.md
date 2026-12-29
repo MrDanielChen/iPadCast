@@ -13,6 +13,10 @@ Click **Audio only…** on the welcome screen to set up a microphone, or **⇧�
    - For originals before effects and volume changes, **Save separate WAVs** writes each selected source beside the mix. Mic is mono and iPad is stereo. These originals include sound before effects and volume changes, so they may include background conversations. The option is off by default. If enabled and saved, it remains enabled for later takes, including after a restart.
 6. Click **Done** to save the defaults. Use the gear or **Settings → Recording → Recording defaults** to edit them later. Record a short test, pause and resume if needed, then press the red square to stop and save. The filename and audio check appear in the inspector. Open the take from the selected recording folder. Compare a few visible taps with their sound in your editor. When using the separate WAVs in an edit, align their starts with the movie and mute the corresponding mix to avoid doubling.
 
+**Editing a split MOV.** Some editors, including DaVinci Resolve 19, can turn on all three tracks when creating a timeline. This duplicates the signal and can clip the export. Check the mixer after import. Keep only track 1 for the finished mix, or mute track 1 and use tracks 2 and 3 for an independent remix. The default playback flag in a MOV cannot override the editor’s timeline settings.
+
+**Pausing during sound.** The processed mix and editing tracks fade down and back up for 5 ms on each side of a pause. This smooths the phase change without inserting time, moving markers or altering the original source WAVs. When editing those raw files, check the joins and add short fades as needed.
+
 A mic check keeps a short sample in memory for comparison. Closing the panel, changing devices, starting a new check or recording, and quitting release it. Preferences include device selection, processing and destination. Audio processing runs locally. The recorder never uploads audio.
 
 ## How the sound check works

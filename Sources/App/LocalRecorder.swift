@@ -547,6 +547,14 @@ final class LocalRecorder: ObservableObject {
 // Tests/App/review.py only. Exercise the real views without starting a session,
 // opening a microphone or reading a recording from the user's Mac.
 extension LocalRecorder {
+    func previewMicResult() {
+        checkedSource = .microphone
+        raw = [0]
+        processed = [0]
+        tuned = true
+        report = SoundCheck.Report(advice: .inRange, peak: -7, roomLevel: -48)
+    }
+
     func previewTake(_ phase: State, silent: Bool = false, multiple: Bool = false) {
         state = phase
         elapsed = 83

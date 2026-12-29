@@ -95,12 +95,15 @@ struct SoundSummary<Details: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             Button { open.toggle() } label: {
                 HStack(spacing: 8) {
-                    if alerts.isEmpty {
-                        Image(systemName: "checkmark.circle").foregroundStyle(.supportingLabel)
-                    } else {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.palette).foregroundStyle(.black, .orange)
+                    Group {
+                        if alerts.isEmpty {
+                            Image(systemName: "checkmark.circle").foregroundStyle(.supportingLabel)
+                        } else {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .symbolRenderingMode(.palette).foregroundStyle(.black, .orange)
+                        }
                     }
+                    .frame(width: RecordingColumn.button)
                     if let symbol = alerts.first?.sourceSymbol { Image(systemName: symbol) }
                     Text(alerts.first?.shortTitle(loc, live: live) ?? title).font(.callout.weight(.medium))
                         .fixedSize(horizontal: false, vertical: true)
@@ -110,8 +113,8 @@ struct SoundSummary<Details: View>: View {
                     }
                     Image(systemName: open ? "chevron.up" : "chevron.down")
                         .font(.caption.weight(.semibold)).foregroundStyle(.supportingLabel)
+                        .frame(width: RecordingColumn.button)
                 }
-                .padding(.horizontal, alerts.isEmpty ? 0 : 10)
                 .padding(.vertical, 5)
                 .frame(minHeight: 28).contentShape(Rectangle())
             }

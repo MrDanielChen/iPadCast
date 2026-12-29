@@ -123,7 +123,7 @@ struct RailButton: View {
 
     var body: some View {
         Button(action: action) {
-            GlassSymbol(name: symbol, side: 40)
+            GlassSymbol(name: symbol, side: RecordingColumn.railButton)
                 .font(.system(size: 16, weight: selected ? .semibold : .regular))
                 .contentShape(Rectangle())
         }

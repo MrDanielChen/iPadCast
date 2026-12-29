@@ -93,8 +93,60 @@ import Foundation
         }
         print("Video cadence held 30 and 60 fps with an asynchronous timer.")
         drift()
+        pauseEdges()
         try calibration()
         try speechNoise()
+    }
+
+    // Exercise unrelated phases, blocks that straddle the taper, overlapping
+    // ramps, silence and mismatched packet boundaries without a wall clock.
+    static func pauseEdges() {
+        for length in [1, 90, 240, 479, 480, 481, 1_520, 2_401, 4_320] {
+            for phase in [0.0, 1.3, 3.14, 4.6] {
+                let padDelay = length > 1_500 ? 521 : 0
+                let micGap = length > 1_500 ? 81 : 0
+                func signal(_ i: Int, _ hz: Double) -> Float {
+                    Float(0.14 * cos(2 * Double.pi * hz * Double(i) / 48_000 + phase))
+                }
+                let mic = (0..<(length - micGap)).map { signal($0, 503) }
+                var pad = [Float]()
+                for i in padDelay..<length { pad += [signal(i, 997), signal(i, 1_499)] }
+                for (resume, pause) in [(false, true), (true, false), (true, true), (false, false)] {
+                    let mixer = CaptureMixer(mic: .highFidelity, iPadDB: 0, resuming: resume)
+                    mixer.mic?.add(mic, at: 0)
+                    mixer.iPad?.add(pad, at: Double(padDelay) / 48_000)
+                    while mixer.frame < length {
+                        let base = mixer.frame
+                        let block = mixer.renderBlock(until: length, separate: true, drainingPause: pause)
+                        for i in 0..<block.frames {
+                            let t = base + i
+                            let raw = t < mic.count ? mic[t] : 0
+                            precondition(mixer.rawMic[i] == raw)
+                            if (resume && t == 0) || (pause && t >= mic.count - 1) {
+                                precondition(block.voice[i] == 0)
+                            }
+                            if (!resume || t >= 240) && (!pause || t < mic.count - 240) {
+                                precondition(block.voice[i] == raw)
+                            }
+                            for c in 0...1 {
+                                let k = 2 * i + c
+                                let original = t < padDelay ? 0 : pad[2 * (t - padDelay) + c]
+                                precondition(mixer.rawPad[k] == original)
+                                if (resume && t <= padDelay) || (pause && t == length - 1) {
+                                    precondition(block.iPad[k] == 0)
+                                }
+                                if (!resume || t >= padDelay + 240) && (!pause || t < length - 240) {
+                                    precondition(block.iPad[k] == original)
+                                }
+                                precondition(block.mix[k] == block.voice[i] + block.iPad[k])
+                            }
+                        }
+                    }
+                    precondition(mixer.frame == length)
+                }
+            }
+        }
+        print("Pause edges passed 144 cases including partial blocks, delayed packets, raw PCM and three-track timing.")
     }
 
     // Measure hiss under a voiced signal, where a gate alone cannot help.

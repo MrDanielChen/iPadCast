@@ -52,10 +52,11 @@ struct MicrophoneView: View {
     @EnvironmentObject private var loc: Language
     @Environment(\.dismiss) private var dismiss
     @State private var tested = false
+    @State private var menuOpen = false
 
     var body: some View {
         VStack(spacing: 14) {
-            ScrollView {
+            SettingsScroll {
                 VStack(alignment: .leading, spacing: 12) {
                     MicSetting(loc("Input device"), "mic.fill", refresh: recorder.refresh) {
                         MicrophonePicker()
@@ -66,12 +67,17 @@ struct MicrophoneView: View {
                     }
                     VoiceControls().disabled(recorder.active || !recorder.hasMic)
                     if tested && !recorder.notice.isEmpty { RecorderNotice() }
-                    comparison
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 2)
             }
-            .scrollBounceBehavior(.basedOnSize)
+            // Keep the result and A/B controls in view even when the
+            // Balanced effect editor above them needs to scroll.
+            if recorder.checkedSource == .microphone, recorder.report != nil {
+                VStack(alignment: .leading, spacing: 8) { comparison }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Divider()
             if recorder.checking == .microphone {
                 if recorder.state == .checking {
@@ -91,12 +97,13 @@ struct MicrophoneView: View {
                     .accessibilityHint(hint).help(hint)
                     .disabled(!recorder.hasMic || !recorder.micAvailable || recorder.active)
                     Spacer()
-                    Button(loc("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button(loc("Done")) { dismiss() }.keyboardShortcut(menuOpen ? nil : .cancelAction)
                 }
                 .controlSize(.large)
             }
         }
         .padding(20)
+        .onPreferenceChange(GlassMenuOpen.self) { menuOpen = $0 }
         .frame(width: 480, height: recorder.style == .highFidelity &&
                recorder.checkedSource != .microphone && recorder.checking == nil ? 254 : 428)
         .accessibilityElement(children: .contain)

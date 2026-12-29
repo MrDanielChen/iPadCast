@@ -88,11 +88,14 @@ enum TakeTests {
             let first = ProcessInfo.processInfo.systemUptime
             for i in 0..<blocks {
                 let time = first + Double(i) / 100
-                session.inject(microphone(i * 480, silent: check && i < 205), at: time)
+                // Keep the tone well away from zero at the join so a hard
+                // splice is detectable in the decoded MOV, even after mastering.
+                let phase = plan.embedsTracks ? 9 : 0
+                session.inject(microphone(i * 480 + phase, silent: check && i < 205), at: time)
                 if video {
                     // Simulate backpressure after the mix or voice already committed.
                     if plan.embedsTracks && i == 37 { session.deferNextAudio(track: segment + 1) }
-                    feed.audio(pad(i * 441), timestamp: UInt32(i * 441), arrival: time + 0.01)
+                    feed.audio(pad(i * 441 + phase), timestamp: UInt32(i * 441), arrival: time + 0.01)
                     if i == 30 { feed.show(image(180, 320, red: true)) }
                 }
                 let remaining = time + 0.01 - ProcessInfo.processInfo.systemUptime
@@ -158,6 +161,22 @@ enum TakeTests {
             precondition(format.mBitsPerChannel == 24 && format.mFormatID == kAudioFormatLinearPCM)
             let audio = try readMix(asset, track)
             precondition(CMTime(value: Int64(audio.count / channels), timescale: 48_000) == length.duration)
+            // Check the full join region, including any padded input gap.
+            // Ignore the two file boundaries. Normalized and dry levels differ.
+            func maxStep(_ region: Range<Int>) -> Float {
+                var peak: Float = 0
+                for f in region {
+                    for c in 0..<channels {
+                        let j = f * channels + c
+                        peak = max(peak, abs(audio[j] - audio[j - channels]))
+                    }
+                }
+                return peak
+            }
+            let steady = maxStep(8_000..<22_400)
+            let join = maxStep(25_000..<45_000)
+            print("Decoded pause track \(i + 1) peak step \(join), steady \(steady)")
+            precondition(steady > 0 && join <= steady * 1.2)
             decoded.append(audio)
         }
         // Check both sides of the pause, including gain and cross-talk.

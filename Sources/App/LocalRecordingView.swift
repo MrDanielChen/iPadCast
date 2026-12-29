@@ -5,7 +5,6 @@ struct LocalRecordingView: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var loc: Language
-    var visible = true
     @State private var editing = false
 
     private var waitingForVideo: Bool { recorder.movie && engine.metrics.frames == 0 }
@@ -22,21 +21,18 @@ struct LocalRecordingView: View {
     var body: some View {
         Group {
             if (!recorder.configured || editing) && (!recorder.active || recorder.checking != nil) {
-                RecordingPreferences(visible: visible) { editing = false }
+                RecordingPreferences { editing = false }
             } else {
                 session
             }
         }
-        .onChange(of: visible, initial: true) { _, shown in
-            if shown { recorder.refresh() } else { editing = false }
-        }
-        .watchInputs(visible: visible)
+        .watchInputs()
     }
 
     private var session: some View {
         VStack(spacing: 0) {
             // The primary action stays put while checking levels or older markers.
-            controls.padding(.horizontal, 20).padding(.vertical, 6)
+            controls.padding(.horizontal, RecordingColumn.margin).padding(.top, 6)
             ScrollView {
                 VStack(alignment: .leading, spacing: recorder.active ? 12 : 9) {
                     if !recorder.notice.isEmpty { RecorderNotice() }
@@ -47,8 +43,8 @@ struct LocalRecordingView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.top, 2)
+                .padding(.horizontal, RecordingColumn.margin)
+                .padding(.top, RecordingColumn.gap)
                 .padding(.bottom, 4)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -77,6 +73,7 @@ struct LocalRecordingView: View {
                     .disabled(blocked != nil)
                 }
                 SymbolButton(loc("Recording settings"), "gearshape") { editing = true }
+                    .frame(width: RecordingColumn.button)
             }
             if let blocked { caption(blocked) }
         case .recording, .paused, .pausing:
@@ -111,11 +108,14 @@ struct LocalRecordingView: View {
     }
 
     private func saved(_ url: URL) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label {
+        VStack(alignment: .leading, spacing: RecordingColumn.gap) {
+            HStack(spacing: RecordingColumn.gap) {
+                Image(systemName: "checkmark.circle").frame(width: RecordingColumn.button)
                 Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                     .privacySensitive().help(url.path)
-            } icon: { Image(systemName: "checkmark.circle") }
+            }
+            .frame(minHeight: 18)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel(loc("Recording saved")).accessibilityValue(url.lastPathComponent)
             if let part = recorder.earlierMovie {
                 Text(verbatim: part.lastPathComponent).supportingText().privacySensitive().help(part.path)

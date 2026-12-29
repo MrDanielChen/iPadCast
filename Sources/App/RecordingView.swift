@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// Expanded rows share the centre of the 26 pt utility button, even where
+/// the title bar uses a larger hit target or an alert has a tinted inset.
+enum RecordingColumn {
+    static let margin: CGFloat = 20
+    static let button: CGFloat = 26
+    static let railButton: CGFloat = 40
+    static let headerMargin = margin + (button - railButton) / 2
+    static let gap: CGFloat = 8
+}
+
 struct RecordingStatus: View {
     @EnvironmentObject private var recorder: LocalRecorder
     @EnvironmentObject private var timer: MarkerTimer
@@ -41,6 +51,7 @@ struct RecordingView: View {
     @EnvironmentObject private var timer: MarkerTimer
     @EnvironmentObject private var loc: Language
     @Binding var markerTools: Bool
+    @State private var menuOpen = false
     var visible = true
     var folded = false
     var toggleFold: () -> Void = {}
@@ -59,35 +70,37 @@ struct RecordingView: View {
     }
 
     var body: some View {
+        // Mount one set of controls. Hiding the other with opacity still
+        // leaves duplicate disabled actions in the macOS accessibility tree.
         ZStack(alignment: .trailing) {
-            VStack(spacing: 0) {
-                if !folded { header }
-                if markerTools {
-                    markerPanel.transition(.opacity)
-                } else {
-                    LocalRecordingView(visible: expanded).transition(.opacity)
+            if expanded {
+                VStack(spacing: 0) {
+                    header
+                    if markerTools {
+                        markerPanel.transition(.opacity)
+                    } else {
+                        LocalRecordingView().transition(.opacity)
+                    }
                 }
-            }
-            .padding(.bottom, 12)
-            .buttonStyle(LiquidButtonStyle())
-            .smoothChange(mode.wrappedValue)
-            .opacity(folded ? 0 : 1)
-            .disabled(!expanded)
-            .allowsHitTesting(expanded)
-            .accessibilityHidden(!expanded)
-            if folded {
+                .padding(.bottom, 12)
+                .buttonStyle(LiquidButtonStyle())
+                .smoothChange(mode.wrappedValue)
+                .transition(.identity)
+            } else if visible {
                 RecordingRail(mode: mode, canDismiss: visible, toggleFold: toggleFold, close: close)
-                    .transition(.opacity)
+                    .transition(.identity)
             }
         }
-        .onExitCommand { if visible { close() } }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .onPreferenceChange(GlassMenuOpen.self) { menuOpen = $0 }
+        .onExitCommand { if visible && !menuOpen { close() } }
     }
 
     private var header: some View {
         VStack(spacing: 2) {
             HStack(spacing: 0) {
                 RailButton(loc("Hide Recording Tools"), "xmark", hint: "⇧⌘R", action: close)
-                    .keyboardShortcut(expanded ? .cancelAction : nil)
+                    .keyboardShortcut(expanded && !menuOpen ? .cancelAction : nil)
                 if timer.active || recorder.recording {
                     RecordingStatus(prominent: true)
                         .frame(maxWidth: .infinity)
@@ -103,7 +116,7 @@ struct RecordingView: View {
                 RailButton(loc("Collapse Recording Tools"), "chevron.right", action: toggleFold)
                     .disabled(recorder.checking != nil || recorder.listening != nil)
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, RecordingColumn.headerMargin)
             if !markerTools, let gb = recorder.freeGB, gb < 5 {
                 let amount = String(format: "%.1f GB", gb)
                 Label(amount, systemImage: "exclamationmark.triangle")

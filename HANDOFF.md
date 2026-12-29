@@ -1,5 +1,19 @@
 # iPadCast handoff
 
+## Recording controls and pause joins for 0.2.12 (build 27)
+
+Check the right column with an ordinary save and with a silent input at
+328 and 354 pt. Compare the title chevron, gear, disclosure and CSV button.
+Toggle sources quickly with split tracks expanded. Verify the scroller
+clears switches, the mic comparison is visible after tuning and Escape
+returns to the input picker. With VoiceOver, count the available pause
+and marker controls after folding. Verify the mirror stays live.
+
+Record continuous tones through several pauses. Check the isolated tracks,
+the stereo mix and the dry WAVs separately. Import into a fresh timeline
+and check that only the desired tracks play before exporting. Check sync
+with real iPad and microphone input as well as the synthetic fixtures.
+
 ## Recording defaults and voice modes for 0.2.12 (build 26)
 
 On first use, test both the toolbar and ⇧⌘R. Verify that the first click
