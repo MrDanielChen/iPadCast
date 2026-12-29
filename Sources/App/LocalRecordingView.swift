@@ -1,5 +1,5 @@
 import SwiftUI
-import AVKit
+import AVFoundation
 
 struct LocalRecordingView: View {
     @EnvironmentObject private var recorder: LocalRecorder
@@ -10,7 +10,6 @@ struct LocalRecordingView: View {
     @State private var options = false
     @State private var padLevels = false
     @State private var measurements = false
-    @State private var replay = false
 
     private var waitingForVideo: Bool { recorder.movie && engine.metrics.frames == 0 }
 
@@ -115,7 +114,7 @@ struct LocalRecordingView: View {
                 if let blocked { caption(blocked) }
             }
         case .recording, .paused, .pausing:
-            HStack(spacing: 8) {
+            HStack(spacing: 16) {
                 TransportButton(title: recorder.paused ? loc("Resume") : loc("Pause"),
                                 symbol: recorder.paused ? "play.fill" : "pause.fill",
                                 shortcut: "⌥⌘P", action: recorder.togglePause)
@@ -165,7 +164,7 @@ struct LocalRecordingView: View {
                 Text(db(reading.db)).monospacedDigit().foregroundStyle(.supportingLabel)
             }
             ProgressView(value: min(1, max(0, ((reading.db ?? -60) + 60) / 60)))
-                .tint(reading.hot || reading.inputHot ? Color.red : Color.accentColor)
+                .progressViewStyle(GlassMeter(hot: reading.hot || reading.inputHot))
                 .accessibilityHidden(true)
             if !recorder.paused && (reading.hot || reading.inputHot || reading.quiet) {
                 Label(reading.quiet ? loc("No sound for 8 seconds.") : loc("Near clipping"),
@@ -174,21 +173,19 @@ struct LocalRecordingView: View {
         }.accessibilityElement(children: .combine)
     }
 
+    private var micOptions: [GlassOption<String>] {
+        var options = [GlassOption(MicDevice.off, loc("Mic off")), GlassOption(MicDevice.system, loc("System default"))]
+        if !recorder.micAvailable {
+            options.append(GlassOption(recorder.deviceID, loc("Choose a Microphone"), enabled: false))
+        }
+        return options + recorder.devices.map { GlassOption($0.id, $0.name) }
+    }
+
     private var microphone: some View {
         HStack(spacing: 8) {
             rowLabel(loc("Microphone"), recorder.hasMic ? "mic" : "mic.slash")
                 .accessibilityHidden(true)
-            Picker(loc("Input device"), selection: $recorder.deviceID) {
-                Text(loc("Mic off")).tag(MicDevice.off)
-                Text(loc("System default")).tag(MicDevice.system)
-                if !recorder.micAvailable {
-                    Text(loc("Choose a Microphone")).tag(recorder.deviceID)
-                }
-                ForEach(recorder.devices) { device in Text(verbatim: device.name).tag(device.id) }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden().accessibilityLabel(loc("Input device"))
-            .frame(maxWidth: .infinity).lineLimit(1).truncationMode(.middle)
+            GlassPicker(title: loc("Input device"), selection: $recorder.deviceID, options: micOptions)
             if !recorder.micAvailable {
                 SymbolButton(loc("Refresh devices"), "arrow.clockwise", action: recorder.refresh)
             }
@@ -376,17 +373,9 @@ struct LocalRecordingView: View {
                     .privacySensitive().help(url.path)
             } icon: { Image(systemName: "checkmark.circle") }
             .accessibilityLabel(loc("Recording saved")).accessibilityValue(url.lastPathComponent)
-            HStack(spacing: 10) {
-                Button { recorder.stopListening(); replay = true } label: {
-                    Label(loc("Play"), systemImage: "play.fill")
-                }
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([url, recorder.earlierMovie].compactMap { $0 } + recorder.originals)
-                } label: {
-                    Label(loc("Show in Finder"), systemImage: "folder")
-                }
+            if let part = recorder.earlierMovie {
+                Text(verbatim: part.lastPathComponent).supportingText().privacySensitive().help(part.path)
             }
-            .controlSize(.large)
             if recorder.savedSeparateTracks {
                 caption(loc("MOV  ·  1 Mix  ·  2 Voice  ·  3 iPad"))
             }
@@ -415,11 +404,9 @@ struct LocalRecordingView: View {
                       " · " + loc("No sound detected. Check the input."), systemImage: "exclamationmark.triangle")
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
-            if recorder.earlierMovie != nil { caption(loc("Show in Finder selects both video files.")) }
             if !recorder.originals.isEmpty { caption(loc("Original WAVs saved beside the mix.")) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sheet(isPresented: $replay) { TakePlayback(url: url) }
     }
 
     @ViewBuilder private var mixLevels: some View {
@@ -448,18 +435,14 @@ private struct VoiceControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Picker(loc("Voice processing"), selection: Binding(get: { recorder.style }, set: recorder.select)) {
-                Text(loc("Speech")).tag(VoiceStyle.speech)
-                Text(loc("Singing")).tag(VoiceStyle.singing)
-            }
-            .pickerStyle(.segmented).labelsHidden().accessibilityLabel(loc("Voice processing"))
+            GlassSegments(title: loc("Voice processing"),
+                          selection: Binding(get: { recorder.style }, set: recorder.select),
+                          options: [GlassOption(.speech, loc("Speech")), GlassOption(.singing, loc("Singing"))])
             LevelSlider(title: loc("Mic gain"), value: $recorder.voice.gain, range: -24...18)
-            Picker(loc("Effects"), selection: $section) {
-                Text(loc("Noise")).tag(Section.noise)
-                Text(loc("EQ")).tag(Section.eq)
-                Text(loc("Compressor")).tag(Section.dynamics)
-            }
-            .pickerStyle(.segmented).labelsHidden().accessibilityLabel(loc("Effects"))
+            GlassSegments(title: loc("Effects"), selection: $section, options: [
+                GlassOption(.noise, loc("Noise")), GlassOption(.eq, loc("EQ")),
+                GlassOption(.dynamics, loc("Compressor"))
+            ])
             VStack(alignment: .leading, spacing: 8) {
                 switch section {
                 case .noise:
@@ -519,34 +502,5 @@ private struct LevelSlider: View {
             Text(label).monospacedDigit().frame(width: 64, alignment: .trailing).accessibilityHidden(true)
         }
         .font(.callout).frame(minHeight: 28)
-    }
-}
-
-struct TakePlayback: View {
-    @EnvironmentObject private var loc: Language
-    @Environment(\.dismiss) private var dismiss
-    let url: URL
-    @State private var player: AVPlayer?
-
-    var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Text(verbatim: url.lastPathComponent).lineLimit(1).truncationMode(.middle)
-                Spacer()
-                SymbolButton(loc("Done"), "xmark") { dismiss() }.keyboardShortcut(.cancelAction)
-            }
-            VideoPlayer(player: player).frame(height: url.pathExtension == "wav" ? 100 : 360)
-        }
-        .padding(20).frame(width: 600)
-        .frostedWindow()
-        .onAppear {
-            let playback = AVPlayer(url: url)
-            #if INTERFACE_REVIEW
-            playback.isMuted = true
-            #endif
-            player = playback
-            playback.play()
-        }
-        .onDisappear { player?.pause(); player = nil }
     }
 }

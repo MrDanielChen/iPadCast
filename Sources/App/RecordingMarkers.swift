@@ -72,7 +72,7 @@ struct RecordingMarkers: View {
                 .frame(maxWidth: .infinity, minHeight: 28)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.bordered)
+        .liquidButton(compact: true)
         .help(name + "  ⌥⌘" + key)
         .accessibilityLabel(name)
         .accessibilityHint("⌥⌘" + key)

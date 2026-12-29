@@ -12,6 +12,7 @@ struct Preferences: View {
     @Environment(\.dismiss) private var dismiss
     @State var options: Options
     @State private var language = "auto"
+    @State private var quality = false
 
     private var invalidName: Bool { options.customName.utf8.count > 50 }
     private var changed: Bool { options != engine.options || language != loc.choice }
@@ -20,21 +21,25 @@ struct Preferences: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
-                receiver.disabled(recorder.usesMirror)
-                Section {
-                    Picker(loc("Language"), selection: $language) {
-                        Text(loc("System default")).tag("auto")
-                        Text(verbatim: "English").tag("en")
-                        Text(verbatim: loc.nativeName("zh-HK")).tag("zh-HK")
-                        Text(verbatim: loc.nativeName("zh-Hans")).tag("zh-Hans")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    receiver.disabled(recorder.usesMirror)
+                    VStack(spacing: 5) {
+                        setting(loc("Language")) {
+                            GlassPicker(title: loc("Language"), selection: $language, options: [
+                                GlassOption("auto", loc("System default")), GlassOption("en", "English"),
+                                GlassOption("zh-HK", loc.nativeName("zh-HK")),
+                                GlassOption("zh-Hans", loc.nativeName("zh-Hans"))
+                            ])
+                        }
+                        Divider()
+                        softwareUpdate
                     }
-                    .pickerStyle(.menu)
-                    softwareUpdate
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background { GlassLens(radius: 16) }
                 }
+                .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 6)
             }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
             .scrollBounceBehavior(.basedOnSize)
             .smoothChange(invalidName)
             .smoothChange(willDisconnect)
@@ -53,21 +58,26 @@ struct Preferences: View {
     }
 
     private var receiver: some View {
-        Section {
-            TextField(loc("Receiver name"), text: $options.customName, prompt: Text(verbatim: macName()))
-                .textFieldStyle(.roundedBorder)
-                .help(loc("Leave blank to use the Mac’s computer name."))
-                .accessibilityHint(loc("Leave blank to use the Mac’s computer name."))
-            Picker(loc("Connection"), selection: $options.policy) {
-                ForEach(Policy.allCases, id: \.self) { policy in
-                    Text(loc(policy.rawValue)).tag(policy)
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(spacing: 5) {
+                setting(loc("Receiver name")) {
+                    TextField(loc("Receiver name"), text: $options.customName, prompt: Text(verbatim: macName()))
+                        .labelsHidden().glassField()
+                        .help(loc("Leave blank to use the Mac’s computer name."))
+                        .accessibilityHint(loc("Leave blank to use the Mac’s computer name."))
                 }
+                Divider()
+                setting(loc("Connection")) {
+                    GlassPicker(title: loc("Connection"), selection: $options.policy,
+                                options: Policy.allCases.map { GlassOption($0, loc($0.rawValue)) })
+                        .help(connectionHint)
+                        .accessibilityHint(connectionHint)
+                }
+                Divider()
+                video
             }
-            .pickerStyle(.menu)
-            .help(connectionHint)
-            .accessibilityHint(connectionHint)
-            video
-        } footer: {
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background { GlassLens(radius: 16) }
             if invalidName {
                 warning(loc("Use 50 bytes or fewer for the receiver name."))
             } else if willDisconnect {
@@ -91,29 +101,20 @@ struct Preferences: View {
         }
     }
 
+    private func setting<Field: View>(_ title: String, @ViewBuilder field: () -> Field) -> some View {
+        HStack(spacing: 12) {
+            Text(title).accessibilityHidden(true)
+            Spacer(minLength: 0)
+            field().frame(width: 228)
+        }
+    }
+
     private var video: some View {
         let summary = options.requestedFormat + (options.hevc ? "" : " · H.264")
-        return LabeledContent(loc("Video Quality")) {
-            Menu {
-                Picker(loc("Resolution"), selection: $options.size) {
-                    ForEach(Size.allCases, id: \.self) { size in
-                        Text(verbatim: size.title).tag(size)
-                    }
-                }
-                .pickerStyle(.inline)
-                Picker(loc("Frame Rate"), selection: $options.fps) {
-                    Text(verbatim: "30 fps").tag(Int32(30))
-                    Text(verbatim: "60 fps").tag(Int32(60))
-                }
-                .pickerStyle(.inline)
-                Divider()
-                Toggle(loc("Allow HEVC when available"), isOn: $options.hevc)
-            } label: {
-                Text(verbatim: summary).monospacedDigit()
+        return setting(loc("Video Quality")) {
+            GlassMenuButton(title: loc("Video Quality"), value: summary, presented: $quality) {
+                VideoQualityMenu(options: $options)
             }
-            .fixedSize()
-            .accessibilityLabel(loc("Video Quality"))
-            .accessibilityValue(summary)
             .help(loc("The iPad chooses the final resolution and frame rate."))
             .accessibilityHint(loc("The iPad chooses the final resolution and frame rate."))
         }
@@ -127,7 +128,7 @@ struct Preferences: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .help("iPadCast \(updates.installedVersion)")
                 Spacer(minLength: 0)
-                updateActions
+                updateActions.liquidButton()
             }
             if let updateNotice { Text(verbatim: updateNotice).supportingText() }
         }
@@ -186,15 +187,11 @@ struct Preferences: View {
                     if !updates.installation.running {
                         Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
                     }
-                    InstallUpdateButton().buttonStyle(.borderedProminent)
+                    InstallUpdateButton().liquidButton(prominent: true)
                     if updates.installation == .failed {
-                        Menu {
-                            Button(loc("Prepare Update")) {
-                                Task { await updates.prepare(using: UpdateInstaller.download) }
-                            }
-                        } label: { Image(systemName: "ellipsis.circle") }
-                        .fixedSize()
-                        .accessibilityLabel(loc("Prepare Update"))
+                        SymbolButton(loc("Prepare Update"), "arrow.down.circle") {
+                            Task { await updates.prepare(using: UpdateInstaller.download) }
+                        }
                     }
                 case .downloading:
                     ProgressView(loc("Preparing update…")).controlSize(.small)
@@ -208,14 +205,14 @@ struct Preferences: View {
                             }
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
                 }
             } else if updates.cameraEnabled, let archive = release.download, release.sha256 != nil {
                 Button(loc("Release Notes")) { openURL(release.page) }.buttonStyle(.link)
-                Button(loc("Download Camera ZIP")) { openURL(archive) }.buttonStyle(.borderedProminent)
+                Button(loc("Download Camera ZIP")) { openURL(archive) }.liquidButton(prominent: true)
             } else {
                 Button(loc("View Release on GitHub")) { openURL(release.page) }
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
             }
         case .failed:
             Button(loc("View Release on GitHub")) { openURL(UpdateChecker.latestPage) }.buttonStyle(.link)
@@ -246,15 +243,38 @@ struct Preferences: View {
                     engine.apply(options)
                     dismiss()
                 }
+                .liquidButton(prominent: true)
                 .keyboardShortcut(.defaultAction)
                 .disabled(invalidName || (recorder.usesMirror && options != engine.options))
             }
         }
+        .liquidButton()
         .smoothChange(changed)
         .controlSize(.large)
         .padding(.horizontal, 20)
         .padding(.top, 8)
         .padding(.bottom, 16)
+    }
+}
+
+struct VideoQualityMenu: View {
+    @EnvironmentObject private var loc: Language
+    @Binding var options: Options
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(loc("Resolution")).sectionHeading()
+            GlassSegments(title: loc("Resolution"), selection: $options.size,
+                          options: Size.allCases.map { GlassOption($0, $0.title) })
+            Text(loc("Frame Rate")).sectionHeading().padding(.top, 4)
+            GlassSegments(title: loc("Frame Rate"), selection: $options.fps, options: [
+                GlassOption(Int32(30), "30 fps"), GlassOption(Int32(60), "60 fps")
+            ])
+            Divider().padding(.vertical, 2)
+            Toggle(loc("Allow HEVC when available"), isOn: $options.hevc)
+                .toggleStyle(PanelSwitchStyle())
+        }
+        .padding(16).frame(width: 292)
     }
 }
 

@@ -16,16 +16,10 @@ while IFS= read -r line; do
   if [ -n "$line" ]; then flags+=("$line"); fi
 done < <(cat .build/receiver-link.txt .build/video-link.txt)
 xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$(uname -m)-apple-macos14.0" \
-    -F .build/sparkle -framework Sparkle -framework AVKit \
+    -F .build/sparkle -framework Sparkle \
     -I .build/voice/include -import-objc-header Sources/App/Bridge.h Sources/{App,Audio,OBS,Recording,Camera}/*.swift \
     .build/libReceiver.a .build/libVideo.a .build/voice/libVoice.a "${flags[@]}" \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks -o "$base/MacOS/iPadCast"
-# VideoPlayer uses the SwiftUI overlay and its AVPlayerView superclass.
-# Older SDKs can link just the overlay and abort when the sheet first opens.
-otool -L "$base/MacOS/iPadCast" | grep -F '/AVKit.framework/' >/dev/null || {
-    echo "Missing AVKit playback dependency" >&2
-    exit 1
-}
 cp Resources/Info.plist "$base/"
 cp Resources/Translations.tsv THIRD-PARTY-*.md "$base/Resources/"
 cp .build/sparkle/LICENSE "$base/Resources/Sparkle-LICENSE.txt"

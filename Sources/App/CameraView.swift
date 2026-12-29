@@ -86,6 +86,7 @@ struct CameraView: View {
             }
         }
         .padding(20).frame(width: 410)
+        .liquidButton()
         .frostedWindow()
         .onAppear { refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -144,17 +145,17 @@ struct CameraView: View {
             if helperInstalled {
                 Button(loc("Open VirtualCamera4Mac")) {
                     NSWorkspace.shared.openApplication(at: helper, configuration: .init())
-                }.buttonStyle(.borderedProminent)
+                }.liquidButton(prominent: true)
             } else {
                 SwiftUI.Link(loc("Get VirtualCamera4Mac"), destination: URL(string: "https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7")!)
             }
         case .disabled:
-            Button(loc("Enable Camera")) { camera.enable() }.buttonStyle(.borderedProminent)
+            Button(loc("Enable Camera")) { camera.enable() }.liquidButton(prominent: true)
         case .approval:
             Button(loc("Open System Settings")) { openSettings() }
         case .ready:
             if engine.canSharePicture {
-                Button(loc("Start Virtual Camera")) { camera.start() }.buttonStyle(.borderedProminent)
+                Button(loc("Start Virtual Camera")) { camera.start() }.liquidButton(prominent: true)
             } else if engine.canShowTestCard && !engine.testing {
                 Button(loc("Show Test Card")) { engine.toggleTest() }
                     .disabled(obs.recording || recorder.usesMirror)

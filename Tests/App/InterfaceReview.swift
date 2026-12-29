@@ -247,6 +247,16 @@ struct InterfaceReview {
             try await render("rail-idle", 480, 390, MainView(presentation: .constant(rail)), dark: locale != "en")
             try await render("settings", Preferences.windowSize.width, Preferences.windowSize.height,
                              Preferences(options: engine.options))
+            let inputs = [GlassOption("default", language("System default")),
+                          GlassOption("built-in", "Studio Mac · USB Audio Input 1"),
+                          GlassOption("missing", language("Device unavailable"), enabled: false),
+                          GlassOption("long", "Field recorder · Studio USB Audio Interface · Left and Right")]
+            try await render("devices", 264, nil,
+                             GlassMenuList(options: inputs, selection: .constant("built-in"), dismiss: {})
+                                 .frostedWindow(), dark: locale == "en")
+            try await render("quality", 292, nil,
+                             VideoQualityMenu(options: .constant(engine.options)).frostedWindow(),
+                             dark: locale == "zh-Hans")
             let camera = VirtualCamera(frames: CameraFrames(), extensionID: nil, probe: { true })
             camera.check()
             try await wait("camera fixture") { camera.state == .ready }
@@ -376,7 +386,6 @@ struct InterfaceReview {
         obs.disconnect()
         let fixture = try await TakeTests.editingMovie(URL(fileURLWithPath: CommandLine.arguments[1]))
         try Data(contentsOf: fixture).write(to: output.appendingPathComponent("Tracks.mov"), options: .atomic)
-        try await render("playback", 600, nil, TakePlayback(url: fixture))
     }
 
     private func checkToolbar() {

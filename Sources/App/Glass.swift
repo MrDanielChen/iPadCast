@@ -35,114 +35,14 @@ extension View {
 
     /// Let the system own the shape and title bar of sheets and popovers.
     func frostedWindow() -> some View {
-        background { FrostedLight(windowMaterial: true) }
+        background { LiquidBackdrop(shape: Rectangle()) }
     }
 
     func markerCount() -> some View {
         font(.callout.weight(.semibold).monospacedDigit())
             .padding(.horizontal, 6).frame(minWidth: 26, minHeight: 22)
-            .background(Color.primary.opacity(0.08), in: Capsule())
+            .background { GlassLens(finish: .well) }
             .contentTransition(.numericText())
-    }
-}
-
-/// A soft reflection gives the glass some colour even beside a mirror, where
-/// the window behind it is flat. Keep this layer out of the video path.
-struct FrostedLight: View {
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    var panel = false
-    var windowMaterial = false
-
-    var body: some View {
-        let dark = scheme == .dark
-        let ice = Color(red: 0.47, green: 0.80, blue: 0.99)
-        let blue = Color(red: 0.21, green: 0.48, blue: 0.84)
-        if contrast == .increased {
-            Color(nsColor: .windowBackgroundColor)
-        } else {
-            ZStack {
-                // Reduce Transparency needs a completely opaque backing.
-                // Retain the same colour cues without sampling the window.
-                if reduceTransparency {
-                    Color(nsColor: panel ? .controlBackgroundColor : .windowBackgroundColor)
-                } else if windowMaterial {
-                    Rectangle().fill(.thinMaterial)
-                }
-                reflection(dark: dark, ice: ice, blue: blue)
-                    .opacity(panel ? 1 : 0.55)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
-    }
-
-    private func reflection(dark: Bool, ice: Color, blue: Color) -> some View {
-        ZStack {
-            LinearGradient(colors: [.white.opacity(dark ? 0.09 : 0.50),
-                                    ice.opacity(dark ? 0.05 : 0.08),
-                                    blue.opacity(dark ? 0.12 : 0.17)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            EllipticalGradient(colors: [ice.opacity(dark ? 0.24 : 0.43), .clear],
-                               center: UnitPoint(x: 1.03, y: 0.43), endRadiusFraction: 0.54)
-            EllipticalGradient(colors: [blue.opacity(dark ? 0.22 : 0.16), .clear],
-                               center: UnitPoint(x: 0.02, y: 0.94), endRadiusFraction: 0.55)
-        }
-    }
-}
-
-/// Draw the material behind the controls so native picker labels and symbols
-/// don't inherit glass vibrancy on top of the white selection highlight.
-private struct InspectorSurface: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.colorScheme) private var scheme
-
-    @ViewBuilder func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(macOS 26, *) {
-            let shape = ConcentricRectangle(corners: .concentric(minimum: .fixed(20)), isUniform: true)
-            surface(content, in: shape) { Color.clear.glassEffect(.regular, in: shape) }
-        } else {
-            legacyPanel(content)
-        }
-        #else
-        legacyPanel(content)
-        #endif
-    }
-
-    private func legacyPanel(_ content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        return surface(content, in: shape) { shape.fill(.thinMaterial) }
-    }
-
-    private func surface<S: Shape, Backdrop: View>(_ content: Content, in shape: S,
-                                                   @ViewBuilder backdrop: () -> Backdrop) -> some View {
-        let highContrast = contrast == .increased
-        let dark = scheme == .dark
-        let rim = LinearGradient(colors: [.white.opacity(dark ? 0.42 : 0.96),
-                                          .white.opacity(dark ? 0.09 : 0.35),
-                                          .white.opacity(dark ? 0.25 : 0.67)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing)
-        return content
-            .clipShape(shape)
-            .background {
-                if highContrast {
-                    shape.fill(Color(nsColor: .controlBackgroundColor))
-                } else {
-                    if !reduceTransparency { backdrop() }
-                    FrostedLight(panel: true).clipShape(shape)
-                        .shadow(color: .black.opacity(dark ? 0.46 : 0.23), radius: 7, y: 4)
-                }
-            }
-            .overlay {
-                if highContrast {
-                    shape.stroke(Color(nsColor: .separatorColor)).allowsHitTesting(false)
-                } else {
-                    shape.stroke(rim, lineWidth: 1).allowsHitTesting(false)
-                }
-            }
     }
 }
 
@@ -185,7 +85,7 @@ struct SymbolButton: View {
                 .frame(minWidth: 26, minHeight: 26)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
+        .liquidButton(compact: true, bare: true)
         .accessibilityLabel(title)
         .accessibilityHint(hint ?? "")
         .help(hint.map { title + "\n" + $0 } ?? title)
@@ -199,18 +99,30 @@ struct TransportButton: View {
     var shortcut: String = ""
     let action: () -> Void
 
+    private var start: Bool { symbol == "circle.fill" || symbol == "timer" }
+
+    private var ink: Color {
+        if !enabled { return .primary }
+        if symbol == "circle.fill" || symbol == "stop.fill" { return .red }
+        if symbol == "play.fill" { return .accentColor }
+        return .primary
+    }
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: symbol)
-                    .font(.system(size: symbol == "circle.fill" ? 13 : 11, weight: .semibold))
-                    .foregroundStyle(symbol == "circle.fill" && enabled ? Color.red : Color.primary)
-                Text(title).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.9)
+                    .font(.system(size: start ? 13 : 16, weight: .semibold))
+                    .foregroundStyle(ink)
+                    .accessibilityHidden(true)
+                if start {
+                    Text(title).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.9)
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 32)
-            .contentShape(Rectangle())
+            .frame(minWidth: 42, maxWidth: start ? .infinity : 42, minHeight: 42)
+            .contentShape(Capsule())
         }
-        .buttonStyle(.bordered)
+        .liquidButton(compact: true)
         .accessibilityLabel(title)
         .help(shortcut.isEmpty ? title : title + "  " + shortcut)
     }
@@ -218,14 +130,26 @@ struct TransportButton: View {
 
 struct PanelSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Toggle(isOn: configuration.$isOn) {
-            HStack {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 4) {
                 configuration.label
                 Spacer(minLength: 4)
+                GlassLens(finish: configuration.isOn ? .accent : .well)
+                    .frame(width: 34, height: 20)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(.white)
+                            .overlay(Circle().strokeBorder(.black.opacity(0.14), lineWidth: 0.75))
+                            .frame(width: 16, height: 16)
+                            .padding(2)
+                    }
+                    .smoothChange(configuration.isOn)
             }
             .frame(minHeight: 26)
             .contentShape(Rectangle())
         }
-        .toggleStyle(.switch).controlSize(.small)
+        .liquidButton(compact: true, bare: true, radius: 9)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
     }
 }

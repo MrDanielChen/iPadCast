@@ -125,7 +125,7 @@ struct MainView: View {
             if fitPicture { Color.black.ignoresSafeArea() }
             else {
                 Color(nsColor: .windowBackgroundColor).ignoresSafeArea()
-                if !hasPicture { FrostedLight().ignoresSafeArea() }
+                if !hasPicture { LiquidBackdrop(shape: Rectangle()).ignoresSafeArea() }
             }
         }
         .navigationTitle(engine.testing ? loc("Test Card") : loc("Screen Mirroring"))
@@ -224,7 +224,7 @@ struct MainView: View {
                 if focus && recorder.recording {
                     RecordingStatus()
                         .padding(8)
-                        .background(.regularMaterial, in: Capsule())
+                        .background { LiquidBackdrop(shape: Capsule()) }
                         .padding(12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .allowsHitTesting(false)
@@ -290,8 +290,10 @@ struct MainView: View {
                 recorder.stop()
                 presentation.showInspector()
             } label: {
-                Label(loc("Stop and save"), systemImage: "stop.fill").labelStyle(.titleAndIcon)
+                Label(loc("Stop and save"), systemImage: "stop.fill")
+                    .labelStyle(.iconOnly).foregroundStyle(.red)
             }
+            .accessibilityLabel(loc("Stop and save"))
             .help(loc("Stop and save") + "  ⇧⌘S")
         } else if canQuickRecord {
             Button {

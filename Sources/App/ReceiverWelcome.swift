@@ -35,6 +35,7 @@ struct ReceiverWelcome: View {
                             Label(loc("Audio only…"), systemImage: "mic")
                                 .padding(.horizontal, 5)
                         }
+                        .liquidButton()
                         .controlSize(.large)
                         .help(loc("Open audio recording settings"))
                         .transition(.opacity)
@@ -127,7 +128,7 @@ struct ReceiverWelcome: View {
                 SettingsLink { Text(loc("Receiver Settings…")) }
             } else if engine.videoAvailable {
                 Button(loc("Start Receiver")) { engine.toggle() }
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
                     .disabled(recorder.usesMirror)
             }
         }

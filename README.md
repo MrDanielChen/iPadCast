@@ -190,9 +190,9 @@ VirtualCamera4Mac instead.
 4. Check **Save to**. In **Recording options**, enable **Save separate WAVs** if you also want the
    original inputs before effects and volume changes. Choose **Start Recording** or **Start Audio Recording**.
    Use **⌥⌘P** to pause or resume.
-   **Stop and save** (**⇧⌘S**) finishes the file. iPadCast checks up to the
-   first 30 seconds of audio. Use **Play** to hear the take and **Show in
-   Finder** to locate it. The default folder is `~/Movies/iPadCast`.
+   Press the red square (**⇧⌘S**) to stop and save. iPadCast checks up to the
+   first 30 seconds of audio. The inspector shows the filename. Open the take from
+   the selected recording folder. The default folder is `~/Movies/iPadCast`.
 
 The MOV contains the decoded iPad image in H.264, without the Mac desktop
 or controls. Both formats use a 48 kHz, 24-bit PCM stereo mix. For a first
@@ -200,7 +200,7 @@ test, speak while playing a short iPad clip and check timing by ear.
 [Audio routing and checks](AUDIO.md) explains what the meters measure.
 
 If a MOV writer fails during recording, iPadCast tries once to continue in
-**Part 2.mov**. Use **Show in Finder** to find the playable parts. Check the
+**Part 2.mov**. Look for both files in the recording folder. Check the
 join for a still frame or missing video. A disconnected device or low disk
 space can still stop recording.
 

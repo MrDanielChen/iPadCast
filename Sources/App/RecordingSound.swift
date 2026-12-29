@@ -99,18 +99,19 @@ struct SoundSourcePicker: View {
         microphonesOnly ? obs.inputs.filter(obs.micSources.contains) : obs.inputs
     }
 
-    var body: some View {
-        Picker(input.title(loc), selection: Binding(get: { input.name }, set: { obs.select($0, for: input) })) {
-            Text(loc("Checks off")).tag("")
-            if !input.name.isEmpty && !choices.contains(input.name) {
-                Text(verbatim: input.name).tag(input.name)
-            }
-            ForEach(choices, id: \.self) { name in
-                Text(verbatim: name).lineLimit(1).truncationMode(.middle).tag(name)
-                    .disabled(name == excluding)
-            }
+    private var options: [GlassOption<String>] {
+        let sources = choices
+        var rows = [GlassOption("", loc("Checks off"))]
+        if !input.name.isEmpty && !sources.contains(input.name) {
+            rows.append(GlassOption(input.name, input.name, enabled: false))
         }
-        .pickerStyle(.menu)
+        return rows + sources.filter { !$0.isEmpty }.map { GlassOption($0, $0, enabled: $0 != excluding) }
+    }
+
+    var body: some View {
+        GlassPicker(title: input.title(loc),
+                    selection: Binding(get: { input.name }, set: { obs.select($0, for: input) }),
+                    options: options, showsLabel: true)
         .disabled(obs.busy || input.adjusting)
         .help(input.name.isEmpty ? (input.source == .iPad
               ? loc("For iPad sound, add macOS Audio Capture in OBS and choose iPadCast.")
@@ -173,7 +174,7 @@ private struct SourceControls: View {
                 HStack(spacing: 8) {
                     Text(loc("Offset (ms)")).font(.callout).accessibilityHidden(true)
                     TextField(loc("Offset (ms)"), text: $sync.offset)
-                        .textFieldStyle(.roundedBorder)
+                        .glassField()
                         .labelsHidden()
                         .frame(width: 68)
                         .monospacedDigit()
@@ -231,7 +232,7 @@ struct SoundReadout: View {
             HStack(spacing: 8) {
                 if let db, !input.muted {
                     ProgressView(value: min(1, max(0, (db + 60) / 60)))
-                        .tint(input.reading.hot ? Color.red : Color.accentColor)
+                        .progressViewStyle(GlassMeter(hot: input.reading.hot))
                 } else {
                     Spacer(minLength: 0)
                 }

@@ -30,6 +30,8 @@ swiftc Sources/App/Pairing.swift Tests/App/PairingTests.swift -o .build/test-pai
 .build/test-pairing
 swiftc -swift-version 5 Sources/App/Language.swift Tests/App/LanguageTests.swift -o .build/test-language
 .build/test-language
+swiftc -swift-version 5 Sources/App/GlassOption.swift Tests/App/GlassOptionTests.swift -o .build/test-glass-options
+.build/test-glass-options
 swiftc -swift-version 5 Sources/App/WindowFit.swift Tests/App/WindowFitTests.swift -o .build/test-window-fit
 .build/test-window-fit
 swiftc -swift-version 5 Sources/App/{MirrorPresentation,RecordingDraft}.swift Sources/OBS/OBSSettings.swift \

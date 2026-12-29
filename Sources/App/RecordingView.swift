@@ -109,6 +109,7 @@ struct RecordingView: View {
             // Keep scrollable rows above the coloured waterline, including
             // when the window is at its minimum height.
             .padding(.bottom, 26)
+            .buttonStyle(LiquidButtonStyle())
             .smoothChange(mode.wrappedValue)
             .opacity(folded ? 0 : 1)
             .disabled(!expanded)
@@ -177,16 +178,10 @@ struct RecordingView: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityAddTraits(.isHeader)
                 } else {
-                    Picker(loc("Recording mode"), selection: mode) {
-                        Text(loc("iPad video")).tag(RecordingMode.video)
-                        Text(loc("Audio only")).tag(RecordingMode.audio)
-                        Text(verbatim: "OBS").tag(RecordingMode.obs)
-                            .accessibilityLabel(loc("OBS & Timer"))
-                            .help(loc("OBS & Timer"))
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .accessibilityLabel(loc("Recording mode"))
+                    GlassSegments(title: loc("Recording mode"), selection: mode, options: [
+                        GlassOption(.video, loc("iPad video")), GlassOption(.audio, loc("Audio only")),
+                        GlassOption(.obs, "OBS", hint: loc("OBS & Timer"))
+                    ])
                     .disabled(recorder.active || obs.busy)
                 }
                 RailButton(loc("Collapse Recording Tools"), "chevron.right", action: toggleFold)
@@ -258,7 +253,7 @@ struct RecordingView: View {
                     SecureField("", text: $draft.password).onSubmit(connect)
                 }
                 Button(loc("Connect"), action: connect)
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
                     .disabled(draft.validPort == nil)
             }
             .controlSize(.large)
@@ -286,7 +281,7 @@ struct RecordingView: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.callout).accessibilityHidden(true)
             content()
-                .textFieldStyle(.roundedBorder)
+                .glassField()
                 .labelsHidden()
                 .accessibilityLabel(title)
                 .focused($focused, equals: field)
@@ -328,7 +323,7 @@ struct RecordingView: View {
             if confirmStop {
                 Text(loc("Stop recording in OBS?")).sectionHeading()
                 HStack(spacing: 8) {
-                    // Keep the cancel action under the original Stop button.
+                    // Require an explicit second action before stopping OBS.
                     Button(loc("Stop Recording"), role: .destructive) {
                         confirmStop = false
                         obs.stopRecording()
@@ -337,7 +332,7 @@ struct RecordingView: View {
                     Button(loc("Cancel"), role: .cancel) { confirmStop = false }
                 }
             } else {
-                HStack(spacing: 8) {
+                HStack(spacing: 16) {
                     TransportButton(title: obs.paused ? loc("Resume") : loc("Pause"),
                                     symbol: obs.paused ? "play.fill" : "pause.fill", action: obs.togglePause)
                     TransportButton(title: loc("Stop Recording"), symbol: "stop.fill") { confirmStop = true }

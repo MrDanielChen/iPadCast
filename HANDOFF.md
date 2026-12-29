@@ -1,5 +1,21 @@
 # iPadCast handoff
 
+## Liquid Glass candidate for 0.2.12 (build 24)
+
+Compare light and dark mode at 480 × 390. Check the rail, mode selector,
+recording controls, source popovers, Settings and camera/microphone sheets.
+Move the pointer along the inspector edge, then repeat with Reduce Motion.
+With Reduce Transparency enabled, expect an opaque neutral backing.
+The actual mirrored frame and recordings must stay free of effects.
+
+Test long names, unplugged devices, OBS source exclusions and keyboard
+navigation. Check arrow keys, type-to-find, Return, Escape and click-away.
+Verify that changing resolution and frame rate does not commit Settings
+until Apply. Confirm the recording transport with both mouse and keyboard.
+The red square saves the take. Check the filename, track summary and
+warnings in the inspector, then open the file in an editor to solo each
+track. For a recovered split take, check both filenames.
+
 ## Frosted recording tools and MOV tracks candidate for 0.2.12 (build 23)
 
 Run the interface review on macOS 15 and 26. It opens a muted, synthetic

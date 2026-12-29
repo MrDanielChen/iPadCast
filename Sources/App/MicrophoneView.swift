@@ -84,6 +84,7 @@ struct MicrophoneView: View {
         }
         .padding(20)
         .frame(width: 480, height: showEffects ? 560 : 396)
+        .liquidButton()
         .frostedWindow()
         .interactiveDismissDisabled(working)
         .task(id: input.session) { await load() }
@@ -99,15 +100,11 @@ struct MicrophoneView: View {
 
     private func devicePicker(_ profile: MicProfile) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Picker(loc("Input device"), selection: $draft.device) {
-                if !profile.devices.contains(where: { $0.id == draft.device }) {
-                    Text(loc("Device unavailable")).tag(draft.device)
-                }
-                ForEach(profile.devices) { device in
-                    Text(verbatim: device.name).lineLimit(1).truncationMode(.middle).tag(device.id)
-                }
-            }
-            .pickerStyle(.menu)
+            let missing = !profile.devices.contains { $0.id == draft.device }
+            let placeholder = GlassOption(draft.device, loc("Device unavailable"), enabled: false)
+            let devices = profile.devices.map { GlassOption($0.id, $0.name) }
+            GlassPicker(title: loc("Input device"), selection: $draft.device,
+                        options: (missing ? [placeholder] : []) + devices, showsLabel: true)
             if profile.devices.isEmpty {
                 Text(loc("No devices found. Check microphone access for OBS in System Settings, then reload."))
                     .supportingText()
@@ -141,12 +138,13 @@ struct MicrophoneView: View {
         VStack(alignment: .leading, spacing: 8) {
             effect(.noise, loc("Noise reduction"), profile)
             if draft.enabled.contains(.noise), profile.available.contains(.noise) {
-                Picker(loc("Method"), selection: $draft.noiseMethod) {
-                    ForEach(profile.noiseMethods, id: \.self) { method in
-                        Text(verbatim: method == .speex ? "Speex" : "RNNoise").tag(method)
-                    }
+                HStack {
+                    Text(loc("Method")).accessibilityHidden(true)
+                    GlassSegments(title: loc("Method"), selection: $draft.noiseMethod,
+                                  options: profile.noiseMethods.map {
+                                      GlassOption($0, $0 == .speex ? "Speex" : "RNNoise")
+                                  })
                 }
-                .pickerStyle(.segmented)
                 .disabled(profile.noiseMethods.count == 1 && profile.noiseMethods.first == draft.noiseMethod)
                 .help(draft.noiseMethod == .rnnoise ? loc("For voice with fan noise or hum.") :
                       loc("For steady hiss. Suppression is set to −20 dB."))
@@ -183,7 +181,7 @@ struct MicrophoneView: View {
             .contentShape(Rectangle())
         }
         .disabled(!supported && !draft.enabled.contains(effect))
-        .toggleStyle(.switch)
+        .toggleStyle(PanelSwitchStyle())
         .controlSize(.small)
     }
 
@@ -211,13 +209,13 @@ struct MicrophoneView: View {
                 .keyboardShortcut(.cancelAction).disabled(working)
             if changed, let profile {
                 Button(loc("Apply and Check")) { Task { await apply(profile) } }
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
                     .disabled(working || input.adjusting || !profile.supports(draft))
                     .help(hint)
                     .accessibilityHint(hint)
             } else if input.available && input.step == nil {
                 Button(loc("Test Mic")) { obs.startCheck(input) }
-                    .buttonStyle(.borderedProminent)
+                    .liquidButton(prominent: true)
                     .disabled(working || input.muted || input.adjusting)
                     .help(hint)
                     .accessibilityHint(hint)

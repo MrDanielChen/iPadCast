@@ -1,0 +1,221 @@
+import SwiftUI
+
+/// One optical layer per surface. Keeping the material behind the content
+/// prevents the system's glass vibrancy from recolouring labels and meters.
+struct LiquidBackdrop<S: Shape>: View {
+    let shape: S
+    var panel = false
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack {
+            if contrast == .increased {
+                shape.fill(Color(nsColor: .controlBackgroundColor))
+            } else {
+                if opaque {
+                    shape.fill(Color(nsColor: .windowBackgroundColor))
+                    shape.fill(Color.white.opacity(scheme == .light ? (panel ? 0.40 : 0.62) : (panel ? 0.035 : 0)))
+                } else {
+                    material
+                }
+                // One neutral tint. The changing scene supplies the colour.
+                shape.fill(Color(red: 0.48, green: 0.69, blue: 0.84)
+                    .opacity(panel ? (scheme == .dark ? 0.09 : 0.085) : 0.025))
+            }
+        }
+        .clipShape(shape)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var material: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.thinMaterial)
+        }
+        #else
+        shape.fill(.thinMaterial)
+        #endif
+    }
+}
+
+/// Specular reflection follows the pointer only along the edge. There is
+/// no animation clock or hit-testing overlay on the recording controls.
+struct InspectorSurface: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
+    @State private var light: CGPoint?
+
+    @ViewBuilder func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            surface(content, in: ConcentricRectangle(corners: .concentric(minimum: .fixed(20)), isUniform: true))
+        } else {
+            surface(content, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        #else
+        surface(content, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        #endif
+    }
+
+    private func surface<S: Shape>(_ content: Content, in shape: S) -> some View {
+        let strong = contrast == .increased
+        let dark = scheme == .dark
+        return content.clipShape(shape)
+            .background { LiquidBackdrop(shape: shape, panel: true) }
+            .overlay {
+                ZStack {
+                    shape.stroke(Color.primary.opacity(strong ? 0.64 : (dark ? 0.16 : 0.12)), lineWidth: 1)
+                    if !strong {
+                        shape.stroke(.white.opacity(dark ? 0.12 : 0.84), lineWidth: 1.5)
+                            .clipShape(shape)
+                        if let light, !reduceMotion {
+                            shape.stroke(.white.opacity(0.90), lineWidth: 4)
+                                .clipShape(shape)
+                                .mask { Circle().frame(width: 94, height: 94).blur(radius: 13).position(light) }
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let point) where !reduceMotion && !strong:
+                    let next = CGPoint(x: (point.x / 4).rounded() * 4, y: (point.y / 4).rounded() * 4)
+                    if next != light { light = next }
+                default:
+                    if light != nil { light = nil }
+                }
+            }
+    }
+}
+
+/// Clear lenses on a shared sheet of glass. A fine outer line and inset
+/// reflection describe thickness without casting a shadow on the sheet.
+struct GlassLens: View {
+    enum Finish { case well, clear, selected, accent }
+    var finish: Finish = .clear
+    var radius: CGFloat = 32
+    var lit = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let dark = scheme == .dark
+        let strong = contrast == .increased
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape.fill(fill(dark: dark))
+            .overlay {
+                if lit { shape.fill(Color.accentColor.opacity(dark ? 0.20 : 0.09)) }
+                shape.strokeBorder(Color.primary.opacity(strong ? 0.65 : (dark ? 0.14 : 0.13)),
+                                   lineWidth: strong ? 1 : 0.65)
+                if !strong && finish != .well {
+                    shape.inset(by: 0.8).stroke(.white.opacity(dark ? 0.10 : 0.68), lineWidth: 0.7)
+                        .mask(alignment: .top) { Rectangle().scaleEffect(y: 0.5, anchor: .top) }
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    private func fill(dark: Bool) -> Color {
+        switch finish {
+        case .well: return Color.black.opacity(dark ? 0.16 : 0.048)
+        case .clear: return Color.white.opacity(dark ? 0.085 : 0.55)
+        case .selected: return Color.white.opacity(dark ? 0.20 : 0.93)
+        case .accent: return .accentColor
+        }
+    }
+}
+
+struct LiquidButtonStyle: ButtonStyle {
+    var compact = false
+    var bare = false
+    var prominent = false
+    var drawsFocus = true
+    var radius: CGFloat = 32
+
+    func makeBody(configuration: Configuration) -> some View {
+        Face(configuration: configuration, style: self)
+    }
+
+    private struct Face: View {
+        let configuration: ButtonStyleConfiguration
+        let style: LiquidButtonStyle
+        @Environment(\.isEnabled) private var enabled
+        @Environment(\.isFocused) private var focused
+        @Environment(\.controlSize) private var size
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorSchemeContrast) private var contrast
+        @State private var hovered = false
+
+        var body: some View {
+            let down = configuration.isPressed
+            let active = enabled && (hovered || down)
+            let shape = RoundedRectangle(cornerRadius: style.radius, style: .continuous)
+            configuration.label
+                .foregroundStyle(style.prominent ? Color.white : configuration.role == .destructive ? Color.red : Color.primary)
+                .padding(.horizontal, style.compact ? 0 : 11)
+                .frame(minHeight: style.compact ? 0 : size == .large ? 32 : 26)
+                .background {
+                    if !style.bare || active {
+                        GlassLens(finish: style.prominent ? .accent : .clear, radius: style.radius, lit: active)
+                    }
+                    if down { shape.fill(.primary.opacity(0.085)) }
+                }
+                .contentShape(shape)
+                .overlay {
+                    if focused && style.drawsFocus {
+                        shape.strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),
+                                           lineWidth: contrast == .increased ? 3 : 2)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .opacity(enabled ? 1 : 0.48)
+                .scaleEffect(down && !reduceMotion ? 0.96 : 1)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.12), value: down)
+                .onHover { hovered = $0 }
+        }
+    }
+}
+
+extension View {
+    func liquidButton(compact: Bool = false, bare: Bool = false,
+                      prominent: Bool = false, radius: CGFloat = 32) -> some View {
+        buttonStyle(LiquidButtonStyle(compact: compact, bare: bare, prominent: prominent, radius: radius))
+            .focusEffectDisabled()
+    }
+}
+
+/// The meter has a different update rate from the rest of the controls.
+/// A clipped, unanimated fill keeps peak positions accurate at both ends.
+struct GlassMeter: ProgressViewStyle {
+    var hot: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        GeometryReader { bounds in
+            ZStack(alignment: .leading) {
+                GlassLens(finish: .well)
+                Capsule().fill(hot ? Color.red : Color.accentColor)
+                    .frame(width: bounds.size.width * CGFloat(configuration.fractionCompleted ?? 0))
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 7)
+    }
+}
+
+extension View {
+    func glassField() -> some View {
+        textFieldStyle(.plain)
+            .padding(.horizontal, 11)
+            .frame(minHeight: 28)
+            .background { GlassLens(finish: .well) }
+    }
+}
