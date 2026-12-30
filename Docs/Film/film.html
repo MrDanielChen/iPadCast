@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style>
+<link rel="stylesheet" href="node_modules/@fontsource/noto-sans-hk/600.css"><link rel="stylesheet" href="node_modules/@fontsource/noto-sans-sc/600.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+try {
+  await Promise.all(['600 40px "Inter Display"', '700 40px "Inter Display"', '500 40px "Inter Display"', '600 40px "Noto Sans HK"', '600 40px "Noto Sans SC"'].map((f, i) => document.fonts.load(f, i > 3 ? '简体中文' : i > 2 ? '繁體中文' : 'A')));
+  const {frame, frameYUV, W, H, canvas} = await import('./core.js'); const {pick} = await import('./shots.js');
+  window.still = n => { frame(n / 60, pick, n); return canvas.toDataURL('image/jpeg', .93); };
+  window.push = async (n, url) => { const a = performance.now(), b = frameYUV(n / 60, pick, n), c = performance.now(); await fetch(url, {method: 'POST', body: b}); return [c - a, performance.now() - c]; };
+  window.ready = 1;
+} catch (e) { console.log('BOOT ' + e.stack); window.ready = -1; }
+</script>
