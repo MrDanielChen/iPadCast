@@ -10,15 +10,18 @@ directly. You can also record a voice-only WAV with no iPad connected.
 OBS remains optional.
 
 <details>
-<summary><strong>Watch iPadCast in 48 seconds</strong></summary>
+<summary><strong>Watch iPadCast in 68 seconds</strong></summary>
 
-https://github.com/user-attachments/assets/0a7dd4b3-6734-484b-a886-2367d970920e
+[![An iPad and a Mac show the same glowing Victoria Harbour skyline](Docs/Images/Film-en.jpg)](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-en-4K.mp4)
 
-[Download the 4K demo](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-en.mp4) (MP4, 149 MB)
+[Download the 4K film](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-en-4K.mp4) (MP4, 181 MB)
 
-The demo and [lesson screenshot](Docs/Images/Lesson-en.png) show the
-optional OBS workflow in an earlier version, with sample stream data and
-marker times.
+The film introduces iPadCast 0.2.13. Its app window is redrawn from the
+source code, and the names and files are samples. See the
+[film source](Docs/Film/README.md).
+
+The [lesson screenshot](Docs/Images/Lesson-en.png) shows the optional OBS
+workflow in an earlier version, with sample stream data and marker times.
 
 </details>
 

@@ -9,13 +9,15 @@ iPadCast 讓你在 Mac 上同步顯示 iPad 畫面。無論是寫筆記、畫圖
 你可以直接在 iPadCast 錄製 iPad 畫面、聲音和 Mac 咪高峰，也可在未連接 iPad 時單獨錄音。
 
 <details>
-<summary><strong>觀看 48 秒 iPadCast 示範影片</strong></summary>
+<summary><strong>觀看 68 秒 iPadCast 介紹影片</strong></summary>
 
-https://github.com/user-attachments/assets/eb4056cf-c373-4408-88a6-b563c51a5fdb
+[![iPad 和 Mac 同步顯示發光的維港天際線](Docs/Images/Film-zh-HK.jpg)](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-zh-HK-4K.mp4)
 
-[下載 4K 示範影片](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-HK.mp4) (MP4, 151 MB)
+[下載 4K 介紹影片](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-zh-HK-4K.mp4) (MP4, 181 MB)
 
-示範影片和[課堂截圖](Docs/Images/Lesson-zh-HK.png)使用較早版本的 iPadCast，展示如何配合 OBS 錄影。串流資料和標記時間均為示例。
+影片介紹 iPadCast 0.2.13。片中的 app 視窗按原始碼重新繪製，並非實際錄影，人名和檔案均為示例。詳情請參閱[影片原始碼](Docs/Film/README.md)（英文）。
+
+[課堂截圖](Docs/Images/Lesson-zh-HK.png)使用較早版本的 iPadCast，展示如何配合 OBS 錄影。串流資料和標記時間均為示例。
 
 </details>
 
