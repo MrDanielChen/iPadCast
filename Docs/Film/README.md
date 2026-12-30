@@ -20,7 +20,8 @@ npm install && npx playwright install chromium
 ./make.sh
 ```
 
-A full 4K render takes about an hour on four CPU cores. For a quick draft, use
+A full 4K render takes one to two hours on four CPU cores with 16 GB of memory.
+Each job needs up to 4 GB, so three run at once. Set `JOBS` to change that. For a quick draft, use
 `./make.sh 540`. To look at single moments, name their times in seconds:
 
 ```bash
