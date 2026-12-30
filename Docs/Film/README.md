@@ -41,10 +41,17 @@ node render.mjs still 1080 6.0,33.0,41.2 out/check.jpg 3 640
 | `core.js` | Renderer: motion blur, bloom, glass, type and colour |
 | `render.mjs` | Headless browser to stills or video |
 
-## Another language
+## Languages
 
-Add a block to `strings.js`, then run `LANG_=zh-HK ./make.sh`. The picture and
-the score keep their timing, so check that longer words still fit.
+`strings.js` holds English, Traditional Chinese (Hong Kong) and Simplified
+Chinese. Choose one with `LANG_`:
+
+```bash
+LANG_=zh-HK ./make.sh
+```
+
+The picture and the score keep their timing in every language. After you change
+a word, check that it still fits.
 
 ## Timing
 

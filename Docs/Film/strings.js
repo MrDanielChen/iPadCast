@@ -3,7 +3,7 @@ export const STR = {
   en: {
     draw: 'Draw on your iPad.', live: 'Live on your Mac.', app: 'iPadCast', words: ['Mirror.', 'Record.', 'Share.'],
     usb: 'USB', usbC: 'Plug in.', wifi: 'Wi‑Fi', wifiC: 'Or go wireless.', sound: 'Sound', soundC: 'Hear it on your Mac, too.', dbl: 'Double-click.', dblC: 'Just the picture.', turn: 'Turn your iPad.', turnC: 'The window follows.',
-    rec1: 'Now it', rec2: 'records.', one: 'One click.', src: ['Picture', 'iPad sound', 'Your mic'], lvl: 'Live level.', lvlC: 'Right in the sidebar.',
+    rec1: 'Now it', rec2: ['rec', 'rds.'], one: 'One click.', src: ['Picture', 'iPad sound', 'Your mic'], lvl: 'Live level.', lvlC: 'Right in the sidebar.',
     marks: ['Example', 'Retake', 'Slip'], csv: 'Marked. Saved to CSV.', pause: 'Pause.', pauseC: 'Cuts the moment you press.', saved: 'Saved.', file: 'Harbour.mov', spec: 'H.264  ·  24-bit PCM  ·  48 kHz',
     tune: 'Check & tune your mic', orig: 'Original', tuned: 'Tuned', bal: 'Balanced', hifi: 'High Fidelity', balC: 'Less noise. Steadier voice.', hifiC: 'Your natural tone. Gain only.',
     tracks: 'Separate tracks.', tracksC: 'Ready for your editor.', tr: ['iPad video', '1  Mix', '2  Voice', '3  iPad'], cam: 'Your iPad is the camera.', camC: '1080p at 30 fps, with VirtualCamera4Mac', you: 'Your iPad', ppl: ['Ava', 'Leo', 'Mia', 'Kai', 'Noa'],
@@ -12,5 +12,29 @@ export const STR = {
       four: ['Up to 4K', '60 fps and HEVC options', '3840 × 2160'], lang: ['Three languages', 'Follows your Mac'], obs: ['Ready for OBS', 'Clean picture over Syphon', 'Syphon Client'], meter: ['Your sidebar', 'Pick when the meter shows', 'Sidebar volume meter', 'Off', 'Only while recording', 'Always'] },
     end: 'Your iPad. On your Mac.', url: 'github.com/MrDanielChen/iPadCast', req: 'iPadCast 0.2.13   ·   Mac with Apple silicon   ·   macOS 14 or later',
   },
+  'zh-HK': {
+    draw: '在 iPad 上畫', live: 'Mac 即時顯示', app: 'iPadCast', words: ['鏡像', '錄影', '分享'],
+    usb: 'USB', usbC: '插線連接', wifi: 'Wi‑Fi', wifiC: '無線也可以', sound: '聲音', soundC: '在 Mac 上也聽得到', dblC: '只留畫面', turnC: '視窗跟着轉',
+    rec1: '現在可以', rec2: ['直接', '錄影'], one: '一按即錄', src: ['畫面', 'iPad 聲音', '你的咪高峰'], lvl: '即時音量', lvlC: '就在側欄',
+    marks: ['例題', '重講', '口誤'], csv: '標記已存入 CSV', pause: '暫停', pauseC: '準確停在你按下的一刻', saved: '已儲存', file: '維港.mov', spec: 'H.264  ·  24 位元 PCM  ·  48 kHz',
+    tune: '測試及調校咪高峰', orig: '原音', tuned: '調校後', bal: '均衡', hifi: '高保真', balC: '雜音更少，音量更穩', hifiC: '只調增益，保留原有音色',
+    tracks: '分軌錄製', tracksC: '剪片更方便', tr: ['iPad 畫面', '1  混音', '2  人聲', '3  iPad'], cam: 'iPad 就是攝影機', camC: '配合 VirtualCamera4Mac，1080p 30 fps', you: '你的 iPad', ppl: ['嘉欣', '子朗', '詩雅', '家豪', '樂兒'],
+    isnew: '新增', since: v => v + (v === '0.2.13' ? ' 改進' : ' 新增'),
+    b: { upd: ['一鍵更新', '安裝前先核實簽署', '更新並重新啟動', '正在重新啟動…'], part: ['自動續錄', '寫入出錯時，可用 Part 2 繼續錄影', '維港.mov', '維港 Part 2.mov'], wav: ['只錄音', '毋須連接 iPad', '人聲.wav'], lufs: ['響度一致', '自動調整混音響度', 'LUFS'],
+      four: ['最高 4K', '可選 60 fps 和 HEVC', '3840 × 2160'], lang: ['三種語言', '自動跟隨系統'], obs: ['配合 OBS', '經 Syphon 傳送純畫面', 'Syphon Client'], meter: ['自訂側欄', '選擇何時顯示音量計', '側欄音量計', '關閉', '只限錄影時', '一直開啟'] },
+    end: 'iPad 畫面，就在 Mac 上', url: 'github.com/MrDanielChen/iPadCast', req: 'iPadCast 0.2.13   ·   配備 Apple 晶片的 Mac   ·   macOS 14 或以上版本',
+  },
+  'zh-Hans': {
+    draw: '在 iPad 上画', live: 'Mac 实时显示', app: 'iPadCast', words: ['投屏', '录制', '共享'],
+    usb: 'USB', usbC: '插线连接', wifi: 'Wi‑Fi', wifiC: '无线也可以', sound: '声音', soundC: '在 Mac 上也能听到', dblC: '只留画面', turnC: '窗口跟着转',
+    rec1: '现在可以', rec2: ['直接', '录制'], one: '一点即录', src: ['画面', 'iPad 音频', '你的麦克风'], lvl: '实时音量', lvlC: '就在侧边栏',
+    marks: ['例题', '重讲', '口误'], csv: '标记已存入 CSV', pause: '暂停', pauseC: '准确停在你按下的那一刻', saved: '已保存', file: '维港.mov', spec: 'H.264  ·  24 位 PCM  ·  48 kHz',
+    tune: '检测并调校麦克风', orig: '原声', tuned: '调校后', bal: '均衡', hifi: '高保真', balC: '噪声更少，音量更稳', hifiC: '只调增益，保留原有音色',
+    tracks: '分轨录制', tracksC: '剪辑更方便', tr: ['iPad 画面', '1  混音', '2  人声', '3  iPad'], cam: 'iPad 就是摄像头', camC: '搭配 VirtualCamera4Mac，1080p 30 fps', you: '你的 iPad', ppl: ['佳怡', '子涵', '思远', '浩然', '小雨'],
+    isnew: '新增', since: v => v + (v === '0.2.13' ? ' 改进' : ' 新增'),
+    b: { upd: ['一键更新', '安装前先验证签名', '更新并重启', '正在重启…'], part: ['自动续录', '写入出错时，可用 Part 2 继续录制', '维港.mov', '维港 Part 2.mov'], wav: ['仅录音', '无需连接 iPad', '人声.wav'], lufs: ['响度一致', '自动调整混音响度', 'LUFS'],
+      four: ['最高 4K', '可选 60 fps 和 HEVC', '3840 × 2160'], lang: ['三种语言', '自动跟随系统'], obs: ['配合 OBS', '通过 Syphon 输出纯净画面', 'Syphon Client'], meter: ['自定侧边栏', '选择何时显示音量计', '侧栏音量计', '关闭', '仅录制时', '始终开启'] },
+    end: 'iPad 画面，就在 Mac 上', url: 'github.com/MrDanielChen/iPadCast', req: 'iPadCast 0.2.13   ·   搭载 Apple 芯片的 Mac   ·   macOS 14 或更高版本',
+  },
 };
-export const L = STR[new URLSearchParams(location.search).get('lang') || 'en'];
+export const LANG = new URLSearchParams(location.search).get('lang') || 'en', L = STR[LANG], CJ = LANG !== 'en';   // CJ: Chinese glyphs fill the em, so they need less size and no negative tracking

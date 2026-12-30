@@ -96,7 +96,9 @@ export function frame(t, pick, frameNo) {
 // ---- canvas textures ----
 export function tex(cv, o = {}) { const x = new T.CanvasTexture(cv); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; x.minFilter = T.LinearMipmapLinearFilter; Object.assign(x, o); return x; }
 export function cv(w, h) { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); return c; }
-export const FONT = "'Inter Display','Noto Sans CJK HK'", MONO = "'Inter Display'";
+import {CJ, LANG} from './strings.js';
+export const HAN = s => /[\u2e80-\u9fff]/.test(s);
+export const FONT = CJ ? `'Inter Display','Noto Sans ${LANG === 'zh-HK' ? 'HK' : 'SC'} Variable'` : "'Inter Display','Noto Sans CJK HK'", MONO = "'Inter Display'";
 
 // ---- kinetic type: one quad per glyph, animated on the GPU ----
 const typeMat = o => new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: {
@@ -108,6 +110,7 @@ const typeMat = o => new T.ShaderMaterial({transparent: true, depthWrite: false,
   fragmentShader: `uniform sampler2D map; uniform vec3 c1,c2; uniform float a,gain,sweep; varying vec2 vUv; varying float vA,vB,vG,vX;
    void main(){ float m=texture2D(map,vUv,vB-.35).a; vec3 c=mix(c2,c1,clamp(vG,0.,1.)); if(sweep>-.9) c+=c1*1.6*exp(-pow((vX+vG*.03-sweep)*9.,2.)); gl_FragColor=vec4(c*gain,m*a*vA); }`, ...o});
 export function type(str, {size = 100, weight = 700, track = -.022, color = '#fff', color2, align = 'c', px, font = FONT, tnum = false, outline = 0, world, ...o} = {}) {
+  if (HAN(str)) track = Math.max(track, .012);
   const P = Math.min(px || size * K * 1.15, 900), pad = .3, c0 = cv(8, 8).getContext('2d'), f = `${weight} ${P}px ${font}`; c0.font = f; c0.fontKerning = 'normal'; if (tnum) c0.fontVariantNumeric = 'tabular-nums';
   const ch = [...str], x = [], wd = ch.map(c => c0.measureText(c).width); let pre = '';
   ch.forEach((c, i) => { x.push(c0.measureText(pre + c).width - wd[i] + i * track * P); pre += c; });

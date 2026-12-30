@@ -1,5 +1,5 @@
 // The iPadCast interface, redrawn from the SwiftUI sources in Sources/App.
-import {T, K, R, W, H, RES, col, panel, FONT, pill, clamp, lerp} from './core.js';
+import {T, K, R, W, H, RES, col, panel, FONT, HAN, pill, clamp, lerp} from './core.js';
 const P = s => new Path2D(s);
 export const IC = {
   chev: [P('M9.2 5l6.8 7-6.8 7')], pause: [, P('M6.6 4.6h2.9a1 1 0 0 1 1 1v12.8a1 1 0 0 1-1 1H6.6a1 1 0 0 1-1-1V5.6a1 1 0 0 1 1-1zM14.5 4.6h2.9a1 1 0 0 1 1 1v12.8a1 1 0 0 1-1 1h-2.9a1 1 0 0 1-1-1V5.6a1 1 0 0 1 1-1z')],
@@ -12,7 +12,7 @@ export const IC = {
 };
 export function icon(g, n, x, y, s, c = '#fff', lw = 1.75) { const [st, fl] = IC[n]; g.save(); g.translate(x - s/2, y - s/2); g.scale(s/24, s/24); g.lineWidth = lw; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = c; if (st) g.stroke(st); if (fl) g.fill(fl); g.restore(); }
 export const rrect = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-export const txt = (g, s, x, y, size, {w = 500, c = '#fff', a = 'left', track = 0, tn = false} = {}) => { g.font = `${w} ${size}px ${FONT}`; g.letterSpacing = track * size + 'px'; g.fontVariantNumeric = tn ? 'tabular-nums' : 'normal'; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(s, x, y); g.letterSpacing = '0px'; };
+export const txt = (g, s, x, y, size, {w = 500, c = '#fff', a = 'left', track = 0, tn = false} = {}) => { g.font = `${w} ${size}px ${FONT}`; g.letterSpacing = (HAN(s) ? 0 : track * size) + 'px'; g.fontVariantNumeric = tn ? 'tabular-nums' : 'normal'; g.fillStyle = c; g.textAlign = a; g.textBaseline = 'middle'; g.fillText(s, x, y); g.letterSpacing = '0px'; };
 export const clock = s => { s = Math.max(0, s); const m = Math.floor(s / 60), q = Math.floor(s % 60); return String(m).padStart(2, '0') + ':' + String(q).padStart(2, '0'); };
 export const stamp = s => { const m = Math.floor(s / 60), q = Math.floor(s % 60), z = Math.floor(s * 1000 % 1000); return `00:${String(m).padStart(2, '0')}:${String(q).padStart(2, '0')}.${String(z).padStart(3, '0')}`; };
 
