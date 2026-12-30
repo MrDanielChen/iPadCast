@@ -1,6 +1,7 @@
 // node render.mjs still 540 1.0,2.5,...        -> out/stills/*.jpg and a contact sheet
 // node render.mjs video 2160 0 4080 part.mp4   -> frames [a, b)
 import {chromium} from 'playwright';
+import v8 from 'v8'; import vm from 'vm'; v8.setFlagsFromString('--expose-gc'); const gc = vm.runInNewContext('gc'); // 12 MB a frame at 2160: collect often
 import http from 'http'; import fs from 'fs'; import path from 'path'; import {spawn, execFileSync} from 'child_process';
 const [mode, h, ...a] = process.argv.slice(2), root = process.cwd(); let ff = null, sink = null; const mime = {js: 'text/javascript', html: 'text/html', json: 'application/json', css: 'text/css', woff2: 'font/woff2'};
 const srv = http.createServer((q, s) => { if (q.method === 'POST') { q.on('data', d => { if (!ff.stdin.write(d)) { q.pause(); ff.stdin.once('drain', () => q.resume()); } }); q.on('end', () => s.end()); return; }
@@ -15,6 +16,6 @@ if (mode === 'still') { fs.mkdirSync('out/stills', {recursive: true}); const ts 
   execFileSync(process.env.PYTHON || 'python3', ['-c', `import sys\nfrom PIL import Image,ImageDraw,ImageFont\nfs=sys.argv[4:];c=int(sys.argv[2]);w=int(sys.argv[3]);h=w*9//16;S=Image.new('RGB',(c*w,-(-len(fs)//c)*h))\nfor i,f in enumerate(fs):\n  im=Image.open(f).resize((w,h),Image.LANCZOS);d=ImageDraw.Draw(im);d.rectangle((0,0,52,16),fill=(0,0,0));d.text((3,2),f.split('/')[-1][:-4],fill=(255,230,0));S.paste(im,(i%c*w,i//c*h))\nS.save(sys.argv[1],quality=90)`, out, String(cols), String(w), ...fs_]);
 } else { const [A, B, out, crf = '9'] = a, w = Math.round(h * 16 / 9);
   ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'yuv420p', '-s', `${w}x${h}`, '-r', '60', '-color_range', 'tv', '-colorspace', 'bt709', '-i', '-', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', crf, '-g', '30', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv', '-threads', '2', out], {stdio: ['pipe', 'inherit', 'inherit']});
-  const t0 = Date.now(); let A_ = 0, B_ = 0; for (let n = +A; n < +B; n++) { const [x, y] = await p.evaluate(async ([n, u]) => { const r = await push(n, u); if (n % 3 === 0 && globalThis.gc) gc(); return r; }, [n, base + '/f']); A_ += x; B_ += y; const k = n + 1 - A; if (k % 30 === 0 || n === B - 1) console.log(`${out} ${k}/${B - A} render ${A_/k | 0} ms, send ${B_/k | 0} ms`); }
+  const t0 = Date.now(); let A_ = 0, B_ = 0; for (let n = +A; n < +B; n++) { const [x, y] = await p.evaluate(async ([n, u]) => { const r = await push(n, u); if (n % 3 === 0 && globalThis.gc) gc(); return r; }, [n, base + '/f']); A_ += x; B_ += y; if (n % 4 === 0) gc(); const k = n + 1 - A; if (k % 30 === 0 || n === B - 1) console.log(`${out} ${k}/${B - A} render ${A_/k | 0} ms, send ${B_/k | 0} ms`); }
   ff.stdin.end(); await new Promise(r => ff.on('close', r)); }
 await b.close(); srv.close();
