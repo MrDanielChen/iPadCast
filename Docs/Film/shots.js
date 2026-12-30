@@ -31,7 +31,7 @@ if (need(0, 8)) { const s = world(), set = s.set_, c = cam(30), o = ui();
   const t1 = type(L.draw, {size: 78, weight: 600}), t2 = type(L.live, {size: 92, weight: 650}); o.add(t1.at(-560, -400), t2.at(0, 405));
   const prog = t => kf(t, [[.5, 0], [1.8, .13, 'ioq'], [2.05, .135], [2.9, .27, 'io'], [3.1, .275], [3.9, .40, 'io'], [4.05, .41], [5.35, .66, 'io'], [5.5, .665], [6.35, .84, 'io'], [6.5, .845], [7.4, 1, 'io']]);
   const smooth = t => { let x = 0, y = 0, n = 0; for (let i = -6; i <= 10; i++) { const p = at(clamp(prog(t) + i*.006) * MLEN); x += p[0]; y += p[1]; n++; } return [x/n, y/n]; };
-  shots.push({a: 0, z: 8, scene: s, cam: c, ui: o, floor: fl, set, blur: t => t > 3.3 && t < 5.6 ? 3 : 1, update(t) {
+  shots.push({a: 0, z: 8, scene: s, cam: c, ui: o, floor: fl, set, blur: t => t > 3.3 && t < 3.85 ? 14 : t > 4.1 && t < 5.1 ? 8 : t > 3.3 && t < 5.6 ? 3 : 1, update(t) {
     const p = prog(t), tip = at(p * MLEN), dn = seg(t, .28, .5, 'in'), end = seg(t, 5.6, 7.3);
     art.render(t, {p, fill: seg(t, 5.7, 7.4, 'io'), d: seg(t, 4.9, 7.2), head: 1, ferry: seg(t, 6.6, 7.2), g: 1 + .5 * seg(t, 6.6, 7.5)});
     for (const r of [line]) { r.u.prog.value = p * MLEN; r.u.head.value = 1; } pk.u.prog.value = seg(t, 3.2, 5.6) * pk.len; dt.u.g.value = .5 * seg(t, 4.9, 7); live.material.opacity = seg(t, 5.7, 7.1); ink.visible = live.material.opacity < .97;
@@ -75,7 +75,7 @@ if (need(12, 18)) { const s = world(), set = s.set_, c = cam(27), o = ui(); cons
   const cb = new T.Mesh(tg, new T.ShaderMaterial({transparent: true, uniforms: {t: {value: 0}, g: {value: 0}, z: {value: 1}}, vertexShader: 'varying vec2 u; varying vec3 n; void main(){u=uv; n=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `uniform float t,g,z; varying vec2 u; varying vec3 n; void main(){ if(u.x>g||u.x<z) discard; float p=0.; for(int i=0;i<5;i++){ float q=fract(t*1.15-float(i)*.2); p+=exp(-pow((u.x-q)*26.,2.)); } float r=pow(1.-abs(n.z),2.); gl_FragColor=vec4(vec3(.50,.56,.66)*(.12+.5*r)+vec3(.18,.62,1.)*p*3.2,1.); }`})); set.add(cb);
   const N = 48, bars = new T.InstancedMesh(slab(.085, 1, .085, .03, .02, 4).translate(0, .5, 0), new T.MeshBasicMaterial({color: '#fff', transparent: true, blending: T.AdditiveBlending, depthWrite: false}), N), M4 = new T.Matrix4(), CC = new T.Color(); bars.frustumCulled = false; set.add(bars);
   const cap = [L.usbC, L.wifiC, L.soundC].map(w => type(w, {size: 62, weight: 600})); cap.forEach(m => o.add(m.at(0, -476)));
-  shots.push({a: 12, z: 18, scene: s, cam: c, ui: o, floor: fl, set, blur: t => t < 12.4 || (t > 13.7 && t < 14.3) || (t > 15.7 && t < 16.3) ? 4 : 1, update(t) {
+  shots.push({a: 12, z: 18, scene: s, cam: c, ui: o, floor: fl, set, blur: t => t < 12.25 ? 12 : t < 12.4 || (t > 13.7 && t < 14.3) || (t > 15.7 && t < 16.3) ? 4 : 1, update(t) {
     const l = t - 12, n = t < 14 ? 0 : t < 16 ? 1 : 2, pul = kick(t); art.render(t, {pulse: ((t*1.0) % 1) * MLEN, g: 1 + .35*pul});
     big.forEach((m, i) => { const a = 12 + i*2; m.show(seg(t, a - (i ? .05 : -.02), a + .6, 'lin'), seg(t, a + 1.72, a + 2.0, 'lin')); m.u.gain.value = .85 + .5*pul; m.position.z = -3.4 + .15*(t - a); }); cap.forEach((m, i) => m.show(seg(t, 12.12 + i*2, 12.75 + i*2, 'lin'), seg(t, 13.68 + i*2, 13.95 + i*2, 'lin')));
     const w = seg(l, 0, 5.9, 'lin'), en = seg(l, 0, .8, 'expo'); aim(c, [lerp(-1.7, 1.5, w) + .02*wob(t), 1.55 + .15*Math.sin(l*.6), lerp(5.2, 10.6, en) - .45*w], [lerp(-.55, .25, w)*.35 - .1, 1.36, 0], .003*wob(t, 2));
@@ -104,7 +104,7 @@ const silkShape = r => new T.ShaderMaterial({transparent: true, uniforms: {t: {v
 if (need(18, 20)) { const s = world(), set = s.set_, c = cam(27), o = ui(); const pad = iPad(null, 0); pad.screen.visible = false; const sm = silkShape(.055), sp = new T.Mesh(new T.PlaneGeometry(1, 1), sm); sm.uniforms.s.value.set(pad.sw, pad.sh); sp.position.z = .0302; pad.add(sp); set.add(pad);
   const w = appWindow(.0036); w.pic.visible = false; const wm = silkShape(.05), wp = new T.Mesh(new T.PlaneGeometry(1, 1), wm); wp.renderOrder = 2; set.add(w, wp); const fl = floor(70, {tint: '#06163c'}); s.add(fl); const du = dust(260, [12, 5, 8], {size: .02, g: .4}); s.add(du); const cur = cursor(.24); s.add(cur); cur.renderOrder = 9;
   const a = type(L.dblC, {size: 92, weight: 650}), b = type(L.turnC, {size: 92, weight: 650}); o.add(a.at(0, 420), b.at(0, 420));
-  shots.push({a: 18, z: 20, scene: s, cam: c, ui: o, floor: fl, set, back: rtv => drawDesk(3, .35)(rtv), blur: t => t < 18.25 || (t > 18.95 && t < 19.5) || t > 19.8 ? 4 : 1, update(t) {
+  shots.push({a: 18, z: 20, scene: s, cam: c, ui: o, floor: fl, set, back: rtv => drawDesk(3, .35)(rtv), blur: t => t > 18.9 && t < 19.45 ? 14 : t < 18.25 || t > 19.8 ? 5 : 1, update(t) {
     const hide = seg(t, 18.625, 18.95), rot = seg(t, 19.0, 19.55, 'back'), e = seg(t, 17.98, 18.6, 'expo'), out = seg(t, 19.72, 20, 'in'); w.set(t, {rec: false, lvl: .2 + .35*rms(t)});
     const wx = 1.42, wy = 1.62, pw = WIN.pw*.0036, ph = WIN.ph*.0036; const lw = lerp(pw, 3.5, hide), lh = lerp(ph, 3.5/1.43, hide); const S = [lerp(lw, 2.75/1.43, rot), lerp(lh, 2.75, rot)];
     w.position.set(wx + (1-e)*3, wy, 0); w.rotation.y = -.13; w.visible = hide < 1; for (const q of [w.g, w.rg]) q.u.a.value = 1 - hide; w.ch.op(1-hide); w.ri.op(1-hide); w.scale.setScalar(1 + .05*hide);
