@@ -1,6 +1,6 @@
 # iPadCast handoff
 
-## After 0.2.12 · Pause timing on busy writers
+## Release 0.2.13 (build 30) · Pause timing on busy writers
 
 - Actions run 52589798683 recorded 1.102 s before a pause requested after 700 ms of input. TakeSession used the time the writer handled the request. Sample the press before dispatch, keep a pending timer from writing past it, and allow 60 ms for input callbacks after the queue accepts the cut. Resume still anchors to live input.
 - On 2026-12-30, delaying the first portrait conversion by 730 ms reproduced a cut at 1.108 s for a request at 0.701 s. The fix cut at 0.703 s for a request at 0.703 s and saved a 1.412 s MOV. TakeTests.delayedControls holds a writer callback across Pause and Stop for 400 ms each and checks the saved sample count against the marker clock.

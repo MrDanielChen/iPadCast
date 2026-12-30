@@ -26,11 +26,11 @@ marker times.
 
 **[Download iPadCast for Mac (ZIP)](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [Release notes](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.12 (build 29) requires Apple silicon and macOS 14 or later.
+iPadCast 0.2.13 (build 30) requires Apple silicon and macOS 14 or later.
 Double-click the ZIP in Finder and drag **iPadCast.app** to **Applications**.
 Mirroring and recording work without OBS or developer tools.
 
-For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.12/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
+For video calls, the optional [DMG](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-VirtualCamera-macOS-arm64.dmg) includes both iPadCast and
 VirtualCamera4Mac. Drag both apps to **Applications** and [activate the camera](CAMERA.md) on each Mac.
 
 ### Update iPadCast

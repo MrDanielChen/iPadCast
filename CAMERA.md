@@ -2,7 +2,7 @@
 
 ## Standard iPadCast with VirtualCamera4Mac
 
-iPadCast 0.2.12 (build 29) sends your mirrored iPad or a test card to
+iPadCast 0.2.13 (build 30) sends your mirrored iPad or a test card to
 **VirtualCamera4Mac** at 1080p and 30 fps. This third-party app manages
 its own signed camera extension. You can use the two apps without OBS,
 a paid Apple Developer account or signing tools.
@@ -11,7 +11,7 @@ a paid Apple Developer account or signing tools.
 
 - **Already have standard iPadCast?** Download [VirtualCamera4Mac v0.0.7](https://github.com/m96-chan/VirtualCamera4Mac/releases/tag/v0.0.7)
   separately and drag **VirtualCamera4Mac.app** to **Applications**.
-- **Installing both apps?** Open the [iPadCast 0.2.12 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.12/iPadCast-VirtualCamera-macOS-arm64.dmg)
+- **Installing both apps?** Open the [iPadCast 0.2.13 disk image](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-VirtualCamera-macOS-arm64.dmg)
   and drag both apps to **Applications**.
 
 1. Open **VirtualCamera4Mac** from **Applications**. Click its menu bar

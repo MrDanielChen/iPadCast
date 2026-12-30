@@ -21,9 +21,9 @@ https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
 
 **[下载 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [发行说明](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.12（构建版本 29）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
+iPadCast 0.2.13（构建版本 30）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
 
-如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.12/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
+如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
 
 ### 更新 iPadCast
 

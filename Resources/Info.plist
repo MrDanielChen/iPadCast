@@ -7,8 +7,8 @@
     <key>CFBundleExecutable</key><string>iPadCast</string>
     <key>CFBundleIconFile</key><string>iPadCast</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.12</string>
-    <key>CFBundleVersion</key><string>29</string>
+    <key>CFBundleShortVersionString</key><string>0.2.13</string>
+    <key>CFBundleVersion</key><string>30</string>
     <key>SUFeedURL</key><string>https://github.com/MrDanielChen/iPadCast/releases/latest/download/appcast.xml</string>
     <key>SUPublicEDKey</key><string>13fTJzME77zisw+dOYYkiGueb5wcX5BmozhhnNPFdAQ=</string>
     <key>SURequireSignedFeed</key><true/>
