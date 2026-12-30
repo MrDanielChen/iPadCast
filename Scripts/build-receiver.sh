@@ -2,13 +2,12 @@
 # Pinned, project-local dependencies. Requires the macOS Command Line Tools.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source Scripts/build-config.sh
 mkdir -p .build/receiver
 cd .build/receiver
-export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
+export MACOSX_DEPLOYMENT_TARGET="$native_macos"
 src=../../Sources/Receiver
-ux=UxPlay-026f9ba0a59d41002958e32f594c50d4be12c687
-ssl=openssl-openssl-3.5.10
-plist=libplist-2.8.1
+source ../../Scripts/receiver-versions.sh
 case "$(uname -m)" in
   arm64) target=darwin64-arm64-cc ;;
   x86_64) target=darwin64-x86_64-cc ;;
@@ -57,8 +56,8 @@ if [ ! -f "$plist/src/.libs/libplist-2.0.a" ] || [ "$(cat plist.done 2>/dev/null
     echo "$buildID" >plist.done
 fi
 
-checksum=$({ echo "$buildID"; shasum -a 256 "$src"/*.[ch] "$src"/*.patch ../../Scripts/build-receiver.sh; } | shasum -a 256)
-if [ -d licenses ] && [ -f "$ux/lib/raop.h" ] && [ -f ../libReceiver.a ] && [ -f ../receiver-link.txt ] && [ "$(cat receiver.done 2>/dev/null || true)" = "$checksum" ]; then exit 0; fi
+checksum=$({ echo "$buildID"; shasum -a 256 "$src"/*.[ch] "$src"/*.patch ../../Scripts/{build-receiver,receiver-versions}.sh; } | shasum -a 256)
+if [ -d licenses ] && [ -f "$ux/lib/raop.h" ] && [ -f ../libReceiver.a ] && [ "$(cat receiver.done 2>/dev/null || true)" = "$checksum" ]; then exit 0; fi
 rm -rf "$ux" objects receiver.done
 tar -xzf uxplay.tar.gz
 patch -s -d "$ux" -p1 < "$src/interface.patch"
@@ -82,5 +81,4 @@ cp "$ssl/LICENSE.txt" licenses/OpenSSL-Apache-2.0.txt
 )
 /usr/bin/libtool -static -o libReceiver.a objects/*.o "$plist/src/.libs/libplist-2.0.a" "$ssl/libcrypto.a"
 mv libReceiver.a ../libReceiver.a
-: > ../receiver-link.txt
 echo "$checksum" > receiver.done

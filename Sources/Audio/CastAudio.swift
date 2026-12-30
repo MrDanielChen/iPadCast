@@ -11,13 +11,10 @@ final class CastAudio {
     private let feed: RecordingFeed?
     init(feed: RecordingFeed? = nil) { self.feed = feed }
     private var isMuted = false
-    private var mode = AudioBuffering.live
     private var pending = 0
     private var detail = ""
     private var lastPacket = 0.0
-    private var activity = PlaybackActivity()
     private var playback = PlaybackPeak()
-    private var lastDrop: Double?
     private var epoch = 0
 
     // The following fields are only touched on worker.
@@ -42,7 +39,6 @@ final class CastAudio {
                 guard isMuted != newValue else { return }
                 isMuted = newValue
                 if feed?.wantsAudio == true {
-                    activity = PlaybackActivity()
                     playback = PlaybackPeak()
                     worker.async { [weak self] in self?.output = nil }
                 } else {
@@ -52,33 +48,14 @@ final class CastAudio {
         }
     }
 
-    var buffering: AudioBuffering {
-        get { lock.withLock { mode } }
-        set {
-            lock.withLock {
-                guard mode != newValue else { return }
-                mode = newValue
-                invalidate()
-            }
-        }
-    }
-
     var status: String {
         lock.withLock { ProcessInfo.processInfo.systemUptime - lastPacket < 2 ? detail : "" }
-    }
-
-    var hasSound: Bool {
-        lock.withLock { activity.sustained(at: ProcessInfo.processInfo.systemUptime) }
     }
 
     /// Sample peak in dBFS of PCM queued for playback, before device conversion.
     var playbackDB: Double? {
         let snapshot = lock.withLock { playback }
         return snapshot.decibels(at: ProcessInfo.processInfo.systemUptime)
-    }
-
-    var droppedRecently: Bool {
-        lock.withLock { lastDrop.map { ProcessInfo.processInfo.systemUptime - $0 < 5 } ?? false }
     }
 
     func reset() { lock.withLock { invalidate() } }
@@ -88,9 +65,7 @@ final class CastAudio {
         pending = 0
         detail = ""
         lastPacket = 0
-        activity = PlaybackActivity()
         playback = PlaybackPeak()
-        lastDrop = nil
         worker.async { [weak self] in
             self?.decoder = nil
             self?.feed?.flushAudio()
@@ -110,17 +85,15 @@ final class CastAudio {
                 lastPacket = arrival
                 return
             }
-            guard pending < (recording ? AudioBuffering.recording : mode).packetLimit else {
-                lastDrop = ProcessInfo.processInfo.systemUptime
-                return
-            }
+            // Capture can absorb larger bursts without changing speaker latency.
+            guard pending < DecoderQueue.packetLimit(recording: recording) else { return }
             pending += 1
             let token = epoch
             let packet = Data(bytes: data, count: length)
-            worker.async { [weak self, mode] in
+            worker.async { [weak self] in
                 guard let self, self.lock.withLock({ self.epoch == token }) else { return }
                 let result = self.process(packet, ct: ct, timestamp: timestamp, arrival: arrival,
-                                          presentation: presentation, mode: mode)
+                                          presentation: presentation)
                 self.lock.withLock {
                     guard token == self.epoch else { return }
                     self.pending -= 1
@@ -128,16 +101,14 @@ final class CastAudio {
                     self.lastPacket = ProcessInfo.processInfo.systemUptime
                     if !self.isMuted, result.peak > 0 {
                         self.playback.observe(result.peak, at: self.lastPacket)
-                        if result.peak >= 0.00562 { self.activity.heard(at: self.lastPacket) } // −45 dBFS
                     }
-                    if result.dropped { self.lastDrop = self.lastPacket }
                 }
             }
         }
     }
 
     private func process(_ packet: Data, ct: Int, timestamp: UInt32?, arrival: Double,
-                         presentation: Double?, mode: AudioBuffering) -> (status: String, peak: Float, dropped: Bool) {
+                         presentation: Double?) -> (status: String, peak: Float) {
         // Only the receiver's explicit no-data marker takes this path.
         // Advance the recording RTP clock through intentional silence,
         // without feeding empty data to the decoder or waking the speakers.
@@ -145,7 +116,7 @@ final class CastAudio {
             if let feed, feed.wantsAudio || presentation != nil, let silent = emptyELD {
                 feed.audio(silent, timestamp: timestamp, arrival: arrival, presentation: presentation)
             }
-            return (muted ? "Muted" : "AAC-ELD", 0, false)
+            return (muted ? "Muted" : "AAC-ELD", 0)
         }
         let now = ProcessInfo.processInfo.systemUptime
         if decoder?.ct != ct || now - lastPlayed > 1 {
@@ -153,25 +124,25 @@ final class CastAudio {
             output = nil
         }
         lastPlayed = now
-        guard let decoder else { return ("Unsupported audio", 0, false) }
+        guard let decoder else { return ("Unsupported audio", 0) }
         guard let pcm = decoder.decode(packet) else {
             self.decoder = nil
-            return ("Audio decode error", 0, false)
+            return ("Audio decode error", 0)
         }
-        guard pcm.frameLength > 0 else { return ("", 0, false) }
+        guard pcm.frameLength > 0 else { return ("", 0) }
         feed?.audio(pcm, timestamp: timestamp, arrival: arrival, presentation: presentation)
-        guard !muted else { return ("Muted", 0, false) }
-        guard now >= retryAfter else { return ("Audio output unavailable", 0, false) }
+        guard !muted else { return ("Muted", 0) }
+        guard now >= retryAfter else { return ("Audio output unavailable", 0) }
         if output?.engine.isRunning != true {
-            output = CastPlayback(format: pcm.format, mode: mode, worker: worker)
+            output = CastPlayback(format: pcm.format, mode: .live, worker: worker)
             guard output != nil else {
                 retryAfter = now + 2
-                return ("Audio output unavailable", 0, false)
+                return ("Audio output unavailable", 0)
             }
         }
         let queued = output?.enqueue(pcm, timestamp: timestamp) == true
         if !idleCheckPending { checkIdle() }
-        return (decoder.label, queued ? PlaybackPeak.measure(pcm) : 0, !queued)
+        return (decoder.label, queued ? PlaybackPeak.measure(pcm) : 0)
     }
 
     // Release the output device when the sender stops producing audio without

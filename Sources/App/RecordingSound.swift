@@ -40,7 +40,6 @@ extension RecordingAlert {
 
     func shortTitle(_ loc: Language, live: Bool) -> String {
         switch self {
-        case .silent(.iPad): return title(loc, live: live)
         case .silent(.microphone): return live ? loc("No sound for 8 seconds.") : loc("No sound detected")
         case .overload: return loc("Near clipping")
         default: return title(loc, live: live)
@@ -165,7 +164,7 @@ struct SoundSourceMeter: View {
 
     var body: some View {
         let title = source == .microphone ? loc("Microphone") : loc("iPad audio")
-        let unit = reading.db.map { $0 > -100 ? String(format: "%.1f dBFS", $0) : "−∞ dBFS" }
+        let unit = reading.db.map(MeterDisplay.text)
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: source == .microphone ? "mic.fill" : "ipad.landscape")
@@ -175,7 +174,7 @@ struct SoundSourceMeter: View {
                     Text(source == .microphone ? title : "iPad")
                 }.font(.callout).fixedSize()
             }
-            ProgressView(value: min(1, max(0, ((reading.db ?? -60) + 60) / 60)))
+            ProgressView(value: MeterDisplay.fraction(reading.db))
                 .progressViewStyle(GlassMeter(hot: reading.hot || reading.inputHot))
             Text(verbatim: unit ?? "—").monospacedDigit().font(.callout)
                 .foregroundStyle(.supportingLabel).frame(width: 76, alignment: .trailing)

@@ -12,7 +12,9 @@ final class UpdateChecker: ObservableObject {
         let download: URL?
         var sha256: String? = nil
 
-        var hasArchive: Bool { download?.lastPathComponent == "iPadCast-macOS-arm64.zip" && sha256 != nil }
+        static let standardArchive = "iPadCast-macOS-arm64.zip"
+        static let cameraArchive = "iPadCast-Camera-macOS-arm64.zip"
+        var hasArchive: Bool { download?.lastPathComponent == Self.standardArchive && sha256 != nil }
     }
 
     struct Prepared: Equatable {
@@ -40,11 +42,19 @@ final class UpdateChecker: ObservableObject {
     @Published var editingSettings = false
     var installHandler: ((Release) -> Void)?
 
+    var standardRelease: Release? {
+        guard !cameraEnabled, case .available(let release) = state, release.hasArchive else { return nil }
+        return release
+    }
+
+    private var pendingRelease: Release? {
+        guard !installation.running, !transfer.running else { return nil }
+        if case .ready = transfer { return nil }
+        return standardRelease
+    }
+
     func install() {
-        guard !installation.running, !cameraEnabled, !editingSettings,
-              case .available(let release) = state, release.hasArchive,
-              transfer != .downloading, transfer != .verifying else { return }
-        if case .ready = transfer { return }
+        guard !editingSettings, let release = pendingRelease else { return }
         transfer = .idle
         installHandler?(release)
     }
@@ -52,6 +62,7 @@ final class UpdateChecker: ObservableObject {
     enum DownloadProblem: Error { case network, checksum, save, archive }
     enum Transfer: Equatable {
         case idle, downloading, ready(Prepared), verifying, failed(DownloadProblem)
+        var running: Bool { self == .downloading || self == .verifying }
     }
 
     private struct GitHubRelease: Decodable {
@@ -72,7 +83,7 @@ final class UpdateChecker: ObservableObject {
     // Old releases also contain an unsigned PKG. Never offer it, even as a fallback.
     // An embedded camera needs its own build to retain the system extension.
     private var archiveName: String {
-        cameraEnabled ? "iPadCast-Camera-macOS-arm64.zip" : "iPadCast-macOS-arm64.zip"
+        cameraEnabled ? Release.cameraArchive : Release.standardArchive
     }
 
     let installedVersion: String
@@ -89,7 +100,7 @@ final class UpdateChecker: ObservableObject {
     typealias Fetch = (URLRequest) async throws -> (Data, URLResponse)
 
     func check(fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async {
-        guard !installation.running, state != .checking, transfer != .downloading, transfer != .verifying else { return }
+        guard !installation.running, state != .checking, !transfer.running else { return }
         installation = .idle
         let previous = state
         state = .checking
@@ -107,17 +118,26 @@ final class UpdateChecker: ObservableObject {
             let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? Self.hash(String($0.dropFirst(7))) : nil }
             result = try compare(tag: release.tag_name, asset: asset?.name, digest: digest)
         } catch {
-            guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { state = previous; return }
+            guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else {
+                state = previous
+                return
+            }
             let apiError = Self.problem(error)
             do {
                 // The public stable-release redirect is independent of the anonymous API quota.
                 result = try await publicRelease(fetch: fetch)
             } catch {
-                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { state = previous; return }
+                guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else {
+                    state = previous
+                    return
+                }
                 result = .failed(apiError == .rateLimited ? apiError : Self.problem(error))
             }
         }
-        guard !Task.isCancelled else { state = previous; return }
+        guard !Task.isCancelled else {
+            state = previous
+            return
+        }
         if result != previous { transfer = .idle }
         state = result
     }
@@ -210,9 +230,7 @@ final class UpdateChecker: ObservableObject {
     }
 
     func prepare(using fetch: (Release) async throws -> Prepared) async {
-        guard !installation.running, case .available(let release) = state, !cameraEnabled, release.hasArchive,
-              transfer != .downloading, transfer != .verifying else { return }
-        if case .ready = transfer { return }
+        guard let release = pendingRelease else { return }
         transfer = .downloading
         do { transfer = .ready(try await fetch(release)) }
         catch { transfer = .failed(error as? DownloadProblem ?? .network) }

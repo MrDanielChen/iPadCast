@@ -46,13 +46,13 @@ extension View {
             .padding(edges, -RecordingColumn.rowInset)
     }
 
-    func recordingPanel(visible: Bool = false, docked: Bool = false, rail: Bool = false) -> some View {
+    func recordingPanel(visible: Bool = false, rail: Bool = false) -> some View {
         frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .background(alignment: .bottom) {
                 if visible { RecordingWaterline() }
             }
-            .modifier(InspectorSurface(docked: docked, rail: rail))
+            .modifier(InspectorSurface(rail: rail))
     }
 
     /// Let the system own the shape and title bar of sheets and popovers.

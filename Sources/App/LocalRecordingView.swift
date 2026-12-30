@@ -5,6 +5,7 @@ extension LocalRecorder {
     /// One set of source checks for both ways of starting a take. The test
     /// card supplies actual frames, while microphone-only WAV needs none.
     func startIssue(for engine: Engine) -> String? {
+        if markerWriteFailed { return "CSV write failed. Check space and Movies access." }
         if movie {
             if engine.metrics.stale { return "No new frames for 6 seconds" }
             if !engine.canSharePicture { return "Waiting for iPad" }
@@ -52,7 +53,7 @@ struct LocalRecordingView: View {
             controls.padding(.horizontal, RecordingColumn.margin).padding(.top, 6)
             SettingsScroll {
                 VStack(alignment: .leading, spacing: recorder.active ? 12 : 9) {
-                    if !recorder.notice.isEmpty { RecorderNotice() }
+                    if !recorder.notice.isEmpty || recorder.markerWriteFailed { RecorderNotice() }
                     if !recorder.active, let file = recorder.lastFile { saved(file) }
                     if recorder.active { liveSound }
                     if recorder.recording || !recorder.active {
@@ -187,8 +188,7 @@ struct LocalRecordingView: View {
     }
 
     private func db(_ value: Double?) -> String {
-        guard let value, value > -100 else { return "−∞ dBFS" }
-        return String(format: "%.1f dBFS", value)
+        MeterDisplay.text(value ?? -100)
     }
 
     private func caption(_ text: String) -> some View {
@@ -227,14 +227,14 @@ struct TestProgress: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let step = recorder.step {
+            if let step = recorder.step, let source = recorder.checking {
                 HStack {
                     Text(step.phase.prompt(loc)).font(.headline)
                     Spacer()
                     Text("\(step.secondsLeft) s").monospacedDigit()
                     SymbolButton(loc("Cancel"), "xmark.circle", action: recorder.stop).controlSize(.regular)
                 }
-                ProgressView(value: min(recorder.elapsed / (recorder.checking == .microphone ? 7 : 5), 1))
+                ProgressView(value: min(recorder.elapsed / Double(source.checkSeconds), 1))
             }
         }
     }
@@ -246,13 +246,21 @@ struct RecorderNotice: View {
     @State private var expanded = false
 
     var body: some View {
-        let parts = loc(recorder.notice).components(separatedBy: " · ")
         VStack(alignment: .leading, spacing: 6) {
-            Label(parts[0], systemImage: "exclamationmark.triangle")
-                .font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-            if parts.count > 1 {
+            if recorder.markerWriteFailed {
+                Label(loc("CSV write failed. Check space and Movies access."), systemImage: "exclamationmark.triangle")
+                HStack {
+                    Button(loc("Try Again"), action: recorder.retryMarkers)
+                    Button(loc("Save CSV Elsewhere…"), action: recorder.saveMarkersElsewhere)
+                }
+            }
+            if !recorder.notice.isEmpty {
+                Label(loc(recorder.notice), systemImage: "exclamationmark.triangle")
+                    .font(.callout.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            if let detail = recorder.noticeDetail {
                 DisclosureGroup(loc("Recording details"), isExpanded: $expanded) {
-                    Text(verbatim: parts.dropFirst().joined(separator: " · ")).supportingText()
+                    Text(verbatim: detail).supportingText()
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .font(.callout)

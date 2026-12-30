@@ -10,7 +10,7 @@ struct RecordingLevels {
     private var maximum = 0.0
     private var energy = 0.0
 
-    mutating func add(_ samples: [Float]) {
+    mutating func add(_ samples: some Sequence<Float>) {
         for sample in samples where sample.isFinite {
             count += 1
             let value = abs(Double(sample))

@@ -64,7 +64,10 @@ struct GlassMenuButton<Items: View>: View {
         }
         .popover(isPresented: $presented, arrowEdge: .bottom) {
             items().frostedWindow()
-                .onKeyPress(.escape) { presented = false; return .handled }
+                .onKeyPress(.escape) {
+                    presented = false
+                    return .handled
+                }
                 .onExitCommand { presented = false }
         }
         .onChange(of: presented) { _, shown in
@@ -131,7 +134,10 @@ struct GlassMenuList<Value: Hashable>: View {
                 if let target { proxy.scrollTo(target) }
             }
             .onChange(of: highlight) { _, id in
-                if positioned, let id { focused = id; proxy.scrollTo(id) }
+                if positioned, let id {
+                    focused = id
+                    proxy.scrollTo(id)
+                }
             }
             .onChange(of: focused) { _, id in
                 if positioned, let id { highlight = id }

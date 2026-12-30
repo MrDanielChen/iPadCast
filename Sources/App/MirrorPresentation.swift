@@ -105,8 +105,6 @@ struct MirrorLayout {
         hasPicture && !fullscreen && !focus ? Self.panelInset : 0
     }
 
-    var pictureInset: CGFloat { pictureInset(hasPicture: false) }
-
     func pictureInset(hasPicture: Bool) -> CGFloat {
         if overlaysPicture { return hasPicture ? inspectorWidth + Self.panelInset : 0 }
         return max(Self.trafficClearance, inspectorWidth + 2 * Self.inset)
@@ -126,15 +124,21 @@ enum RailMeterMode: String {
     }
 }
 
+enum MeterDisplay {
+    static func fraction(_ db: Double?) -> Double {
+        guard let db, db.isFinite else { return 0 }
+        return min(1, max(0, (db + 60) / 60))
+    }
+
+    static func text(_ db: Double) -> String {
+        db.isFinite && db > -100 ? String(format: "%.1f dBFS", db) : "−∞ dBFS"
+    }
+}
+
 /// Keep non-finite readings and silence below the visible water surface.
 enum RailLevel {
     static func fraction(mic: Double?, pad: Double?, paused: Bool = false) -> CGFloat {
         guard !paused else { return 0 }
-        func value(_ reading: Double?) -> Double {
-            guard let reading, reading.isFinite else { return -60 }
-            return reading
-        }
-        let peak = max(value(mic), value(pad))
-        return min(1, max(0, (peak + 60) / 60))
+        return CGFloat(max(MeterDisplay.fraction(mic), MeterDisplay.fraction(pad)))
     }
 }

@@ -21,12 +21,12 @@ final class LocalRecorder: ObservableObject {
     private var previewTask: Task<Void, Never>?
     private var renderTask: Task<Void, Never>?
     private var verification: Task<Void, Never>?
-    private var discovery: Task<Void, Never>?
+    private var scanning = false
+    private var refreshRequested = false
     @Published private(set) var discoveredDevices = false
-    private var example = 0
     // Only a requested start/resume can queue markers. Pausing and paused
     // takes reject them, even while a previous menu state is still visible.
-    private var pendingMarkers: [(OBSMarkKind, TimeInterval)]?
+    private var pendingMarkers: [(MarkerKind, TimeInterval)]?
 
     @Published private(set) var state = State.idle
     @Published private(set) var checking: SoundSource?
@@ -57,9 +57,14 @@ final class LocalRecorder: ObservableObject {
     @Published private(set) var loudness: (integrated: Double, peak: Double)?
     @Published private(set) var normalizationFailed = false
     @Published private(set) var verifying = false
-    @Published private(set) var markers: [OBSMarker] = []
-    @Published private(set) var markerFile: URL?
-    @Published private(set) var notice = ""
+    @Published private var markerLog = MarkerLog(directory: RecordingMarker.defaultDirectory)
+    var markers: [RecordingMarker] { markerLog.markers }
+    var markerFile: URL? { markerLog.file }
+    var markerWriteFailed: Bool { markerLog.writeFailed }
+    @Published private(set) var notice = "" {
+        didSet { noticeDetail = nil }
+    }
+    @Published private(set) var noticeDetail: String?
     @Published private(set) var permissionDenied = false
 
     @Published private(set) var configured: Bool
@@ -120,7 +125,7 @@ final class LocalRecorder: ObservableObject {
         waveSound = defaults.bool(forKey: "recordWaveSound")
         keepSources = defaults.bool(forKey: "saveSourceWAVs")
         normalize = defaults.object(forKey: "normalizeMix") as? Bool ?? true
-        if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = min(6, max(-36, level)) }
+        if let level = defaults.object(forKey: "localPadDB") as? Double { iPadDB = RecordingGain.clamp(level, to: RecordingGain.pad) }
         folder = defaults.url(forKey: "localRecordingDirectory") ??
             FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Movies/iPadCast", isDirectory: true)
     }
@@ -153,41 +158,49 @@ final class LocalRecorder: ObservableObject {
         !hasMic || deviceID == MicDevice.system || devices.contains { $0.id == deviceID }
     }
     var canListen: Bool { !raw.isEmpty && !processed.isEmpty }
-    var time: String {
-        let s = Int(max(0, elapsed))
-        return String(format: "%02d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
-    }
+    var time: String { RecordingMarker.clock(Int(max(0, elapsed))) }
 
-    // Device discovery and volume queries can block for several frames.
-    // Keep the last good values while refreshing. An older scan must never
-    // overwrite a newer device list or the capacity of a different folder.
+    // Multiple windows observe the same notifications. Coalesce bursts and
+    // never run two blocking scans concurrently. Changes during a scan
+    // invalidate its result and request one fresh snapshot.
     func refresh() {
-        discovery?.cancel()
-        let destination = folder
-        discovery = Task { [weak self] in
-            let (inputs, space) = await Task.detached(priority: .userInitiated) {
-                let inputs = MicDevice.devices()
-                var parent = destination
-                while !FileManager.default.fileExists(atPath: parent.path) && parent.path.count > 1 {
-                    parent.deleteLastPathComponent()
-                }
-                return (inputs, TakePlan.freeSpace(parent).map { Double($0) / 1e9 })
-            }.value
-            guard !Task.isCancelled, let self, folder == destination else { return }
-            if devices != inputs { devices = inputs }
-            if !discoveredDevices { discoveredDevices = true }
-            if !active && freeGB != space { freeGB = space }
+        refreshRequested = true
+        guard !scanning else { return }
+        scanning = true
+        Task { [weak self] in
+            guard let self else { return }
+            defer { scanning = false }
+            while refreshRequested {
+                refreshRequested = false
+                let destination = folder
+                let (inputs, space) = await Task.detached(priority: .userInitiated) {
+                    let inputs = MicDevice.devices()
+                    var parent = destination
+                    while !FileManager.default.fileExists(atPath: parent.path) && parent.path.count > 1 {
+                        parent.deleteLastPathComponent()
+                    }
+                    return (inputs, TakePlan.freeSpace(parent).map { Double($0) / 1e9 })
+                }.value
+                guard !refreshRequested, folder == destination else { continue }
+                if devices != inputs { devices = inputs }
+                if !discoveredDevices { discoveredDevices = true }
+                if !active && freeGB != space { freeGB = space }
+            }
         }
     }
 
-    func chooseFolder() {
+    private func selectedFolder() -> URL? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.directoryURL = folder
-        if panel.runModal() == .OK, let url = panel.url {
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func chooseFolder() {
+        if let url = selectedFolder() {
             folder = url
             defaults.set(url, forKey: "localRecordingDirectory")
             refresh()
@@ -205,10 +218,17 @@ final class LocalRecorder: ObservableObject {
     }
 
     func start(check: SoundSource? = nil, fps: Int32 = 30) {
-        guard !active else { return }
+        guard !active, quit == nil else { return }
+        if check == nil && markerWriteFailed {
+            retryMarkers()
+            guard !markerWriteFailed else { return }
+        }
         let needMic = check == .microphone || (check == nil && hasMic)
         let needPad = check == .iPad || (check == nil && includePad)
-        guard needMic || needPad else { notice = "Choose at least one sound source."; return }
+        guard needMic || needPad else {
+            notice = "Choose at least one sound source."
+            return
+        }
         guard !(check == nil && movie && feed.frame == nil) else {
             notice = "Connect an iPad or select Audio only."
             return
@@ -242,7 +262,10 @@ final class LocalRecorder: ObservableObject {
                 if access == .notDetermined { granted = await AVCaptureDevice.requestAccess(for: .audio) }
                 else { granted = access == .authorized }
                 guard token == id else { return }
-                if !granted { complete(.failure(TakeError.permission)); return }
+                if !granted {
+                    complete(.failure(TakeError.permission))
+                    return
+                }
             }
             guard token == id else { return }
             let log = check == nil ? RecordingDiagnostics(defaults: defaults) : nil
@@ -287,29 +310,36 @@ final class LocalRecorder: ObservableObject {
                 loudness = nil
                 normalizationFailed = false
                 silent = []
-                example = 0
-                markers = []
-                markerFile = nil
+                markerLog = MarkerLog(directory: folder)
                 flushMarkers()
             }
             resetMeters()
         case .continued(let detail):
-            notice = "Recording switched to a new file. Check for a gap after saving." + " · " + detail
+            notice = "Recording switched to a new file. Check for a gap after saving."
+            noticeDetail = detail
         case .paused(let paused):
             if state != .saving { state = paused ? .paused : .recording }
-            if !paused { flushMarkers(); resetMeters() }
+            if !paused {
+                flushMarkers()
+                resetMeters()
+            }
         case .progress(let progress):
             elapsed = progress.seconds
-            if let capacity = progress.capacity { freeGB = Double(capacity) / 1e9 }
+            if let capacity = progress.capacity {
+                let available = Double(capacity) / 1e9
+                if available != freeGB { freeGB = available }
+            }
             if let level = progress.reading.mic { micMeter.receive(level, at: elapsed) }
             if let level = progress.reading.iPad { padMeter.receive(level, at: elapsed) }
             if let checking {
                 let next = SoundCheck(source: checking, start: 0).step(at: elapsed)
                 if next != step { step = next }
             }
-            if progress.reading.dropped { dropped = true }
-            mic = micMeter.read(at: elapsed)
-            iPad = padMeter.read(at: elapsed)
+            if progress.reading.dropped && !dropped { dropped = true }
+            let microphone = micMeter.read(at: elapsed)
+            let pad = padMeter.read(at: elapsed)
+            if mic != microphone { mic = microphone }
+            if iPad != pad { iPad = pad }
         case .finishing: state = checking == nil ? .saving : .tuning
         case .complete(let outcome): complete(outcome)
         }
@@ -342,16 +372,25 @@ final class LocalRecorder: ObservableObject {
         session.stop()
     }
 
-    /// AppKit waits for the movie header and final audio samples on Quit.
+    /// A take and a previous editing export may finish in either order.
     func finishForQuit(_ reply: @escaping () -> Void) -> Bool {
-        guard session != nil else { token = UUID(); stopListening(); return false }
+        stopListening()
+        if session == nil { token = UUID() }
+        guard session != nil || editingCopyBusy else { return false }
         quit = reply
-        stop()
+        if session != nil { stop() }
         return true
+    }
+
+    private func replyWhenFinished() {
+        guard session == nil, !editingCopyBusy, let reply = quit else { return }
+        quit = nil
+        reply()
     }
 
     private func complete(_ outcome: Result<TakeResult, Error>) {
         session = nil
+        if markerWriteFailed { retryMarkers() }
         step = nil
         switch outcome {
         case .failure(let error):
@@ -370,7 +409,8 @@ final class LocalRecorder: ObservableObject {
                 let message = (error as NSError).code == AVError.diskFull.rawValue
                     ? "Not enough free space. Choose another folder."
                     : "Recording failed. Check the recording folder."
-                notice = message + " · " + MovieRecovery.diagnostic(error)
+                notice = message
+                noticeDetail = MovieRecovery.diagnostic(error)
             } else { notice = error.localizedDescription }
         case .success(let take):
             if let reason = take.interruption {
@@ -386,7 +426,7 @@ final class LocalRecorder: ObservableObject {
                 if take.interruption == nil {
                     notice = "Recording continued in a new file. Check for a gap."
                 }
-                notice += " · " + detail
+                noticeDetail = detail
             }
             if let url = take.url {
                 loudness = take.loudness
@@ -413,9 +453,7 @@ final class LocalRecorder: ObservableObject {
         checking = nil
         step = nil
         resetMeters()
-        let reply = quit
-        quit = nil
-        reply?()
+        replyWhenFinished()
     }
 
     private func verify(_ url: URL) {
@@ -434,13 +472,16 @@ final class LocalRecorder: ObservableObject {
 
     /// An explicit export only. Do not double storage on normal takes.
     func exportEditingCopy() {
-        guard let source = lastFile, savedWithTracks, !active, !editingCopyBusy else { return }
+        guard let source = lastFile, savedWithTracks, !active, !editingCopyBusy, quit == nil else { return }
         let name = source.deletingPathExtension().lastPathComponent
         let output = source.deletingLastPathComponent().appendingPathComponent(name + " - Resolve.mov")
         editingCopyBusy = true
         editingCopyFailed = false
         Task {
-            defer { editingCopyBusy = false }
+            defer {
+                editingCopyBusy = false
+                replyWhenFinished()
+            }
             do {
                 try await EditingMovie.save(from: source, to: output)
                 if source == lastFile { editingCopy = output }
@@ -495,7 +536,10 @@ final class LocalRecorder: ObservableObject {
     private func updateSample() {
         stopListening()
         renderTask?.cancel()
-        guard !raw.isEmpty else { clearCheck(); return }
+        guard !raw.isEmpty else {
+            clearCheck()
+            return
+        }
         let sample = raw
         let settings = voice
         let normalize = self.normalize
@@ -561,8 +605,13 @@ final class LocalRecorder: ObservableObject {
         data.append(contentsOf: "RIFF".utf8)
         number(size + 36)
         data.append(contentsOf: "WAVEfmt ".utf8)
-        number(UInt32(16)); number(UInt16(1)); number(UInt16(1))
-        number(UInt32(48_000)); number(UInt32(96_000)); number(UInt16(2)); number(UInt16(16))
+        number(UInt32(16))
+        number(UInt16(1))
+        number(UInt16(1))
+        number(UInt32(48_000))
+        number(UInt32(96_000))
+        number(UInt16(2))
+        number(UInt16(16))
         data.append(contentsOf: "data".utf8)
         number(size)
         let pcm = samples.map { Int16(max(-1, min(1, $0)) * 32_767).littleEndian }
@@ -571,28 +620,24 @@ final class LocalRecorder: ObservableObject {
     }
 
     func markShortcut(_ key: String?, at time: TimeInterval) -> Bool {
-        guard canMark else { return false }
-        switch key {
-        case "1": mark(.example, at: time)
-        case "2": mark(.retake, at: time)
-        case "3": mark(.mistake, at: time)
-        default: return false
-        }
+        guard canMark, let key, let kind = MarkerKind(rawValue: key) else { return false }
+        mark(kind, at: time)
         return true
     }
 
-    func mark(_ kind: OBSMarkKind) {
+    func mark(_ kind: MarkerKind) {
         mark(kind, at: ProcessInfo.processInfo.systemUptime)
     }
 
-    private func mark(_ kind: OBSMarkKind, at time: TimeInterval) {
+    private func mark(_ kind: MarkerKind, at time: TimeInterval) {
         guard canMark else { return }
         if state != .recording {
             pendingMarkers?.append((kind, time))
             return
         }
         guard let session else { return }
-        appendMarker(kind, seconds: session.markerClock.seconds(at: time))
+        markerLog.append(kind, seconds: session.markerClock.seconds(at: time), source: "iPadCast")
+        markerLog.save()
     }
 
     // Interpret the original key times against the new 48 kHz anchor,
@@ -600,21 +645,18 @@ final class LocalRecorder: ObservableObject {
     private func flushMarkers() {
         guard let queued = pendingMarkers, let session else { return }
         pendingMarkers = nil
+        guard !queued.isEmpty else { return }
         for (kind, time) in queued {
-            appendMarker(kind, seconds: session.markerClock.seconds(at: time))
+            markerLog.append(kind, seconds: session.markerClock.seconds(at: time), source: "iPadCast")
         }
+        markerLog.save()
     }
 
-    private func appendMarker(_ kind: OBSMarkKind, seconds: Double) {
-        let title: String
-        switch kind {
-        case .example: example += 1; title = "Example \(example)"
-        case .retake: title = "Retake"
-        case .mistake: title = "Slip"
-        }
-        markers.append(OBSMarker(title: title, seconds: seconds, source: "iPadCast"))
-        do { markerFile = try OBSMarker.save(markers, in: folder, file: markerFile) }
-        catch { notice = "CSV write failed. Check space and Movies access." }
+    func retryMarkers() { markerLog.save() }
+
+    func saveMarkersElsewhere() {
+        guard let directory = selectedFolder(), markerWriteFailed else { return }
+        markerLog.save(in: directory)
     }
 }
 
@@ -643,9 +685,8 @@ extension LocalRecorder {
         iPad = SoundMeter.Reading(db: -26, hot: silent)
         self.silent = multiple ? [.microphone, .iPad] : (padSilent ? [.iPad] : [])
         normalizationFailed = multiple
-        markers = [OBSMarker(title: "Example 1", seconds: 74.2, source: "iPadCast")]
-        markerFile = folder.appendingPathComponent("Sample.csv")
-        if padSilent { markers = []; markerFile = nil }
+        markerLog = MarkerLog(directory: folder, file: padSilent ? nil : folder.appendingPathComponent("Sample.csv"))
+        if !padSilent { markerLog.append(.example, seconds: 74.2, source: "iPadCast") }
         if phase == .idle {
             savedWithTracks = separateTracks && movie && includePad && hasMic
             lastFile = folder.appendingPathComponent("iPadCast 2026-12-28 14-30-00.mov")

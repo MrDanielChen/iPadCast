@@ -11,6 +11,7 @@ enum RecordingProbe {
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard !tracks.isEmpty else { throw Failure.noTracks }
         var results: [RecordingLevels] = []
+        var samples: [Float] = []
         for track in tracks {
             try Task.checkCancellation()
             let reader = try AVAssetReader(asset: asset)
@@ -33,12 +34,13 @@ enum RecordingProbe {
                 guard bytes > 0 else { continue }
                 let size = MemoryLayout<Float>.size
                 guard bytes.isMultiple(of: size), bytes <= 16_777_216 else { throw Failure.unreadable }
-                var samples = [Float](repeating: 0, count: bytes / size)
+                let count = bytes / size
+                if samples.count < count { samples = [Float](repeating: 0, count: count) }
                 let status = samples.withUnsafeMutableBytes {
                     CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: bytes, destination: $0.baseAddress!)
                 }
                 guard status == noErr else { throw Failure.unreadable }
-                levels.add(samples)
+                levels.add(samples.prefix(count))
             }
             guard reader.status == .completed else { throw Failure.unreadable }
             results.append(levels)

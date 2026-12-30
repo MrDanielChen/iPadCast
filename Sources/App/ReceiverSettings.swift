@@ -1,5 +1,18 @@
 import Foundation
 
+enum ReceiverStatus: Equatable {
+    case starting, paused, receiving, message(String)
+
+    var title: String {
+        switch self {
+        case .starting: return "Starting receiver"
+        case .paused: return "iPad paused mirroring."
+        case .receiving: return "Receiving video"
+        case .message(let value): return value
+        }
+    }
+}
+
 enum Size: Int32, CaseIterable {
     case hd = 1080, qhd = 1440, uhd = 2160
     var width: Int32 { rawValue / 9 * 16 }
@@ -40,7 +53,6 @@ struct Metrics {
     var drops: UInt64 = 0
     var errors: UInt64 = 0
     var client = false
-    var hardware = false
     var frames: UInt64 = 0
     var stale = false
 }

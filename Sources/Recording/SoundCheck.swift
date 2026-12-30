@@ -1,28 +1,43 @@
 import Foundation
 
-enum SoundSource: CaseIterable {
+enum SoundSource {
     case microphone, iPad
+
+    var roomSeconds: Int { self == .microphone ? 2 : 0 }
+    var checkSeconds: Int { roomSeconds + 5 }
+    var roomFrames: Int { roomSeconds * 48_000 }
+    var checkFrames: Int { checkSeconds * 48_000 }
 }
 
-/// OBS reports magnitude, post-fader peak and pre-fader peak per channel.
+enum RecordingGain {
+    static let pad = -36.0...6.0
+    static let voice = -24.0...18.0
+
+    static func clamp(_ value: Double, to range: ClosedRange<Double>) -> Double {
+        min(range.upperBound, max(range.lowerBound, value))
+    }
+
+    // The positive full-scale sample in signed 16-bit PCM is just below 1.
+    static func inputPeak(_ sample: Float) -> Double {
+        abs(sample) >= 0.99996 ? 1 : abs(Double(sample))
+    }
+}
+
 /// A missing meter is different from a meter reporting digital silence.
 struct SoundLevel {
     let magnitude: Double?
     let peak: Double
     let inputPeak: Double?
 
-    init?(_ channels: [[Double]]) {
-        func db(_ index: Int) -> Double? {
-            let values = channels.compactMap { channel -> Double? in
-                guard channel.indices.contains(index), channel[index].isFinite, channel[index] >= 0 else { return nil }
-                return channel[index]
-            }
-            return values.max().map { 20 * log10(max(0.00001, $0)) }
+    init?(magnitude: Double?, peak: Double?, inputPeak: Double?) {
+        func db(_ value: Double?) -> Double? {
+            guard let value, value.isFinite, value >= 0 else { return nil }
+            return 20 * log10(max(0.00001, value))
         }
-        guard let peak = db(1) else { return nil }
-        self.peak = peak
-        magnitude = db(0)
-        inputPeak = db(2)
+        guard let peakDB = db(peak) else { return nil }
+        self.peak = peakDB
+        self.magnitude = db(magnitude)
+        self.inputPeak = db(inputPeak)
     }
 }
 
@@ -85,7 +100,7 @@ struct SoundCheck {
     private var lastProgramTime: Double?
     private var interrupted = false
 
-    private var programStart: Double { start + (source == .microphone ? 2 : 0) }
+    private var programStart: Double { start + Double(source.roomSeconds) }
 
     init(source: SoundSource, start: Double) {
         self.source = source
@@ -95,10 +110,10 @@ struct SoundCheck {
     func step(at now: Double) -> Step? {
         let elapsed = now - start
         guard elapsed >= 0 else { return nil }
-        if source == .microphone && elapsed < 2 {
-            return Step(phase: .room, secondsLeft: Int(ceil(2 - elapsed)))
+        if elapsed < Double(source.roomSeconds) {
+            return Step(phase: .room, secondsLeft: Int(ceil(Double(source.roomSeconds) - elapsed)))
         }
-        let remaining = programStart + 5 - now
+        let remaining = start + Double(source.checkSeconds) - now
         guard remaining > 0 else { return nil }
         return Step(phase: source == .microphone ? .speech : .playback, secondsLeft: Int(ceil(remaining)))
     }

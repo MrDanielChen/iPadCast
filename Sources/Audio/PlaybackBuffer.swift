@@ -1,13 +1,14 @@
-/// All supported AirPlay formats decode at 44.1 kHz. Select a profile before
-/// a take so opening the inspector or losing OBS never changes audio timing.
+/// Decoder queue capacity is independent of the speaker playback profile.
+enum DecoderQueue {
+    static func packetLimit(recording: Bool) -> Int { recording ? 52 : 8 }
+}
+
+/// Normal playback is live. Offline tests also exercise the buffered profile.
 enum AudioBuffering: Sendable {
     case live, recording
 
     var startFrames: Int { self == .live ? 960 : 8_820 }
     var capacity: Int { self == .live ? 4_608 : 17_640 }
-    // A delayed batch can arrive on the transport thread before the decoder
-    // runs. Allow a full recording buffer even at 352 frames per packet.
-    var packetLimit: Int { self == .live ? 8 : 52 }
 }
 
 /// Frame counts are reserved on the worker and released by the render callback.
@@ -61,23 +62,5 @@ struct PlaybackClock {
         // Allow one render quantum of variation. Limit pitch change to <2 cents.
         let correction = max(0, abs(smoothed) - 512) / (44_100 * 20)
         return Float(1 + (smoothed < 0 ? -1 : 1) * min(0.001, correction))
-    }
-}
-
-/// Count only actual audible PCM. Quiet slides, keep-alive packets and a single
-/// tap should not cause an "OBS is silent" warning.
-struct PlaybackActivity {
-    private var first: Double?
-    private var last: Double?
-
-    mutating func heard(at now: Double) {
-        if let last, now - last > 1 { first = nil }
-        if first == nil { first = now }
-        last = now
-    }
-
-    func sustained(at now: Double) -> Bool {
-        guard let first, let last else { return false }
-        return last - first >= 2 && now - last < 1
     }
 }

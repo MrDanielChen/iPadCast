@@ -3,7 +3,7 @@ name: Review macOS interface
 on:
   workflow_dispatch:
   push:
-    branches: ['release/compact-sidebar-*']
+    branches: ['release/**']
 
 permissions:
   contents: read
@@ -28,11 +28,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Render local SwiftUI fixtures in all three languages
-        run: |
-          set -euo pipefail
-          python3 -m venv .build/venv
-          .build/venv/bin/pip install aiohttp
-          .build/venv/bin/python Tests/App/review.py
+        run: python3 Tests/App/review.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

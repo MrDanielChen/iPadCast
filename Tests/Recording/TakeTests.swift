@@ -666,10 +666,13 @@ enum TakeTests {
         let occupied = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         let paused = DispatchSemaphore(value: 0), finished = DispatchSemaphore(value: 0)
         var holdNextTick = true
+        var progress = 0.0
         var saved: Result<TakeResult, Error>?
         let session = TakeSession(plan: plan, feed: RecordingFeed()) { event in
             switch event {
-            case .progress where holdNextTick:
+            case .progress(let sample):
+                progress = sample.seconds
+                guard holdNextTick else { break }
                 holdNextTick = false
                 occupied.signal()
                 precondition(release.wait(timeout: .now() + 5) == .success)
@@ -692,6 +695,7 @@ enum TakeTests {
             release.signal()
             precondition((stop ? finished : paused).wait(timeout: .now() + 5) == .success)
             let cut = session.markerClock.seconds()
+            precondition(progress == cut, "Progress did not reach the confirmed cut")
             precondition((before...after).contains(cut), "Delayed control moved the cut to \(cut)s")
             if !stop { session.setPaused(false) }
         }

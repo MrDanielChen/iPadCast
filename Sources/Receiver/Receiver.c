@@ -162,11 +162,11 @@ static void resetVideo(void *ctx, reset_type_t type) {
 }
 
 static void pauseVideo(void *ctx) {
-    notify(LC_INFO, "iPad paused mirroring.");
+    notify(LC_PAUSED, "");
 }
 
 static void resumeVideo(void *ctx) {
-    notify(LC_INFO, "Receiving video");
+    notify(LC_RESUMED, "");
 }
 
 static void ignore(void *ctx) {}

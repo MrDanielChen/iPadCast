@@ -110,7 +110,7 @@ struct RecordingPreferences: View {
                             TestProgress()
                             SoundSourceMeter(source: .iPad, reading: recorder.iPad)
                         }
-                        if !recorder.notice.isEmpty { RecorderNotice() }
+                        if !recorder.notice.isEmpty || recorder.markerWriteFailed { RecorderNotice() }
                         fields.disabled(recorder.active)
                     }
                     .padding(.vertical, 2)
@@ -207,7 +207,7 @@ struct RecordingPreferences: View {
     private var padSettings: some View {
         DisclosureGroup(isExpanded: $padLevels) {
             VStack(alignment: .leading, spacing: 8) {
-                LevelSlider(title: loc("Volume"), value: $recorder.iPadDB, range: -36...6)
+                LevelSlider(title: loc("Volume"), value: $recorder.iPadDB, range: RecordingGain.pad)
                 HStack {
                     Button { recorder.start(check: .iPad) } label: {
                         Label(loc("Test iPad"), systemImage: "waveform")
@@ -222,7 +222,7 @@ struct RecordingPreferences: View {
                 if recorder.checkedSource == .iPad, let report = recorder.report {
                     CheckReport(report: report)
                     if let change = report.adjustment {
-                        let new = max(-36, min(6, recorder.iPadDB + change))
+                        let new = RecordingGain.clamp(recorder.iPadDB + change, to: RecordingGain.pad)
                         if new != recorder.iPadDB {
                             Button(loc("Set volume") + String(format: "  %+.1f dB", new)) { recorder.iPadDB = new }
                                 .buttonStyle(.link)

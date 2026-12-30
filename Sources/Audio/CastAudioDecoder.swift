@@ -69,7 +69,10 @@ final class CastAudioDecoder {
     private func supply(_ requested: UnsafeMutablePointer<UInt32>,
                         _ buffers: UnsafeMutablePointer<AudioBufferList>,
                         _ descriptions: UnsafeMutablePointer<UnsafeMutablePointer<AudioStreamPacketDescription>?>?) -> OSStatus {
-        guard let packet = pending else { requested.pointee = 0; return noErr }
+        guard let packet = pending else {
+            requested.pointee = 0
+            return noErr
+        }
         pending = nil
         packet.copyBytes(to: accessUnit.data.assumingMemoryBound(to: UInt8.self), count: packet.count)
         let length = UInt32(packet.count)

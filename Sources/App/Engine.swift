@@ -18,11 +18,17 @@ private final class Stream: @unchecked Sendable {
         self.report = report
     }
     func accept(_ data: UnsafePointer<UInt8>, _ n: Int, _ hevc: Bool) {
-        lock.withLock { bytes += n; codec = hevc ? "HEVC" : "H.264" }
+        lock.withLock {
+            bytes += n
+            codec = hevc ? "HEVC" : "H.264"
+        }
         LCVideoPush(video, data, n, hevc)
     }
     func sample() -> (Int, String) {
-        lock.withLock { defer { bytes = 0 }; return (bytes, codec) }
+        lock.withLock {
+            defer { bytes = 0 }
+            return (bytes, codec)
+        }
     }
 }
 
@@ -61,7 +67,10 @@ private final class Worker: @unchecked Sendable {
         lc_receiver_set_audio { ctx, data, length, ct, time in
             guard let ctx else { return }
             let source = Unmanaged<Stream>.fromOpaque(ctx).takeUnretainedValue()
-            guard let data else { source.audio.reset(); return }
+            guard let data else {
+                source.audio.reset()
+                return
+            }
             let start = RecordingFeed.presentation(usb: source.usb, codec: Int(ct), at: ProcessInfo.processInfo.systemUptime)
             source.audio.push(data, length: Int(length), ct: Int(ct), timestamp: time, presentation: start)
         }
@@ -100,10 +109,10 @@ final class Engine: ObservableObject {
     let audio: CastAudio
     lazy var camera = VirtualCamera(frames: mirror.cameraFrames)
     var canSharePicture: Bool {
-        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != "iPad paused mirroring."))
+        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != .paused))
     }
 
-    init(feed: RecordingFeed = RecordingFeed()) {
+    init(feed: RecordingFeed) {
         mirror = MirrorLayer(feed: feed)
         audio = CastAudio(feed: feed)
     }
@@ -111,7 +120,7 @@ final class Engine: ObservableObject {
     @Published private(set) var name = macName()
     @Published private(set) var options = Options.load()
     @Published private(set) var link: Link?
-    @Published private(set) var status = "Starting receiver"
+    @Published private(set) var status = ReceiverStatus.starting
     @Published private(set) var pin = ""
     @Published private(set) var pairingWait = 0
     @Published private(set) var metrics = Metrics()
@@ -121,9 +130,6 @@ final class Engine: ObservableObject {
     @Published private(set) var active = false
     @Published private(set) var fallback = false
     @Published var muted = false { didSet { audio.muted = muted } }
-    @Published var recordingBuffer = false {
-        didSet { audio.buffering = recordingBuffer ? .recording : .live }
-    }
     private var timer: Timer?
     private let worker = Worker()
     private var video: UnsafeMutableRawPointer?
@@ -148,7 +154,11 @@ final class Engine: ObservableObject {
             guard let ctx else { return }
             Unmanaged<MirrorLayer>.fromOpaque(ctx).takeUnretainedValue().show(image)
         }, Unmanaged.passUnretained(mirror).toOpaque())
-        guard video != nil else { status = "Metal or Syphon could not start"; enabled = false; return }
+        guard video != nil else {
+            status = .message("Metal or Syphon could not start")
+            enabled = false
+            return
+        }
         let args = CommandLine.arguments
         if args.contains("--test-card") { testing = true }
         if args.contains("--idle") { enabled = false }
@@ -218,9 +228,17 @@ final class Engine: ObservableObject {
         clearPin = nil
         lastTick = now
         lastFrame = now
-        status = testing ? "Test card" : !enabled ? "Receiver off" : next == nil ?
-            (options.policy == .usb ? "Connect your iPad by USB" : options.policy == .wifi ? "Connect this Mac to Wi-Fi" : "Connect by USB or Wi-Fi")
-            : "Starting receiver"
+        if testing { status = .message("Test card") }
+        else if !enabled { status = .message("Receiver off") }
+        else if next == nil {
+            switch options.policy {
+            case .usb: status = .message("Connect your iPad by USB")
+            case .wifi: status = .message("Connect this Mac to Wi-Fi")
+            case .auto: status = .message("Connect by USB or Wi-Fi")
+            }
+        } else {
+            status = .starting
+        }
         let source = Stream(video: video, audio: audio, usb: next?.wifi == false) { [weak self] code, message in
             DispatchQueue.main.async {
                 guard let self, self.generation == token else { return }
@@ -243,18 +261,18 @@ final class Engine: ObservableObject {
             name = message
         case LC_READY:
             ready = true
-            status = "Ready to mirror"
+            status = .message("Ready to mirror")
         case LC_CONNECTED:
             active = true
             pin = ""
-            status = "Receiving video"
+            status = .receiving
             fallback = false
             lastFrame = now
         case LC_DISCONNECTED:
             camera.sourceEnded()
             active = false
             pin = ""
-            status = "Waiting for iPad"
+            status = .message("Waiting for iPad")
             metrics = Metrics()
             if let stream {
                 worker.queue.async { [mirror] in
@@ -267,21 +285,26 @@ final class Engine: ObservableObject {
             camera.sourceEnded()
             pin = message
             clearPin = now + TimeInterval(LC_PIN_SECONDS)
-            status = "Enter this code on your iPad"
+            status = .message("Enter this code on your iPad")
         case LC_PIN_WAIT:
             // Too many wrong codes. The last one no longer works.
-            if !pin.isEmpty { pin = ""; status = "Ready to mirror" }
+            if !pin.isEmpty {
+                pin = ""
+                status = .message("Ready to mirror")
+            }
             pairingWait = Int(message) ?? 0
             waitEnds = now + TimeInterval(pairingWait)
         case LC_ERROR:
             camera.sourceEnded()
             ready = false
             pin = ""
-            status = message
+            status = .message(message)
             retry = now + 6
-        case LC_INFO:
-            if message == "iPad paused mirroring." { camera.sourceEnded() }
-            status = message
+        case LC_PAUSED:
+            camera.sourceEnded()
+            status = .paused
+        case LC_RESUMED:
+            status = .receiving
         default: break
         }
     }
@@ -289,7 +312,10 @@ final class Engine: ObservableObject {
     private func tick() {
         scan()
         if ready { worker.queue.async { lc_receiver_poll() } }
-        if let clearPin, now >= clearPin, !pin.isEmpty { pin = ""; status = "Ready to mirror" }
+        if let clearPin, now >= clearPin, !pin.isEmpty {
+            pin = ""
+            status = .message("Ready to mirror")
+        }
         if pairingWait > 0 { pairingWait = max(0, Int((waitEnds - now).rounded(.up))) }
         guard let stream, let video, testing || ready else { return }
         let stats = LCVideoGetStats(video)
@@ -306,7 +332,7 @@ final class Engine: ObservableObject {
                           codec: testing ? "BGRA" : codec,
                           fps: Double(delta) / interval, mbps: Double(bytes) * 8 / interval / 1e6,
                           drops: stats.dropped, errors: stats.errors, client: stats.hasClients,
-                          hardware: stats.hardware, frames: frames, stale: active && now - lastFrame > 6)
+                          frames: frames, stale: active && now - lastFrame > 6)
     }
 
     func shutdown() {

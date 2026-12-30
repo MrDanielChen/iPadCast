@@ -3,6 +3,7 @@
 # ordinary build ad hoc, which would invalidate a camera-enabled app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source Scripts/build-config.sh
 mkdir -p .build
 stage=$(mktemp -d "$PWD/.build/camera.XXXXXX")
 trap 'rm -r "$stage"' EXIT
@@ -44,7 +45,7 @@ base="$extension/Contents"
 ditto "$sourceApp" "$app"
 plutil -replace CFBundleIdentifier -string "$host" "$app/Contents/Info.plist"
 mkdir -p "$base/MacOS" "$base/Resources"
-xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$(uname -m)-apple-macos14.0" \
+xcrun swiftc -swift-version 5 -O -whole-module-optimization -target "$swift_target" \
     Sources/Camera/CameraVideo.swift Sources/CameraExtension/*.swift -o "$base/MacOS/iPadCastCamera"
 cp -R Resources/Camera/*.lproj "$base/Resources/"
 for file in Info.plist App.entitlements Camera.entitlements; do

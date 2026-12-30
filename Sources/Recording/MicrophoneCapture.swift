@@ -45,7 +45,10 @@ final class PCMBridge {
             var sent = false
             var error: NSError?
             let status = converter.convert(to: output, error: &error) { _, state in
-                if sent { state.pointee = .noDataNow; return nil }
+                if sent {
+                    state.pointee = .noDataNow
+                    return nil
+                }
                 state.pointee = .haveData
                 sent = true
                 return input
@@ -93,7 +96,10 @@ final class MicrophoneCapture: NSObject, AVCaptureAudioDataOutputSampleBufferDel
         session.addOutput(output)
         output.setSampleBufferDelegate(self, queue: queue)
         session.startRunning()
-        guard session.isRunning else { stop(); throw TakeError.microphone }
+        guard session.isRunning else {
+            stop()
+            throw TakeError.microphone
+        }
         device = selected
     }
 

@@ -9,17 +9,17 @@ struct ReceiverWelcome: View {
     var showAudio = false
     var openAudio: () -> Void = {}
 
-    private var starting: Bool { engine.status == "Starting receiver" }
+    private var starting: Bool { engine.status == .starting }
 
     var body: some View {
         VStack(spacing: 12) {
             if !engine.pin.isEmpty {
                 pairing
             } else if engine.testing || (engine.active && engine.ready) {
-                if engine.status == "iPad paused mirroring." {
-                    Label(loc(engine.status), systemImage: "pause.circle")
+                if engine.status == .paused {
+                    Label(loc(engine.status.title), systemImage: "pause.circle")
                 } else {
-                    ProgressView().accessibilityLabel(loc(engine.status))
+                    ProgressView().accessibilityLabel(loc(engine.status.title))
                 }
             } else if starting || engine.ready {
                 ready
@@ -120,7 +120,7 @@ struct ReceiverWelcome: View {
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text(loc(engine.status))
+            Text(loc(engine.status.title))
                 .font(.title2.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)

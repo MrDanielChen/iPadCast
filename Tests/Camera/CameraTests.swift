@@ -139,12 +139,6 @@ private final class Preview: CameraDestination {
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
-    let basic = VirtualCamera(frames: nil, extensionID: nil, submitRequest: { _ in preconditionFailure() })
-    basic.check()
-    basic.enable()
-    basic.start()
-    precondition(basic.state == .unavailable)
-
     let target = CameraTarget.virtualCamera4Mac
     let uid = "b9e1c0f2-6a2e-4b7d-9c3a-2f1e7d4a5c6b"
     precondition(target.matches(uid: uid, name: "VirtualCamera4Mac"))

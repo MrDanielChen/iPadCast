@@ -2,6 +2,8 @@ import Foundation
 
 @main struct PresentationTests {
     static func main() {
+        precondition(MeterDisplay.fraction(nil) == 0 && MeterDisplay.fraction(-30) == 0.5)
+        precondition(MeterDisplay.text(-100) == "−∞ dBFS" && MeterDisplay.text(-5.2) == "-5.2 dBFS")
         checkLayout()
         checkControls()
         checkRail()
@@ -20,8 +22,7 @@ import Foundation
             }
         }
         checkLevel()
-        checkRecordingDraft()
-        print("Inspector and rail layout, presentation mode, recording drafts and input validation passed.")
+        print("Inspector and rail layout, presentation mode and level display passed.")
     }
 
     static func checkLayout() {
@@ -39,9 +40,9 @@ import Foundation
             precondition(rail.panelLeading + MirrorLayout.panelRadius == 28)
             precondition(layout.panelLeading == 8)
             precondition(MirrorLayout.railRadius == 28)
-            precondition(rail.pictureInset == 85 && rail.pictureInset > 80)
-            precondition(rail.pictureInset - (rail.panelLeading + 2 * MirrorLayout.railRadius) >= 8)
-            precondition(CGFloat(width) - rail.pictureInset - 8 >= 387)
+            precondition(rail.pictureInset(hasPicture: false) == 85 && rail.pictureInset(hasPicture: false) > 80)
+            precondition(rail.pictureInset(hasPicture: false) - (rail.panelLeading + 2 * MirrorLayout.railRadius) >= 8)
+            precondition(CGFloat(width) - rail.pictureInset(hasPicture: false) - 8 >= 387)
             for mode in [rail, layout] {
                 for active in [false, true] {
                     for full in [false, true] {
@@ -53,26 +54,26 @@ import Foundation
                 }
             }
             precondition(layout.inspectorWidth + MirrorLayout.inset * 2 <= CGFloat(width))
-            precondition(layout.pictureInset >= previousInset)
+            precondition(layout.pictureInset(hasPicture: false) >= previousInset)
             let liveInset = layout.pictureInset(hasPicture: true)
             precondition(liveInset >= layout.inspectorWidth && CGFloat(width) - liveInset - 8 >= 136)
             let panelEnd = layout.overlaysPicture ? layout.inspectorWidth : layout.inspectorWidth + 16
             precondition(liveInset - panelEnd == 8)
             if layout.overlaysPicture {
-                precondition(layout.pictureInset == 0)
+                precondition(layout.pictureInset(hasPicture: false) == 0)
             } else {
-                precondition(CGFloat(width) - layout.pictureInset >= MirrorLayout.minimumWidth)
-                precondition(layout.pictureInset == layout.inspectorWidth + 2 * MirrorLayout.inset)
+                precondition(CGFloat(width) - layout.pictureInset(hasPicture: false) >= MirrorLayout.minimumWidth)
+                precondition(layout.pictureInset(hasPicture: false) == layout.inspectorWidth + 2 * MirrorLayout.inset)
             }
-            previousInset = layout.pictureInset
+            previousInset = layout.pictureInset(hasPicture: false)
         }
         precondition(MirrorLayout(width: 480).statusEdge == 316)
         precondition(MirrorLayout(width: 910).statusEdge == 328)
         precondition(MirrorLayout(width: 1120).statusEdge == 368)
         precondition(MirrorLayout(width: 480).overlaysPicture)
         precondition(MirrorLayout(width: 831).overlaysPicture)
-        precondition(MirrorLayout(width: 832).pictureInset == 352)
-        precondition(MirrorLayout(width: 1060).pictureInset == 377)
+        precondition(MirrorLayout(width: 832).pictureInset(hasPicture: false) == 352)
+        precondition(MirrorLayout(width: 1060).pictureInset(hasPicture: false) == 377)
     }
 
     static func checkControls() {
@@ -155,47 +156,5 @@ import Foundation
             precondition(RailLevel.fraction(mic: Double(i), pad: nil) <
                          RailLevel.fraction(mic: Double(i+1), pad: nil))
         }
-    }
-
-    static func checkRecordingDraft() {
-        var draft = RecordingDraft()
-        precondition(draft.validPort == 4455 && draft.microphone.validOffset == nil)
-        for port in ["", "-1", "0", "65536", "1.5", "port", String(repeating: "9", count: 50)] {
-            draft.port = port
-            precondition(draft.validPort == nil)
-        }
-        for port in [1, 4455, 65535] {
-            draft.port = String(port)
-            precondition(draft.validPort == port)
-        }
-        for offset in ["", "-", "2.5", "-951", "20001", "NaN"] {
-            draft.microphone.offset = offset
-            precondition(draft.microphone.validOffset == nil)
-        }
-        for offset in [-950, -1, 0, 20000] {
-            draft.microphone.offset = String(offset)
-            precondition(draft.microphone.validOffset == offset)
-        }
-
-        let a = UUID(), b = UUID()
-        draft.microphone.updateOffset(input: a, milliseconds: -20)
-        precondition(draft.microphone.validOffset == -20)
-        draft.microphone.expanded = true
-        draft.iPad.updateOffset(input: UUID(), milliseconds: -180)
-        draft.microphone.offset = "83"
-        draft.microphone.updateOffset(input: a, milliseconds: -20)
-        precondition(draft.microphone.validOffset == 83 && draft.microphone.expanded)
-        draft.microphone.updateOffset(input: a, milliseconds: -21)
-        precondition(draft.microphone.validOffset == 83)
-        draft.microphone.updateOffset(input: a, milliseconds: 83)
-        draft.microphone.updateOffset(input: a, milliseconds: 80)
-        precondition(draft.microphone.validOffset == 80)
-        draft.microphone.updateOffset(input: b, milliseconds: -20)
-        precondition(draft.microphone.validOffset == -20)
-        precondition(!draft.microphone.expanded && draft.iPad.validOffset == -180)
-        draft.microphone.updateOffset(input: b, milliseconds: nil)
-        precondition(draft.microphone.validOffset == nil && draft.microphone.offset.isEmpty)
-        draft.microphone.updateOffset(input: b, milliseconds: 0)
-        precondition(draft.microphone.validOffset == 0 && draft.iPad.validOffset == -180)
     }
 }

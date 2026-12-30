@@ -1,5 +1,3 @@
-import Foundation
-
 /// Use the same limits in the editor and when sending a command.
 enum OBSSettings {
     static let defaultPort = 4455

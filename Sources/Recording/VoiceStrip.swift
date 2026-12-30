@@ -112,16 +112,19 @@ final class VoiceStrip {
     private let release = Float(exp(-1.0 / (0.140 * 48_000)))
     private let threshold, exponent, volume: Float
 
+    private static func equalizer(_ settings: VoiceSettings) -> (Biquad, Biquad, Biquad) {
+        (Biquad(.bass, 150, settings.low), Biquad(.presence, 2_200, settings.mid),
+         Biquad(.treble, 5_000, settings.high))
+    }
+
     init(_ settings: VoiceSettings) {
         self.settings = settings
         state = settings.denoise && settings.isolation > 0 ? rnnoise_create(nil) : nil
         cleaner = state == nil ? nil : VoiceNoise(settings)
-        low = Biquad(.bass, 150, settings.low)
-        mid = Biquad(.presence, 2_200, settings.mid)
-        high = Biquad(.treble, 5_000, settings.high)
+        (low, mid, high) = Self.equalizer(settings)
         threshold = settings.amplitude(min(-6, max(-36, settings.threshold)))
         exponent = Float(1 / min(8, max(1, settings.ratio)) - 1)
-        volume = settings.amplitude(min(18, max(-24, settings.gain)))
+        volume = settings.amplitude(RecordingGain.clamp(settings.gain, to: RecordingGain.voice))
     }
 
     deinit { if let state { rnnoise_destroy(state) } }
@@ -136,20 +139,22 @@ final class VoiceStrip {
         if let state { ipadcast_voice_cut(state) }
         cleaner?.cut()
         cut = Biquad(.lowCut, 75, 0)
-        low = Biquad(.bass, 150, settings.low)
-        mid = Biquad(.presence, 2_200, settings.mid)
-        high = Biquad(.treble, 5_000, settings.high)
+        (low, mid, high) = Self.equalizer(settings)
     }
 
     /// The spectral filter and RNNoise each use 10 ms of lookahead from
     /// the existing mix queue. The returned samples still belong to mic.
-    func render(_ mic: [Float], next: [Float], following: [Float]) -> [Float] {
-        precondition(mic.count == Self.frames && next.count == Self.frames && following.count == Self.frames)
+    func render(_ mic: [Float], next: @autoclosure () -> [Float],
+                following: @autoclosure () -> [Float]) -> [Float] {
+        precondition(mic.count == Self.frames)
         var dry = mic
         var output = mic
         var nextExpansion: Float = 1
         var nextBlend: Float = 0
         if let state {
+            let next = next()
+            let following = following()
+            precondition(next.count == Self.frames && following.count == Self.frames)
             func suppress(_ samples: [Float]) -> Float {
                 let pcm = samples.map { min(1, max(-1, $0)) * 32768 }
                 return rnnoise_process_frame(state, &output, pcm)

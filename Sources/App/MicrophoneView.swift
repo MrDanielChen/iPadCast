@@ -96,7 +96,10 @@ struct MicrophoneView: View {
                     let hint = recorder.style == .highFidelity
                         ? loc("Stay quiet for 2 seconds, then use your voice for 5. Only gain adjusts.")
                         : loc("Stay quiet for 2 seconds, then use your voice for 5. Isolation, EQ and compression adjust automatically.")
-                    Button { tested = true; recorder.start(check: .microphone) } label: {
+                    Button {
+                        tested = true
+                        recorder.start(check: .microphone)
+                    } label: {
                         Label(loc("Check & tune"), systemImage: "wand.and.stars")
                     }
                     .accessibilityHint(hint).help(hint)
@@ -262,7 +265,7 @@ private struct VoiceControls: View {
             MicSetting(loc("Voice processing"), "waveform") {
                 VoiceSelector()
             }
-            LevelSlider(title: loc("Gain"), value: $recorder.voice.gain, range: -24...18, labelWidth: 88)
+            LevelSlider(title: loc("Gain"), value: $recorder.voice.gain, range: RecordingGain.voice, labelWidth: 88)
             if compact {
                 SettingsDisclosure(loc("Effects"), expanded: $inspectEffects) {
                     adjustments.padding(.top, 8)

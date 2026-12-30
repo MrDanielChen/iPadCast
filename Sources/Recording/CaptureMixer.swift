@@ -131,7 +131,10 @@ final class CaptureTrack {
                 }
             }
         }
-        guard start + length <= cursor + Self.capacity else { dropped = true; return }
+        guard start + length <= cursor + Self.capacity else {
+            dropped = true
+            return
+        }
         end = start + length
         if start < cursor && cursor > 0 { dropped = true }
         guard start + length > cursor else { return }
@@ -215,12 +218,12 @@ private struct BlockLevels {
         energy += x * x
         peak = max(peak, abs(x))
         // Positive full scale in signed 16-bit PCM is 32767 / 32768.
-        input = max(input, abs(raw) >= 0.99996 ? 1 : abs(Double(raw)))
+        input = max(input, RecordingGain.inputPeak(raw))
     }
     mutating func take() -> SoundLevel? {
         guard count > 0 else { return nil }
         defer { self = BlockLevels() }
-        return SoundLevel([[sqrt(energy / Double(count)), peak, input]])
+        return SoundLevel(magnitude: sqrt(energy / Double(count)), peak: peak, inputPeak: input)
     }
 }
 
@@ -247,17 +250,18 @@ final class CaptureMixer {
     private let resuming: Bool
     private var limiter = MixLimiter()
     private var voiceLimiter = MixLimiter(), padLimiter = MixLimiter()
+    private var meterFrame = 0
     private var micLevel = BlockLevels(), iPadLevel = BlockLevels()
     private(set) var frame = 0
     private(set) var rawMic = [Float]()
     private(set) var rawPad = [Float]()
 
-    init(mic settings: VoiceSettings?, iPadDB: Double?, resuming: Bool = false) {
-        self.resuming = resuming
+    init(mic settings: VoiceSettings?, iPadDB: Double?) {
+        resuming = false
         voice = settings.map(VoiceStrip.init)
         mic = settings == nil ? nil : CaptureTrack(channels: 1)
         iPad = iPadDB == nil ? nil : CaptureTrack(channels: 2)
-        iPadGain = Float(pow(10, min(6, max(-36, iPadDB ?? 0)) / 20))
+        iPadGain = Float(pow(10, RecordingGain.clamp(iPadDB ?? 0, to: RecordingGain.pad) / 20))
     }
 
     // Only the take queue transfers processing state. Allocate new
@@ -276,12 +280,6 @@ final class CaptureMixer {
 
     func resumed() -> CaptureMixer { CaptureMixer(afterPause: self) }
 
-    /// Produce one block of interleaved stereo. Only the final block in a
-    /// segment can be shorter than 10 ms. A missing input contributes silence.
-    func render(until limit: Int = .max) -> [Float] {
-        renderBlock(until: limit, separate: false).mix
-    }
-
     /// drainingPause is true only after the final callback grace period,
     /// when each track’s buffered end is final for this segment.
     func renderBlock(until limit: Int, separate: Bool, drainingPause: Bool = false) -> TakeAudio {
@@ -299,6 +297,8 @@ final class CaptureMixer {
             mic?.smoothPause(&speech, until: limit, resuming: resuming, drainingPause: drainingPause)
             iPad?.smoothPause(&stereo, until: limit, resuming: resuming, drainingPause: drainingPause)
         }
+        let split = separate && !speech.isEmpty && !stereo.isEmpty
+        var pad = split ? [Float](repeating: 0, count: count * 2) : []
         var mix = [Float](repeating: 0, count: count * 2)
         for i in 0..<count {
             let mono = speech.isEmpty ? 0 : speech[i]
@@ -307,6 +307,7 @@ final class CaptureMixer {
                 let index = i * 2 + c
                 let sample = stereo.isEmpty ? 0 : stereo[index] * iPadGain
                 if !stereo.isEmpty { iPadLevel.add(sample, raw: rawPad[index]) }
+                if split { pad[index] = sample }
                 mix[index] = sample + mono
             }
         }
@@ -314,17 +315,19 @@ final class CaptureMixer {
         mic?.advance()
         iPad?.advance()
         frame += count
-        guard separate, !speech.isEmpty, !stereo.isEmpty else { return TakeAudio(mix: mix) }
+        guard split else { return TakeAudio(mix: mix) }
         // An isolated input can exceed full scale even when the two sources
         // cancel in the mix. Keep its protection independent of the other track.
         var vocal = Array(speech.prefix(count))
-        var pad = stereo.prefix(count * 2).map { $0 * iPadGain }
         voiceLimiter.process(&vocal, channels: 1)
         padLimiter.process(&pad)
         return TakeAudio(mix: mix, voice: vocal, iPad: pad)
     }
 
-    func reading() -> CaptureReading {
-        CaptureReading(mic: micLevel.take(), iPad: iPadLevel.take(), dropped: iPad?.dropped == true || mic?.dropped == true)
+    // Drain a final partial 50 ms interval exactly once, even on a short take.
+    func reading(ending: Bool) -> CaptureReading? {
+        guard frame > meterFrame, ending || frame - meterFrame >= 2_400 else { return nil }
+        meterFrame = frame
+        return CaptureReading(mic: micLevel.take(), iPad: iPadLevel.take(), dropped: iPad?.dropped == true || mic?.dropped == true)
     }
 }

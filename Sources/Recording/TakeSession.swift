@@ -23,7 +23,7 @@ struct TakePlan {
         default: return nil
         }
     }
-    var duration: Int? { check.map { ($0 == .microphone ? 7 : 5) * 48_000 } }
+    var duration: Int? { check.map { $0.checkFrames } }
 
     static func freeSpace(_ url: URL) -> Int64? {
         let keys: Set<URLResourceKey> = [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey]
@@ -100,7 +100,6 @@ final class TakeSession: @unchecked Sendable {
     private var videoStats = VideoTiming()
     private let cadence: VideoCadence
     private var segmentBase = 0
-    private var meterFrame = 0
     private var paused = false
     private var stopping = false
     private var completed = false
@@ -271,7 +270,6 @@ final class TakeSession: @unchecked Sendable {
                 self.origin = self.now
                 self.markerClock.start(at: self.origin, base: self.segmentBase)
                 self.lastMic = self.origin
-                self.meterFrame = 0
                 self.paused = false
                 self.sequence = nil
                 self.lastVideoTick = nil
@@ -301,7 +299,10 @@ final class TakeSession: @unchecked Sendable {
         if stop {
             stopping = true
             notify(.finishing)
-            if paused { finish(); return }
+            if paused {
+                finish()
+                return
+            }
         }
         if cut == nil {
             // Give queued input callbacks their full drain window even when
@@ -389,23 +390,7 @@ final class TakeSession: @unchecked Sendable {
                 pendingAudio = nil
                 recovery?.remember(block)
             }
-            let count = block.frames
-            if plan.mode == .checkMic { result.rawMic.append(contentsOf: mixer.rawMic.prefix(count)) }
-            program?.add(block.mix)
-            try micFile?.write(mixer.rawMic, frames: count)
-            try padFile?.write(mixer.rawPad, frames: count)
-            if mixer.frame - meterFrame >= 2_400 {
-                let reading = mixer.reading()
-                if (reading.mic?.peak ?? -100) >= -55 { micHeard = true }
-                if (reading.iPad?.peak ?? -100) >= -55 { padHeard = true }
-                let t = Double(mixer.frame - 1) / 48_000
-                if let level = plan.mode == .checkMic ? reading.mic : reading.iPad {
-                    check?.receive(level, at: t)
-                }
-                meterFrame = mixer.frame
-                let seconds = Double(segmentBase + limit) / 48_000
-                notify(.progress(TakeProgress(seconds: seconds, reading: reading, capacity: capacity)))
-            }
+            try commitAudio(block, limit: limit, closing: closing)
         }
         if closing, pendingAudio == nil, mixer.frame >= limit {
             segmentBase += limit
@@ -416,6 +401,24 @@ final class TakeSession: @unchecked Sendable {
                 if plan.iPadDB != nil { feed.listen(nil) }
                 notify(.paused(true))
             }
+        }
+    }
+
+    private func commitAudio(_ block: TakeAudio, limit: Int, closing: Bool) throws {
+        let count = block.frames
+        if plan.mode == .checkMic { result.rawMic.append(contentsOf: mixer.rawMic.prefix(count)) }
+        program?.add(block.mix)
+        try micFile?.write(mixer.rawMic, frames: count)
+        try padFile?.write(mixer.rawPad, frames: count)
+        if let reading = mixer.reading(ending: closing && mixer.frame == limit) {
+            if (reading.mic?.peak ?? -100) >= -55 { micHeard = true }
+            if (reading.iPad?.peak ?? -100) >= -55 { padHeard = true }
+            let t = Double(mixer.frame - 1) / 48_000
+            if let level = plan.mode == .checkMic ? reading.mic : reading.iPad {
+                check?.receive(level, at: t)
+            }
+            let seconds = Double(segmentBase + limit) / 48_000
+            notify(.progress(TakeProgress(seconds: seconds, reading: reading, capacity: capacity)))
         }
     }
 

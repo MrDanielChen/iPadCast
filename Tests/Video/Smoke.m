@@ -4,10 +4,7 @@
 #import <sys/resource.h>
 #import "Video.h"
 
-@interface SyphonServerDirectory : NSObject
-+ (instancetype)sharedDirectory;
-- (NSArray *)serversMatchingName:(NSString *)name appName:(NSString *)appName;
-@end
+#import "SyphonDirectory.h"
 
 @interface SyphonMetalClient : NSObject
 - (instancetype)initWithServerDescription:(NSDictionary *)description device:(id<MTLDevice>)device

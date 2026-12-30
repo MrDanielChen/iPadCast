@@ -33,7 +33,10 @@ struct SidebarWindowGround: NSViewRepresentable {
 
         private func updateBacking() {
             guard let window else { return }
-            guard transparent else { restore(); return }
+            guard transparent else {
+                restore()
+                return
+            }
             if previous == nil {
                 previous = (window.isOpaque, window.backgroundColor, window.titlebarAppearsTransparent,
                             window.titlebarSeparatorStyle, window.hasShadow)
@@ -137,50 +140,22 @@ struct LiquidBackdrop<S: Shape>: View {
 /// Specular reflection follows the pointer only along the edge. There is
 /// no animation clock or hit-testing overlay on the recording controls.
 struct InspectorSurface: ViewModifier {
-    var docked: Bool
     var rail: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.displayScale) private var scale
     @State private var light: CGPoint?
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if docked {
-            // The video and toolbar own their edges. A clipped four-point
-            // stroke here used to look like an extra two-point step at the join.
-            content.clipped()
-                .background { LiquidBackdrop(shape: Rectangle(), panel: true) }
-                .overlay(alignment: .leading) {
-                    Color.primary.opacity(contrast == .increased ? 0.7 : 0.19)
-                        .frame(width: 1 / max(1, scale))
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
-                .overlay {
-                    if contrast != .increased {
-                        let rim = DockedRim()
-                        ZStack {
-                            rim.stroke(.white.opacity(scheme == .dark ? 0.32 : 0.62), lineWidth: 1.5)
-                            if let light, !reduceMotion {
-                                rim.stroke(.white.opacity(0.92), lineWidth: 4)
-                                    .mask { Circle().frame(width: 94, height: 94).blur(radius: 13).position(light) }
-                            }
-                        }
-                        .clipped().allowsHitTesting(false).accessibilityHidden(true)
-                    }
-                }
-                .onContinuousHover(perform: followLight)
-        } else {
-            // Preserve the same material, reflection and clipping layer as the
-            // panel changes width. Changing the view type here recreated the
-            // scroll view and backdrop mid-gesture.
-            let radius = MirrorLayout.panelRadius
-            let top = rail ? MirrorLayout.railRadius : radius
-            let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: radius,
-                                               bottomTrailingRadius: radius, topTrailingRadius: top,
-                                               style: .continuous)
-            surface(content, in: shape)
-        }
+    func body(content: Content) -> some View {
+        // Preserve the same material, reflection and clipping layer as the
+        // panel changes width. Changing the view type here recreated the
+        // scroll view and backdrop mid-gesture.
+        let radius = MirrorLayout.panelRadius
+        let top = rail ? MirrorLayout.railRadius : radius
+        let shape = UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: radius,
+                                           bottomTrailingRadius: radius, topTrailingRadius: top,
+                                           style: .continuous)
+        return surface(content, in: shape)
     }
 
     private func surface<S: Shape>(_ content: Content, in shape: S) -> some View {
@@ -225,16 +200,6 @@ struct InspectorSurface: ViewModifier {
             if next != light { light = next }
         default:
             if light != nil { light = nil }
-        }
-    }
-}
-
-private struct DockedRim: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { path in
-            path.move(to: CGPoint(x: rect.maxX, y: rect.minY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
         }
     }
 }

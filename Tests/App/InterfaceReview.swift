@@ -49,14 +49,14 @@ final class Engine: ObservableObject {
         var playbackDB: Double? { reads += 1; return sample }
     }
     let audio = Monitor()
-    let camera = VirtualCamera(frames: nil)
+    let camera = VirtualCamera(frames: CameraFrames(), extensionID: nil, probe: { false })
     var canSharePicture: Bool {
-        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != "iPad paused mirroring."))
+        metrics.frames > 0 && (testing || (active && ready && pin.isEmpty && status != .paused))
     }
     var name = macName()
     var options = Options(customName: macName())
     var link: Link? = Link(name: "USB", index: 1, wifi: false, address: Data())
-    var status = "Ready to mirror"
+    var status = ReceiverStatus.message("Ready to mirror")
     var ready = true
     @Published var pin = ""
     var pairingWait = 0
@@ -68,7 +68,6 @@ final class Engine: ObservableObject {
     var videoAvailable = true
     var canShowTestCard: Bool { !active && pin.isEmpty }
     var muted = false
-    var recordingBuffer = false
 
     func toggle() { enabled.toggle() }
     func toggleTest() { testing.toggle() }
@@ -294,10 +293,10 @@ struct InterfaceReview {
         engine.name = "Classroom 3 — Projector for the afternoon session"
         try await render("long-name", 480, 354, ReceiverWelcome())
         engine.name = macName()
-        engine.status = "Starting receiver"
+        engine.status = .starting
         engine.ready = false
         try await render("loading", 480, 354, ReceiverWelcome())
-        engine.status = "Ready to mirror"
+        engine.status = .message("Ready to mirror")
         engine.ready = true
         for locale in ["en", "zh-HK", "zh-Hans"] {
             language.choice = locale
@@ -364,11 +363,11 @@ struct InterfaceReview {
         engine.pairingWait = 0
         engine.ready = false
         engine.enabled = false
-        engine.status = "Receiver off"
+        engine.status = .message("Receiver off")
         try await render("off", 480, 354, ReceiverWelcome())
         engine.enabled = true
         engine.ready = true
-        engine.status = "Ready to mirror"
+        engine.status = .message("Ready to mirror")
         // Synthetic stream data for width and truncation checks only.
         engine.active = true
         engine.metrics = Metrics(pictureSize: CGSize(width: 2560, height: 1440), codec: "HEVC",
@@ -555,9 +554,9 @@ struct InterfaceReview {
         engine.metrics.stale = true
         precondition(!offered())
         engine.metrics.stale = false
-        engine.status = "iPad paused mirroring."
+        engine.status = .paused
         precondition(!offered())
-        engine.status = "Ready to mirror"
+        engine.status = .message("Ready to mirror")
         local.movie = false
         engine.active = false
         local.includePad = false

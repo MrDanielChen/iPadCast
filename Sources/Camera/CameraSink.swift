@@ -36,7 +36,7 @@ final class CameraSink: CameraDestination {
     private var stream = CMIOStreamID(0)
     private var buffers: CMSimpleQueue?
 
-    init(target: CameraTarget = .embedded) { self.target = target }
+    init(target: CameraTarget) { self.target = target }
 
     private func address(_ selector: CMIOObjectPropertySelector) -> CMIOObjectPropertyAddress {
         CMIOObjectPropertyAddress(mSelector: selector, mScope: CMIOObjectPropertyScope(kCMIOObjectPropertyScopeGlobal),

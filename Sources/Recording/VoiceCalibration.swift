@@ -1,6 +1,6 @@
 import Foundation
 
-enum VoiceStyle: String, Codable {
+enum VoiceStyle: String {
     case balanced, highFidelity
 
     var preset: VoiceSettings { self == .highFidelity ? .highFidelity : VoiceSettings() }
@@ -29,7 +29,7 @@ enum VoiceStyle: String, Codable {
         case .balanced: return Self.savedEffects(in: defaults) ?? preset
         case .highFidelity:
             var result = preset
-            result.gain = min(18, max(-24, defaults.double(forKey: "localFidelityGain")))
+            result.gain = RecordingGain.clamp(defaults.double(forKey: "localFidelityGain"), to: RecordingGain.voice)
             return result
         }
     }
@@ -71,12 +71,12 @@ struct VoiceCalibration {
             var body = Biquad(.lowCut, 250, 0)
             var clarity = Biquad(.lowCut, 2_000, 0)
             for start in stride(from: 0, through: samples.count - 2_400, by: 2_400) {
-                let speech = start >= 105_600 // allow for the change of prompt
+                let speech = start >= SoundSource.microphone.roomFrames + 9_600 // 0.2 s to change prompts
                 var energy = 0.0, maxOut = 0.0, maxIn = 0.0
                 for i in start..<(start + 2_400) {
                     let sample = Double(samples[i])
                     energy += sample * sample
-                    maxIn = max(maxIn, abs(raw[i]) >= 0.99996 ? 1 : abs(Double(raw[i])))
+                    maxIn = max(maxIn, RecordingGain.inputPeak(raw[i]))
                     maxOut = max(maxOut, abs(sample))
                     if speech {
                         let high = body.step(sample)
@@ -89,7 +89,7 @@ struct VoiceCalibration {
                 let amplitude = sqrt(energy / 2_400)
                 if speech { rms.append(db(amplitude)) }
                 peak = max(peak, maxOut)
-                if let level = SoundLevel([[amplitude, maxOut, maxIn]]) {
+                if let level = SoundLevel(magnitude: amplitude, peak: maxOut, inputPeak: maxIn) {
                     check.receive(level, at: Double(start + 1_200) / 48_000)
                 }
             }
@@ -137,7 +137,7 @@ struct VoiceCalibration {
     /// version's RMS over the voiced interval. Never boost either clip.
     static func match(_ samples: [Float], to other: [Float]) -> [Float] {
         func energy(_ signal: [Float]) -> Double {
-            signal.dropFirst(96_000).reduce(0.0) { $0 + Double($1) * Double($1) }
+            signal.dropFirst(SoundSource.microphone.roomFrames).reduce(0.0) { $0 + Double($1) * Double($1) }
         }
         let current = energy(samples)
         let reference = energy(other)
@@ -152,7 +152,7 @@ struct VoiceCalibration {
         func unchanged() -> Self {
             Self(settings: existing, output: samples, report: report, adjusted: false)
         }
-        guard samples.count == 7 * 48_000, let room = report.roomLevel,
+        guard samples.count == SoundSource.microphone.checkFrames, let room = report.roomLevel,
               original.voicePower > 0, original.level(0.8) >= -48 else { return unchanged() }
         switch report.advice {
         case .reduceInput, .noMeter, .noSignal, .tooBrief, .noisyRoom: return unchanged()

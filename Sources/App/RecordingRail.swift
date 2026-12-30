@@ -87,9 +87,9 @@ struct RecordingRail<Status: View, Action: View, Stream: View>: View {
         .disabled(recorder.state == .pausing)
         if compact {
             Menu {
-                Button(loc("Mark Example"), systemImage: OBSMarkKind.example.symbol) { mark(.example) }
-                Button(loc("Mark Retake"), systemImage: OBSMarkKind.retake.symbol) { mark(.retake) }
-                Button(loc("Mark Slip"), systemImage: OBSMarkKind.mistake.symbol) { mark(.mistake) }
+                ForEach(MarkerKind.allCases, id: \.self) { kind in
+                    Button(kind.label(loc), systemImage: kind.symbol) { mark(kind) }
+                }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "bookmark")
@@ -102,16 +102,14 @@ struct RecordingRail<Status: View, Action: View, Stream: View>: View {
             .accessibilityLabel(loc("Markers")).accessibilityValue(String(markerCount))
             .help(markerHelp).disabled(paused)
         } else {
-            Group {
-                RailButton(loc("Mark Example"), OBSMarkKind.example.symbol, hint: "⌥⌘1") { mark(.example) }
-                RailButton(loc("Mark Retake"), OBSMarkKind.retake.symbol, hint: "⌥⌘2") { mark(.retake) }
-                RailButton(loc("Mark Slip"), OBSMarkKind.mistake.symbol, hint: "⌥⌘3") { mark(.mistake) }
+            ForEach(MarkerKind.allCases, id: \.self) { kind in
+                RailButton(kind.label(loc), kind.symbol, hint: kind.shortcut) { mark(kind) }
             }
             .disabled(paused)
         }
     }
 
-    private func mark(_ kind: OBSMarkKind) {
+    private func mark(_ kind: MarkerKind) {
         if recorder.recording { recorder.mark(kind) }
         else if timer.active { timer.mark(kind) }
     }
@@ -198,7 +196,7 @@ struct RecordingWaterline: View {
                                            pad: recorder.includePad ? recorder.iPad.db : nil,
                                            paused: recorder.paused)
             WaterSurface(level: level)
-        } else if engine.active && !engine.testing && !engine.muted && engine.status != "iPad paused mirroring." {
+        } else if engine.active && !engine.testing && !engine.muted && engine.status != .paused {
             // Restrict the monitor reader to a visible, connected rail.
             TimelineView(.periodic(from: .now, by: 1.0 / 15)) { _ in
                 WaterSurface(level: RailLevel.fraction(mic: nil, pad: engine.audio.playbackDB))

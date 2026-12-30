@@ -8,7 +8,6 @@ enum TakeError: Error {
 /// Original tracks for editors are opt-in, unprocessed and frame-aligned
 /// with the mix. The mic is mono, preserving stereo for the iPad.
 final class WaveTrack {
-    let url: URL
     private let channels: Int
     private let file: AVAudioFile
     private let buffer: AVAudioPCMBuffer
@@ -21,7 +20,6 @@ final class WaveTrack {
 
     init(url: URL, channels: Int) throws {
         guard !FileManager.default.fileExists(atPath: url.path) else { throw TakeError.saving }
-        self.url = url
         self.channels = channels
         file = try AVAudioFile(forWriting: url, settings: Self.format(channels),
                                commonFormat: .pcmFormatFloat32, interleaved: true)
@@ -237,7 +235,10 @@ final class TakeWriter {
         } else if let movie {
             while nextTrack < audio.count {
                 #if CAPTURE_TEST
-                if deferAudioTrack == nextTrack { deferAudioTrack = nil; return false }
+                if deferAudioTrack == nextTrack {
+                    deferAudioTrack = nil
+                    return false
+                }
                 #endif
                 let track = audio[nextTrack]
                 guard try append(block[keyPath: track.samples], count: block.frames, to: track, movie: movie)
@@ -283,8 +284,14 @@ final class TakeWriter {
 
     func finish(_ completion: @escaping (Result<URL, Error>) -> Void) {
         wave = nil // Close the WAV and patch its header before opening it for verification.
-        guard let movie else { completion(.success(url)); return }
-        guard movie.status == .writing else { completion(.failure(movie.error ?? TakeError.saving)); return }
+        guard let movie else {
+            completion(.success(url))
+            return
+        }
+        guard movie.status == .writing else {
+            completion(.failure(movie.error ?? TakeError.saving))
+            return
+        }
         movie.endSession(atSourceTime: CMTime(value: Int64(frames), timescale: 48_000))
         for track in audio { track.input.markAsFinished() }
         video?.markAsFinished()

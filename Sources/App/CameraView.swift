@@ -99,8 +99,6 @@ struct CameraView: View {
 
     @ViewBuilder private var status: some View {
         switch camera.state {
-        case .unavailable:
-            Text(loc("This build doesn’t include the signed camera extension. Install a camera-enabled build to use this feature."))
         case .setup:
             if helperInstalled {
                 VStack(alignment: .leading, spacing: 8) {

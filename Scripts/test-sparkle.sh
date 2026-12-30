@@ -2,11 +2,12 @@
 # Opt-in native install and relaunch check. Requires a logged-in macOS session.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source Scripts/build-config.sh
 umask 077
 [[ -x .build/sparkle/bin/generate_appcast ]] || Scripts/build-sparkle.sh
 stage=$(mktemp -d "$PWD/.build/sparkle-smoke.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
-xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
+xcrun swiftc -swift-version 5 -target "$swift_target" \
     -F .build/sparkle -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     Sources/App/{SparkleUpdate,UpdateSession,UpdateChecker}.swift Tests/App/SparkleSmoke.swift -o "$stage/SparkleSmoke"
 

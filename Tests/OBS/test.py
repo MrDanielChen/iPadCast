@@ -207,7 +207,8 @@ class Mock:
 async def main():
     with tempfile.TemporaryDirectory() as tmp:
         exe = pathlib.Path(tmp) / "integration"
-        subprocess.run(["swiftc", "-swift-version", "5", *sorted((ROOT / "Sources/OBS").glob("*.swift")),
+        subprocess.run(["swiftc", "-swift-version", "5", *sorted((ROOT / "Tests/OBS/Support").glob("*.swift")),
+                        ROOT / "Sources/Recording/RecordingMarker.swift", ROOT / "Sources/Recording/SoundCheck.swift",
                         ROOT / "Tests/OBS/Integration.swift", "-o", exe], check=True)
         mock = Mock()
         app = web.Application()

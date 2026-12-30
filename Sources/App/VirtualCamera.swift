@@ -7,7 +7,7 @@ import SystemExtensions
 @MainActor
 final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemExtensionRequestDelegate {
     enum State {
-        case unavailable, setup, checking, disabled, enabling, approval, removing, reboot, ready, starting, live
+        case setup, checking, disabled, enabling, approval, removing, reboot, ready, starting, live
         var sharing: Bool { self == .starting || self == .live }
     }
 
@@ -24,14 +24,14 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     @Published private(set) var failure: String?
     private var request: OSSystemExtensionRequest?
     private var generation = 0
-    private let frames: CameraFrames?
+    private let frames: CameraFrames
     private let writer: CameraWriter
     private let extensionID: String?
     var external: Bool { extensionID == nil }
     private let probe: @Sendable () -> Bool
     private let submitRequest: (OSSystemExtensionRequest) -> Void
 
-    init(frames: CameraFrames?, writer: CameraWriter? = nil, extensionID: String? = VirtualCamera.identifier,
+    init(frames: CameraFrames, writer: CameraWriter? = nil, extensionID: String? = VirtualCamera.identifier,
          probe: @escaping @Sendable () -> Bool = { CameraSink(target: .virtualCamera4Mac).destination() != nil },
          submitRequest: @escaping (OSSystemExtensionRequest) -> Void = { OSSystemExtensionManager.shared.submitRequest($0) }) {
         let target: CameraTarget = extensionID == nil ? .virtualCamera4Mac : .embedded
@@ -40,7 +40,7 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
         self.extensionID = extensionID
         self.submitRequest = submitRequest
         self.frames = frames
-        state = frames == nil ? .unavailable : extensionID == nil ? .setup : .disabled
+        state = extensionID == nil ? .setup : .disabled
         super.init()
     }
 
@@ -119,7 +119,7 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
     }
 
     func start() {
-        guard state == .ready, let frames, frames.read() != nil else { return }
+        guard state == .ready, frames.read() != nil else { return }
         failure = nil
         state = .starting
         generation += 1
@@ -147,6 +147,6 @@ final class VirtualCamera: NSObject, ObservableObject, @preconcurrency OSSystemE
 
     func sourceEnded() {
         stop()
-        frames?.set(nil)
+        frames.set(nil)
     }
 }

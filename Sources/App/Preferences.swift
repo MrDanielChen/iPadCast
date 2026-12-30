@@ -208,7 +208,7 @@ struct Preferences: View {
         case .checking:
             ProgressView().controlSize(.small).accessibilityHidden(true)
         case .available(let release):
-            if release.hasArchive && !updates.cameraEnabled {
+            if updates.standardRelease != nil {
                 switch updates.transfer {
                 case .idle, .failed:
                     if !updates.installation.running {

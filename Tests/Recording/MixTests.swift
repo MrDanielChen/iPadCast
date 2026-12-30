@@ -1,12 +1,19 @@
 import Foundation
 
+private extension CaptureMixer {
+    func render(until limit: Int = .max) -> [Float] {
+        renderBlock(until: limit, separate: false).mix
+    }
+}
+
 @main enum MixTests {
     static func main() throws {
         var bypass = VoiceSettings()
         bypass.bypass()
         let tone: [Float] = (0..<480).map { 0.5 * sin(Float($0) * .pi / 24) }
         let dry = VoiceStrip(bypass)
-        precondition(dry.render(tone, next: tone, following: tone) == tone)
+        func unexpectedLookahead() -> [Float] { fatalError("Bypass fetched future samples") }
+        precondition(dry.render(tone, next: unexpectedLookahead(), following: unexpectedLookahead()) == tone)
 
         func rms(_ x: [Float]) -> Double {
             sqrt(x.reduce(0.0) { $0 + Double($1 * $1) } / Double(x.count))
@@ -53,13 +60,26 @@ import Foundation
         for i in 0..<480 { precondition(a[2*i] == tone[i] && a[2*i+1] == tone[i]) }
         let b = mixer.render()
         precondition(b[0] == 0.1 && b[1] == -0.1)
-        let meter = mixer.reading()
+        precondition(mixer.reading(ending: false) == nil)
+        let meter = mixer.reading(ending: true)!
+        precondition(mixer.reading(ending: true) == nil)
         precondition(meter.mic!.peak > -7 && abs(meter.iPad!.peak + 20) < 0.1)
         mixer.mic?.add(Array(repeating: 2, count: 480), at: 0.02)
         let limited = mixer.render()
         precondition(limited.max()! < 0.795 && limited.min()! > 0.79)
-        precondition(mixer.reading().mic!.inputPeak! >= 0)
+        precondition(mixer.reading(ending: true)!.mic!.inputPeak! >= 0)
         precondition(mixer.render(until: 1500).count == 120)
+
+        let short = CaptureMixer(mic: bypass, iPadDB: nil)
+        for _ in 0..<5 { _ = short.render() }
+        precondition(short.reading(ending: false)?.mic?.peak == -100)
+        short.mic?.add(tone + tone, at: 0.05)
+        for _ in 0..<2 { _ = short.render() }
+        precondition(short.reading(ending: false) == nil)
+        precondition(short.reading(ending: true)!.mic!.peak > -7)
+        let resumed = short.resumed()
+        _ = resumed.render()
+        precondition(resumed.reading(ending: true)?.mic?.peak == -100)
 
         let track = CaptureTrack(channels: 1)
         for packet in 0..<500 where packet != 20 {
@@ -153,7 +173,8 @@ import Foundation
                 var pad = [Float]()
                 for i in padDelay..<length { pad += [signal(i, 997), signal(i, 1_499)] }
                 for (resume, pause) in [(false, true), (true, false), (true, true), (false, false)] {
-                    let mixer = CaptureMixer(mic: .highFidelity, iPadDB: 0, resuming: resume)
+                    let initial = CaptureMixer(mic: .highFidelity, iPadDB: 0)
+                    let mixer = resume ? initial.resumed() : initial
                     mixer.mic?.add(mic, at: 0)
                     mixer.iPad?.add(pad, at: Double(padDelay) / 48_000)
                     while mixer.frame < length {

@@ -77,9 +77,10 @@ final class VoiceNoise {
     /// disjoint windows tolerates taps and an early start to the phrase.
     /// Only power estimates survive calibration, never phase or PCM.
     static func reference(_ samples: [Float]) -> [Float]? {
-        guard samples.count >= 96_000, let analysis = VoiceNoise(VoiceSettings()) else { return nil }
+        let room = SoundSource.microphone.roomFrames
+        guard samples.count >= room, let analysis = VoiceNoise(VoiceSettings()) else { return nil }
         var windows = [[Float]]()
-        for i in stride(from: 9_600, to: 81_600, by: 2 * hop) {
+        for i in stride(from: 9_600, to: room - 14_400, by: 2 * hop) {
             analysis.analyze(Array(samples[i..<(i + hop)]), Array(samples[(i + hop)..<(i + 2 * hop)]))
             windows.append(analysis.power)
         }

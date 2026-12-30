@@ -8,27 +8,23 @@ or real OBS session is used.
 
 import asyncio
 from pathlib import Path
-import platform
 import plistlib
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCES = ROOT / "Sources"
 OUTPUT = ROOT / ".build/interface-review"
 
 
 async def review():
     # Compile the actual SwiftUI views with the receiver fixture in InterfaceReview.
     # The production app target never links these fixtures.
-    sources = [f for f in sorted((SOURCES / "App").glob("*.swift"))
-               if f.name not in {"App.swift", "Engine.swift", "Pairing.swift"}]
-    sources.extend(SOURCES / "OBS" / name for name in ("OBSMarker.swift", "SoundCheck.swift"))
-    for name in ("Audio", "Recording", "Camera"):
-        sources.extend(sorted((SOURCES / name).glob("*.swift")))
+    config = subprocess.check_output(["bash", "Scripts/build-config.sh"], cwd=ROOT, text=True)
+    target, *paths = config.splitlines()
+    fixtures = {"Sources/App/App.swift", "Sources/App/Engine.swift", "Sources/App/Pairing.swift"}
+    sources = [ROOT / path for path in paths if path not in fixtures]
     voice = ROOT / ".build/voice"
-    if not (voice / "libVoice.a").exists() or "ipadcast_voice_cut" not in (voice / "include/rnnoise.h").read_text():
-        subprocess.run([ROOT / "Scripts/build-denoiser.sh"], check=True)
+    subprocess.run([ROOT / "Scripts/build-denoiser.sh"], check=True)
     sparkle = ROOT / ".build/sparkle"
     subprocess.run([ROOT / "Scripts/build-sparkle.sh"], check=True)
     with tempfile.TemporaryDirectory() as tmp:
@@ -46,7 +42,7 @@ async def review():
             "NSPrincipalClass": "NSApplication",
         }))
         subprocess.run(["xcrun", "swiftc", "-swift-version", "5", "-D", "INTERFACE_REVIEW", "-D", "CAPTURE_TEST",
-                        "-target", f"{platform.machine()}-apple-macos14.0",
+                        "-target", target,
                         "-F", sparkle, "-framework", "Sparkle",
                         "-Xlinker", "-rpath", "-Xlinker", sparkle, "-import-objc-header",
                         voice / "include/rnnoise.h", *sources, voice / "libVoice.a",

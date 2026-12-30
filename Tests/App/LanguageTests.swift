@@ -30,6 +30,15 @@ import Foundation
                 if !key.contains("\\("), rows[key] == nil { missing.insert(key) }
             }
         }
+        // Receiver errors are also translation keys, passed across the C callback.
+        let receiver = root.appendingPathComponent("Sources/Receiver/Receiver.c")
+        let code = try String(contentsOf: receiver, encoding: .utf8)
+        for line in code.split(separator: "\n") where line.contains("return failure(") || line.contains("notify(LC_ERROR,") {
+            let pieces = line.components(separatedBy: "\"")
+            for index in stride(from: 1, to: pieces.count, by: 2) where rows[pieces[index]] == nil {
+                missing.insert(pieces[index])
+            }
+        }
         precondition(missing.isEmpty, "Missing translations: \(missing.sorted())")
 
         let suite = "iPadCast.LanguageTests.\(UUID().uuidString)"
@@ -62,24 +71,21 @@ import Foundation
             precondition(star != issues && !star.hasSuffix("…") && !issues.hasSuffix("…"))
             func expected(_ key: String) -> String { rows[key]![index] }
             let example = expected("Example {}").replacingOccurrences(of: "{}", with: "17")
-            let retry = expected("Retrying in {}s").replacingOccurrences(of: "{}", with: "15")
-            precondition(loc("Example 17 · CSV saved") == example + " · " + expected("CSV saved"))
-            precondition(loc("Slip · CSV only · OBS rejected the chapter") ==
-                         [expected("Slip"), expected("CSV only"), expected("OBS rejected the chapter")].joined(separator: " · "))
-            precondition(loc("OBS timed out · Retrying in 15s") == expected("OBS timed out") + " · " + retry)
+            precondition(loc("Example 17") == example)
             for message in ["Recording switched to a new file. Check for a gap after saving.",
                             "Recording continued in a new file. Check for a gap.",
                             "Recording failed. Check the recording folder."] {
-                let detail = " · AVFoundation -11800 (OSStatus -16364)"
-                precondition(loc(message + detail) == expected(message) + detail)
+                precondition(loc(message) == expected(message))
             }
+            let diagnostic = "AVFoundation · Slip · Retake"
+            precondition(loc(diagnostic) == diagnostic)
             precondition(loc("Example external") == "Example external" && loc("HEVC") == "HEVC")
         }
         loc.choice = "auto"
         precondition(loc.locale.identifier == "en")
         defaults.set("unavailable", forKey: "language")
         let fallback = Language(defaults: defaults, translationURL: nil, preferredLanguages: ["zh-HK"])
-        precondition(fallback.choice == "auto" && fallback("Settings") == "Settings")
+        precondition(fallback.choice == "auto" && fallback("iPadCast Settings") == "iPadCast Settings")
         print("Language tests passed. \(rows.count) strings checked across 3 languages.")
     }
 }

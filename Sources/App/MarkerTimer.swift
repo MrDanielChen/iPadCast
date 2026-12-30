@@ -6,32 +6,28 @@ import Combine
     @Published private(set) var active = false
     @Published private(set) var paused = false
     @Published private(set) var elapsed = 0.0
-    @Published private(set) var markers: [OBSMarker] = []
-    @Published private(set) var markerFile: URL?
-    @Published private(set) var writeFailed = false
+    @Published private var log: MarkerLog
+    var markers: [RecordingMarker] { log.markers }
+    var markerFile: URL? { log.file }
+    var writeFailed: Bool { log.writeFailed }
 
     private let directory: URL
     private let now: () -> TimeInterval
     private var origin = 0.0
-    private var examples = 0
     private var ticker: Task<Void, Never>?
 
-    init(directory: URL = OBSMarker.defaultDirectory,
+    init(directory: URL = RecordingMarker.defaultDirectory,
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        log = MarkerLog(directory: directory)
         self.directory = directory
         self.now = now
     }
 
-    var time: String {
-        let seconds = Int(elapsed)
-        return String(format: "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
-    }
+    var time: String { RecordingMarker.clock(Int(elapsed)) }
 
     func start() {
         guard !active, !writeFailed else { return }
-        markers = []
-        markerFile = nil
-        examples = 0
+        log = MarkerLog(directory: directory)
         elapsed = 0
         active = true
         resume()
@@ -40,7 +36,10 @@ import Combine
     func togglePause() {
         guard active else { return }
         if paused { resume() }
-        else { freeze(); paused = true }
+        else {
+            freeze()
+            paused = true
+        }
     }
 
     private func resume() {
@@ -71,25 +70,13 @@ import Combine
         if writeFailed { save() }
     }
 
-    func mark(_ kind: OBSMarkKind) {
+    func mark(_ kind: MarkerKind) {
         guard active, !paused else { return }
-        let title: String
-        switch kind {
-        case .example: examples += 1; title = "Example \(examples)"
-        case .retake: title = "Retake"
-        case .mistake: title = "Slip"
-        }
-        markers.append(OBSMarker(title: title, seconds: position, source: "Local"))
+        log.append(kind, seconds: position, source: "Local")
         save()
     }
 
-    func save() {
-        guard !markers.isEmpty else { return }
-        do {
-            markerFile = try OBSMarker.save(markers, in: directory, file: markerFile)
-            writeFailed = false
-        } catch { writeFailed = true }
-    }
+    func save() { log.save() }
 
     deinit { ticker?.cancel() }
 }

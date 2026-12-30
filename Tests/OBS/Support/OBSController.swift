@@ -20,7 +20,7 @@ final class OBSController: ObservableObject {
     let iPadAudio = OBSAudioInput(.iPad)
     private var audioInputs: [OBSAudioInput] { [microphone, iPadAudio] }
     private var wantsMeter: Bool { audioInputs.contains { !$0.name.isEmpty } }
-    @Published private(set) var markers: [OBSMarker] = []
+    @Published private(set) var markers: [RecordingMarker] = []
     @Published private(set) var markerFile: URL?
     @Published private(set) var message = ""
     @Published private(set) var busy = false
@@ -43,7 +43,7 @@ final class OBSController: ObservableObject {
     private var fallback = false
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
-    init(markerDirectory: URL = OBSMarker.defaultDirectory) {
+    init(markerDirectory: URL = RecordingMarker.defaultDirectory) {
         self.markerDirectory = markerDirectory
     }
 
@@ -145,23 +145,16 @@ final class OBSController: ObservableObject {
         message = ""
     }
 
-    func mark(_ kind: OBSMarkKind) {
+    func mark(_ kind: MarkerKind) {
         guard active else { message = "Start a recording or timer first"; return }
         guard !paused else { message = "Resume recording to mark"; return }
-        let title: String
-        switch kind {
-        case .example:
-            exampleNumber += 1
-            title = "Example \(exampleNumber)"
-        case .retake: title = "Retake"
-        case .mistake: title = "Slip"
-        }
-        let marker = OBSMarker(title: title, seconds: max(0, now - started),
-                               source: recording ? "OBS" : (fallback ? "Estimated" : "Local"))
+        let marker = RecordingMarker(kind, seconds: max(0, now - started),
+                                     source: recording ? "OBS" : (fallback ? "Estimated" : "Local"),
+                                     examples: &exampleNumber)
         markers.append(marker)
         let saved: Bool
         do {
-            markerFile = try OBSMarker.save(markers, in: markerDirectory, file: markerFile)
+            markerFile = try RecordingMarker.save(markers, in: markerDirectory, file: markerFile)
             saved = true
             message = "CSV saved"
         } catch {
@@ -169,7 +162,7 @@ final class OBSController: ObservableObject {
             message = "CSV write failed. Check space and Movies access."
         }
         guard connected, recording else { return }
-        link?.request("CreateRecordChapter", ["chapterName": title]) { [weak self] ok, _ in
+        link?.request("CreateRecordChapter", ["chapterName": marker.title]) { [weak self] ok, _ in
             guard let self, self.markers.last?.id == marker.id, saved else { return }
             self.message = ok ? "OBS accepted the chapter" : "CSV only · OBS rejected the chapter"
         }

@@ -20,6 +20,20 @@ struct SoundCheckTests {
         precondition(SoundLevel([[0, -.infinity], [1, -0.1], [0, .nan]]) == nil)
         let stereo = SoundLevel([[0.1, 0.25, 1], [0.2, 0.5, 0.2]])!
         precondition(abs(stereo.peak + 6.0206) < 0.001 && stereo.inputPeak == 0)
+        let local = SoundLevel(magnitude: 0.2, peak: 0.5, inputPeak: 1)!
+        precondition(local.peak == stereo.peak && local.magnitude == stereo.magnitude && local.inputPeak == stereo.inputPeak)
+        precondition(SoundLevel(magnitude: 0, peak: .nan, inputPeak: 1) == nil)
+        precondition(RecordingGain.inputPeak(32767.0 / 32768) == 1 && RecordingGain.inputPeak(-1) == 1)
+        precondition(RecordingGain.inputPeak(0.5) == 0.5)
+        precondition(RecordingGain.clamp(-90, to: RecordingGain.pad) == -36)
+        precondition(RecordingGain.clamp(9, to: RecordingGain.pad) == 6)
+        precondition(RecordingGain.clamp(-30, to: RecordingGain.voice) == -24)
+        precondition(RecordingGain.clamp(40, to: RecordingGain.voice) == 18)
+        let stages = SoundCheck(source: .microphone, start: 0)
+        let sample = 1.0 / 48_000
+        precondition(stages.step(at: 2 - sample)?.phase == .room && stages.step(at: 2)?.phase == .speech)
+        precondition(stages.step(at: 7 - sample)?.secondsLeft == 1 && stages.step(at: 7) == nil)
+        precondition(SoundSource.iPad.checkFrames == 240_000 && SoundSource.microphone.checkFrames == 336_000)
         var meter = SoundMeter(now: 0)
         precondition(meter.read(at: 1).db == nil)
         meter.receive(stereo, at: 1.1)

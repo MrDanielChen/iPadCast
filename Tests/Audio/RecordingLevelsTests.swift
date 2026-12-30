@@ -4,6 +4,10 @@ import Foundation
 struct RecordingLevelsTests {
     static func main() {
         var levels = RecordingLevels()
+        let buffer: [Float] = [0, 0, 1]
+        levels.add(buffer.prefix(2))
+        precondition(levels.peak == -100, "Stale samples must not affect a shorter block")
+        levels = RecordingLevels()
         levels.add([.nan, .infinity, -.infinity])
         precondition(levels.result == .empty && levels.rms == nil && levels.peak == nil)
         levels.add([Float](repeating: 0, count: 48_000))

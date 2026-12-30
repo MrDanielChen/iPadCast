@@ -13,7 +13,7 @@ final class CameraWriter: @unchecked Sendable {
     private var source: CVPixelBuffer?
     private var output: CVPixelBuffer?
 
-    init(sink: CameraDestination = CameraSink()) { self.sink = sink }
+    init(sink: CameraDestination) { self.sink = sink }
 
     func start(frames: CameraFrames, report: @escaping (Bool) -> Void) {
         queue.async {

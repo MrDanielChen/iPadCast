@@ -84,7 +84,7 @@ struct StreamDetails: View {
                 } else if engine.ready, let link = engine.link {
                     value(loc("Connection"), link.title)
                 } else {
-                    Text(loc(engine.status)).fixedSize(horizontal: false, vertical: true)
+                    Text(loc(engine.status.title)).fixedSize(horizontal: false, vertical: true)
                 }
                 value(loc("Requested"), engine.options.requestedFormat)
                 if m.frames > 0 {

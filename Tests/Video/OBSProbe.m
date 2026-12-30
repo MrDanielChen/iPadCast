@@ -31,10 +31,7 @@ extern void obs_add_raw_video_callback(const void *, RawCallback, void *);
 extern void obs_remove_raw_video_callback(RawCallback, void *);
 extern void obs_shutdown(void);
 
-@interface SyphonServerDirectory : NSObject
-+ (instancetype)sharedDirectory;
-- (NSArray *)serversMatchingName:(NSString *)name appName:(NSString *)appName;
-@end
+#import "SyphonDirectory.h"
 extern NSString * const SyphonServerDescriptionUUIDKey;
 extern NSString * const SyphonServerDescriptionAppNameKey;
 #define OBS "/Applications/OBS.app/Contents/"

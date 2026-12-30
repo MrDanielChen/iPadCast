@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// Translate only when presenting a string. OBS payloads, recording metadata,
+/// Translate only when presenting a string. Recording metadata,
 /// preferences and user-supplied device names remain stable across languages.
 final class Language: ObservableObject {
     private static let preference = "language"
@@ -12,7 +12,10 @@ final class Language: ObservableObject {
 
     @Published var choice: String {
         didSet {
-            guard Self.choices.contains(choice) else { choice = "auto"; return }
+            guard Self.choices.contains(choice) else {
+                choice = "auto"
+                return
+            }
             defaults.set(choice, forKey: Self.preference)
         }
     }
@@ -66,16 +69,12 @@ final class Language: ObservableObject {
         guard language != "en", !key.isEmpty else { return key }
         let index = language == "zh-HK" ? 1 : 2
         if let row = rows[key] { return row[index] }
-        // Composite OBS notices include chapter names and retry timers.
-        if key.contains(" · ") {
-            return key.components(separatedBy: " · ").map(callAsFunction).joined(separator: " · ")
-        }
-        for (prefix, suffix) in [("Example ", ""), ("Retrying in ", "s")] {
-            guard key.hasPrefix(prefix), key.hasSuffix(suffix) else { continue }
-            let number = key.dropFirst(prefix.count).dropLast(suffix.count)
-            guard !number.isEmpty, number.allSatisfy(\.isNumber),
-                  let row = rows[prefix + "{}" + suffix] else { continue }
-            return row[index].replacingOccurrences(of: "{}", with: number)
+        let prefix = "Example "
+        if key.hasPrefix(prefix), let row = rows["Example {}"] {
+            let number = key.dropFirst(prefix.count)
+            if !number.isEmpty && number.allSatisfy(\.isNumber) {
+                return row[index].replacingOccurrences(of: "{}", with: number)
+            }
         }
         return key
     }

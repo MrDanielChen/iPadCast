@@ -62,7 +62,7 @@ struct IPadCastApp: App {
 
     private var canMark: Bool { recorder.canMark || (!recorder.active && timer.active && !timer.paused) }
 
-    private func mark(_ kind: OBSMarkKind) {
+    private func mark(_ kind: MarkerKind) {
         if recorder.canMark { recorder.mark(kind) }
         else if !recorder.active { timer.mark(kind) }
     }
@@ -105,8 +105,9 @@ struct IPadCastApp: App {
                     if updates.installHandler == nil {
                         let idle = { [engine, recorder, timer, weak updates] in
                             updates?.editingSettings == false &&
-                            !recorder.active && !recorder.verifying && !recorder.rendering && recorder.listening == nil &&
-                            !timer.active && !engine.active && !engine.testing &&
+                            !recorder.active && !recorder.editingCopyBusy && !recorder.markerWriteFailed &&
+                            !recorder.verifying && !recorder.rendering && recorder.listening == nil &&
+                            !timer.active && !timer.writeFailed && !engine.active && !engine.testing &&
                             engine.pin.isEmpty && !engine.camera.state.sharing
                         }
                         delegate.updates = updates
@@ -172,15 +173,11 @@ struct IPadCastApp: App {
                     .keyboardShortcut("s", modifiers: [.command, .shift])
                     Divider()
                 }
-                Button(loc("Mark Example")) { mark(.example) }
-                    .keyboardShortcut("1", modifiers: [.command, .option])
-                    .disabled(!canMark)
-                Button(loc("Mark Retake")) { mark(.retake) }
-                    .keyboardShortcut("2", modifiers: [.command, .option])
-                    .disabled(!canMark)
-                Button(loc("Mark Slip")) { mark(.mistake) }
-                    .keyboardShortcut("3", modifiers: [.command, .option])
-                    .disabled(!canMark)
+                ForEach(MarkerKind.allCases, id: \.self) { kind in
+                    Button(kind.label(loc)) { mark(kind) }
+                        .keyboardShortcut(KeyEquivalent(Character(kind.rawValue)), modifiers: [.command, .option])
+                        .disabled(!canMark)
+                }
             }
             CommandGroup(replacing: .help) {
                 Button(loc("Export Recording Diagnostic Log…")) { exportRecordingLog() }

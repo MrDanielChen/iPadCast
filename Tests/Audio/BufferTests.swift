@@ -44,6 +44,7 @@ struct BufferTests {
     }
 
     static func main() {
+        precondition(DecoderQueue.packetLimit(recording: false) == 8)
         let live = simulate(.live, packet: 480, seconds: 3, stall: 0.15)
         print("Live with 150 ms stall: \(live.0) drops, \(Int(live.1)) ms starved")
         precondition(live.0 > 0 && live.1 > 100)
@@ -56,7 +57,7 @@ struct BufferTests {
                 precondition(drops == 0 && gap == 0 && abs(depth - AudioBuffering.recording.startFrames) < 1600)
             }
             // A 150 ms transport burst fits even if the worker is busy throughout.
-            precondition(AudioBuffering.recording.packetLimit * frames > 6615)
+            precondition(DecoderQueue.packetLimit(recording: true) * frames > 6615)
         }
 
         var buffer = PlaybackBuffer(.recording)
@@ -77,14 +78,6 @@ struct BufferTests {
         precondition(normal.reserve(960, timestamp: 0)!.depth == 960)
         precondition(normal.reserve(480, timestamp: 1440)!.padding == 0)
         precondition(normal.reserve(4608, timestamp: nil) == nil)
-        var signal = PlaybackActivity()
-        signal.heard(at: 0)
-        precondition(!signal.sustained(at: 0.4))
-        signal.heard(at: 1)
-        signal.heard(at: 2)
-        precondition(signal.sustained(at: 2.1) && !signal.sustained(at: 3.1))
-        signal.heard(at: 3.2)
-        precondition(!signal.sustained(at: 3.3))
-        print("Playback startup, capacity, timestamps, gaps and activity passed.")
+        print("Playback startup, capacity, timestamps and gaps passed.")
     }
 }

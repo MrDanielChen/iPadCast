@@ -74,9 +74,14 @@ struct MainView: View {
 
     private var subtitle: String {
         guard engine.ready, let link = engine.link else { return "" }
-        if engine.status == "iPad paused mirroring." { return loc("Paused") }
+        if engine.status == .paused { return loc("Paused") }
         if engine.active { return link.wifi ? loc("Mirroring over Wi-Fi") : loc("Mirroring over USB") }
         return link.wifi ? loc("Ready on Wi-Fi") : loc("Ready on USB")
+    }
+
+    private func mirrorWindow(_ event: Notification) -> NSWindow? {
+        guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return nil }
+        return window
     }
 
     var body: some View {
@@ -201,7 +206,7 @@ struct MainView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .pairingSaveFailed)) { _ in saveFailed = true }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willEnterFullScreenNotification)) { event in
-            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
+            guard let window = mirrorWindow(event) else { return }
             // AppKit can hide a focused toolbar item before didEnter. Give
             // the stable window responder the focus before it walks its key
             // views. This also covers the green button and AX entry paths.
@@ -209,16 +214,19 @@ struct MainView: View {
             if windowFit.original != nil { window.resizeIncrements = NSSize(width: 1, height: 1) }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didEnterFullScreenNotification)) { event in
-            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
+            guard let window = mirrorWindow(event) else { return }
             window.releaseMirrorFocus()
             presentation.enterFullScreen()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { event in
-            guard let window = event.object as? NSWindow, window === engine.mirror.surface?.window else { return }
+            guard mirrorWindow(event) != nil else { return }
             presentation.exitFullScreen()
         }
         .onChange(of: warning ?? recorder.liveAlerts.first?.title(loc, live: true)) { _, value in
             if recorder.recording && value != nil { NSApp.requestUserAttention(.informationalRequest) }
+        }
+        .onChange(of: recorder.markerWriteFailed) { _, failed in
+            if failed && !presentation.showsInspector { presentation.showInspector() }
         }
         .onChange(of: recorder.notice) { _, value in
             if !value.isEmpty && !presentation.showsInspector { presentation.showInspector() }
@@ -452,7 +460,7 @@ struct MainView: View {
         if case .available = updates.state, !hasPicture, !engine.active, !engine.testing,
            engine.pin.isEmpty, !timer.active, !recorder.active {
             ToolbarItem(placement: .navigation) {
-                if case .available(let release) = updates.state, release.hasArchive, !updates.cameraEnabled,
+                if updates.standardRelease != nil,
                    updates.installation != .failed, updates.installation != .busy, updates.transfer == .idle {
                     InstallUpdateButton()
                 } else {

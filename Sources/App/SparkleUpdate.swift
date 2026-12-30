@@ -15,7 +15,10 @@ final class SparkleUpdate {
     func start(_ release: UpdateChecker.Release) {
         guard let updates = driver.updates, !updates.cameraEnabled, release.hasArchive,
               !updates.installation.running, updater?.sessionInProgress != true else { return }
-        guard driver.ready else { updates.installation = .busy; return }
+        guard driver.ready else {
+            updates.installation = .busy
+            return
+        }
         driver.expected = release
         driver.targetBuild = nil
         updates.installation = .checking
@@ -82,7 +85,10 @@ private final class Driver: NSObject, SPUUserDriver, SPUUpdaterDelegate {
     }
 
     func updaterShouldRelaunchApplication(_ updater: SPUUpdater) -> Bool {
-        guard ready, targetBuild != nil else { updates?.installation = .busy; return false }
+        guard ready, targetBuild != nil else {
+            updates?.installation = .busy
+            return false
+        }
         return true
     }
 

@@ -3,7 +3,7 @@
 # Syphon runtime from OBS, and FFmpeg + ffprobe with libx264 and libx265.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-Scripts/build-video.sh
+[[ "${1:-}" == --built ]] || Scripts/build-video.sh
 flags=()
 while IFS= read -r token; do flags+=("$token"); done < .build/video-link.txt
 xcrun clang -fobjc-arc -O2 -Wall -Wextra -ISources/Video Tests/Video/Smoke.m \
