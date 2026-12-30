@@ -7,13 +7,15 @@
 用 iPadCast 把 iPad 画面投到 Mac，适合演示、教学和日常使用。你可以直接录制 iPad 画面、声音和 Mac 麦克风，也可以在没有连接 iPad 时单独录音。
 
 <details>
-<summary><strong>观看 48 秒 iPadCast 演示视频</strong></summary>
+<summary><strong>观看 68 秒 iPadCast 介绍视频</strong></summary>
 
-https://github.com/user-attachments/assets/5679f4f0-831e-41b9-9c5c-7e93a966e386
+[![iPad 和 Mac 同步显示发光的维港天际线](Docs/Images/Film-zh-Hans.jpg)](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-zh-Hans-4K.mp4)
 
-[下载 4K 演示视频](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.2/iPadCast-zh-Hans.mp4) (MP4, 147 MB)
+[下载 4K 介绍视频](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-0.2.13-zh-Hans-4K.mp4) (MP4, 180 MB)
 
-演示视频和[课堂截图](Docs/Images/Lesson-zh-Hans.png)展示了如何在较早版本的 iPadCast 中配合 OBS 录制。视频流数据和标记时间均为示例。
+视频介绍 iPadCast 0.2.13。片中的应用窗口根据源代码重新绘制，并非实际录屏，人名和文件均为示例。详见[视频源代码](Docs/Film/README.md)（英文）。
+
+[课堂截图](Docs/Images/Lesson-zh-Hans.png)展示了如何在较早版本的 iPadCast 中配合 OBS 录制。视频流数据和标记时间均为示例。
 
 </details>
 

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style>
+<link rel="stylesheet" href="node_modules/@fontsource/noto-sans-hk/600.css"><link rel="stylesheet" href="node_modules/@fontsource/noto-sans-sc/600.css">
+<link rel="stylesheet" href="node_modules/@fontsource-variable/noto-sans-hk/wght.css"><link rel="stylesheet" href="node_modules/@fontsource-variable/noto-sans-sc/wght.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+try {
+  await Promise.all(['600 40px "Inter Display"', '700 40px "Inter Display"', '500 40px "Inter Display"', '600 40px "Noto Sans HK"', '600 40px "Noto Sans SC"'].map((f, i) => document.fonts.load(f, i > 3 ? '简体中文' : i > 2 ? '繁體中文' : 'A')));
+  const {L, CJ, LANG} = await import('./strings.js');   // the Chinese fonts come in slices: fetch every slice this language uses
+  if (CJ) { const all = JSON.stringify([L, L.since('0.2.12'), L.since('0.2.13')]).replace(/[\x00-\x7f]/g, ''); document.documentElement.lang = LANG; const got = await document.fonts.load(`600 40px "Noto Sans ${LANG === 'zh-HK' ? 'HK' : 'SC'} Variable"`, all); if (!got.length) throw new Error('Chinese font missing'); }
+  const {frame, frameYUV, W, H, canvas} = await import('./core.js'); const {pick} = await import('./shots.js');
+  window.still = n => { frame(n / 60, pick, n); return canvas.toDataURL('image/jpeg', .93); };
+  window.push = async (n, url) => { const a = performance.now(), b = frameYUV(n / 60, pick, n), c = performance.now(); await fetch(url, {method: 'POST', body: b}); return [c - a, performance.now() - c]; };
+  window.ready = 1;
+} catch (e) { console.log('BOOT ' + e.stack); window.ready = -1; }
+</script>

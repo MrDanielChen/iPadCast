@@ -361,11 +361,13 @@ timer wrote the CSV without a running OBS session. Capture only the
 fixture window and check all three languages. Avoid live desktop captures
 that can include a receiver name, pairing code or private teaching material.
 
-The 48-second demo in each README uses a localized GitHub video attachment.
-Keep the attachment URL on a separate line with blank lines around it so
-GitHub embeds the player. The 4K originals belong to release v0.2.2. Use
-versioned links because later releases may only include the installers.
-Check the public players and compare all three asset digests after changes.
+The 68-second film in each README has a localized poster that links to the
+4K file. The 4K files belong to release v0.2.13. Use versioned links because
+later releases may only include the installers. `Docs/Film` holds the source.
+To embed a player instead, upload the 1080p file as a GitHub attachment and
+replace the poster with its URL. Keep the URL on a separate line with blank
+lines around it. Check the public links and compare all three asset digests
+after changes. The earlier 48-second OBS demo stays in release v0.2.2.
 
 ## Hong Kong localization
 

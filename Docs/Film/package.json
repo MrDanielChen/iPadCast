@@ -1,0 +1,15 @@
+{
+  "name": "ipadcast-film",
+  "private": true,
+  "type": "module",
+  "description": "Source of the iPadCast introduction film",
+  "scripts": { "film": "./make.sh" },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-hk": "^6.0.1",
+    "@fontsource-variable/noto-sans-sc": "^6.0.1",
+    "@fontsource/noto-sans-hk": "^6.0.1",
+    "@fontsource/noto-sans-sc": "^6.0.1",
+    "playwright": "^1.56.0",
+    "three": "^0.170.0"
+  }
+}
