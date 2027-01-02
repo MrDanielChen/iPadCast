@@ -121,7 +121,7 @@ struct IPadCastApp: App {
                     engine.mirror.surface?.window?.level = pin ? .floating : .normal
                 }
                 .task {
-                    if updates.state == .idle { await updates.check() }
+                    await updates.checkAtLaunch()
                 }
         }
         .mirrorWindowStyle()

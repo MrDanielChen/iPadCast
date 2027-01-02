@@ -16,10 +16,11 @@ import FoundationNetworking
             download: URL(string: "\(releases)/download/v0.2.5/\(zip)")!, sha256: digest)
 
         func response(_ tag: String, draft: Bool = false, prerelease: Bool = false,
-                      assets: [String] = [], checksum: String = "") -> String {
+                      assets: [String] = [], checksum: String = "", body: String? = nil) -> String {
             let files = assets.map { #"{"name":"\#($0)","state":"uploaded","digest":"\#(checksum)"}"# }.joined(separator: ",")
+            let notes = body.map { "\"body\":" + String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) + "," } ?? ""
             return """
-            {"tag_name":"\(tag)","draft":\(draft),"prerelease":\(prerelease),"assets":[\(files)],
+            {"tag_name":"\(tag)","draft":\(draft),"prerelease":\(prerelease),"assets":[\(files)],\(notes)
              "html_url":"https://example.org/untrusted"}
             """
         }
@@ -70,6 +71,78 @@ import FoundationNetworking
         await check("1.0", "{}", .failed(.invalid))
         let json = response("v0.2.5", assets: [zip], checksum: "sha256:" + digest.uppercased())
         await check("0.2.4", json, .available(target))
+
+        // A new checker models a new launch. Reappearing windows must not poll again.
+        let suite = "iPadCast.UpdateTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let first = UpdateChecker(installedVersion: "0.2.4", defaults: defaults)
+        precondition(first.checksAtLaunch)
+        first.installHandler = { _ in fatalError("Launch checks must not install updates") }
+        let notes = response("v0.2.5", assets: [zip], checksum: "sha256:" + digest,
+                             body: "## What's new\n\n- Fixed **audio** timing.\n- Improved recording.")
+        var requests = 0
+        await first.checkAtLaunch { request in
+            requests += 1
+            precondition(request.url == endpoint)
+            return reply(endpoint, 200, notes)
+        }
+        await first.checkAtLaunch { _ in fatalError("Duplicate launch check") }
+        guard case .available(let offer) = first.state, let summary = await offer.summary(for: "en", fetch: { _ in fatalError("Unexpected fetch") }) else {
+            fatalError("Missing in-app release summary")
+        }
+        precondition(requests == 1 && offer.hasArchive && offer.page == target.page)
+        precondition(summary.contains("audio") && summary.contains("recording"))
+        precondition(!summary.contains("##") && !summary.contains("**"))
+        for blank in [nil, "", " \r\n\t"] {
+            let empty = response("v0.2.5", assets: [zip], checksum: "sha256:" + digest, body: blank)
+            await first.check { _ in reply(endpoint, 200, empty) }
+            guard case .available(let release) = first.state else { fatalError("Missing release without notes") }
+            let emptySummary = await release.summary(for: "en") { _ in reply(target.page, 404) }
+            precondition(release.samePackage(as: target) && emptySummary == nil)
+        }
+
+        let multilingual = """
+        **[Download ZIP](https://example.org)** · SHA-256
+        Build 21 · Apple silicon
+        ### 暫停
+        暫停錄影的時間更準確。
+        ### 暂停
+        暂停录制的时间更准确。
+        ### Pause
+        Stop at the **right** time.
+        See the [guide](https://example.org).
+        """
+        var localized = target
+        localized.notes = multilingual
+        for (language, expected) in [("en", "Stop at the right time."), ("zh-HK", "暫停錄影的時間更準確。"),
+                                     ("zh-Hans", "暂停录制的时间更准确。")] {
+            let actual = await localized.summary(for: language) { _ in fatalError("Notes are already present") }
+            precondition(actual == expected, "Unexpected \(language) notes: \(String(describing: actual))")
+        }
+        let html = #"<div data-test-selector="body-content" class="markdown-body"><p>ZIP</p><h3>Audio</h3><p>Fix <strong>sound</strong> &amp; video.</p></div>"#
+        let fallback = await target.summary(for: "en") { request in
+            precondition(request.url == target.page && !request.httpShouldHandleCookies)
+            return reply(target.page, 200, html)
+        }
+        precondition(fallback == "Fix sound & video.")
+        let redirected = await target.summary(for: "en") { _ in reply(latest, 200, html) }
+        precondition(redirected == nil)
+        localized.notes = String(repeating: "a", count: 5000)
+        let long = await localized.summary(for: "en")
+        precondition(long?.count == 320 && long?.last == "…")
+
+        first.checksAtLaunch = false
+        let manual = UpdateChecker(installedVersion: "0.2.4", defaults: defaults)
+        precondition(!manual.checksAtLaunch)
+        await manual.checkAtLaunch { _ in fatalError("Disabled launch check made a request") }
+        precondition(manual.state == .idle)
+        await manual.check { _ in reply(endpoint, 200, json) }
+        precondition(manual.state == .available(target) && !manual.checksAtLaunch)
+        manual.checksAtLaunch = true
+        let next = UpdateChecker(installedVersion: "0.2.5", defaults: defaults)
+        await next.checkAtLaunch { _ in reply(endpoint, 200, notes) }
+        precondition(next.checksAtLaunch && next.state == .upToDate)
 
         // Neither a successful API call nor a fallback may swap app editions.
         let cameraRelease = UpdateChecker.Release(version: "0.2.5", page: target.page,
@@ -199,6 +272,9 @@ import FoundationNetworking
             return local
         }
         await checker.check { _ in reply(endpoint, 200, json) }
+        await checker.check { _ in reply(endpoint, 200, notes) }
+        precondition(checker.transfer == .ready(local))
+        await checker.check { _ in reply(endpoint, 200, json) }
         await checker.prepare { _ in fatalError("Already prepared") }
         precondition(checker.transfer == .ready(local))
         var selected = false
@@ -214,6 +290,6 @@ import FoundationNetworking
         await checker.check { _ in reply(endpoint, 200, response("v0.2.6", assets: [pkg])) }
         precondition(checker.transfer == .idle)
         await checker.prepare { _ in fatalError("Unsigned PKG") }
-        print("Update API, redirect, manifest, ZIP selection, retry and Finder safeguards passed.")
+        print("Launch checks, release summaries, update API, redirect, manifest, ZIP selection, retry and Finder safeguards passed.")
     }
 }
