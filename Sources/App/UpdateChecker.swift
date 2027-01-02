@@ -11,6 +11,11 @@ final class UpdateChecker: ObservableObject {
         let page: URL
         let download: URL?
         var sha256: String? = nil
+        var notes: String? = nil
+
+        func samePackage(as other: Release) -> Bool {
+            version == other.version && download == other.download && sha256 == other.sha256
+        }
 
         var hasArchive: Bool { download?.lastPathComponent == "iPadCast-macOS-arm64.zip" && sha256 != nil }
     }
@@ -61,6 +66,7 @@ final class UpdateChecker: ObservableObject {
             let digest: String?
         }
         let tag_name: String
+        let body: String?
         let draft: Bool
         let prerelease: Bool
         let assets: [Asset]?
@@ -75,18 +81,30 @@ final class UpdateChecker: ObservableObject {
         cameraEnabled ? "iPadCast-Camera-macOS-arm64.zip" : "iPadCast-macOS-arm64.zip"
     }
 
+    private static let launchKey = "checkForUpdatesAtLaunch"
+    private let defaults: UserDefaults
+    @Published var checksAtLaunch: Bool {
+        didSet { defaults.set(checksAtLaunch, forKey: Self.launchKey) }
+    }
     let installedVersion: String
     let cameraEnabled: Bool
     @Published private(set) var state = State.idle
     @Published private(set) var transfer = Transfer.idle
 
     init(installedVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—",
-         cameraEnabled: Bool = false) {
+         cameraEnabled: Bool = false, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        checksAtLaunch = defaults.object(forKey: Self.launchKey) as? Bool ?? true
         self.installedVersion = installedVersion
         self.cameraEnabled = cameraEnabled
     }
 
     typealias Fetch = (URLRequest) async throws -> (Data, URLResponse)
+
+    func checkAtLaunch(fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async {
+        guard checksAtLaunch, state == .idle else { return }
+        await check(fetch: fetch)
+    }
 
     func check(fetch: Fetch = { try await URLSession.shared.data(for: $0) }) async {
         guard !installation.running, state != .checking, transfer != .downloading, transfer != .verifying else { return }
@@ -105,7 +123,7 @@ final class UpdateChecker: ObservableObject {
             let matches = release.assets?.filter { $0.name == archiveName && $0.state == "uploaded" }
             let asset = matches?.count == 1 ? matches?.first : nil
             let digest = asset?.digest.flatMap { $0.hasPrefix("sha256:") ? Self.hash(String($0.dropFirst(7))) : nil }
-            result = try compare(tag: release.tag_name, asset: asset?.name, digest: digest)
+            result = try compare(tag: release.tag_name, asset: asset?.name, digest: digest, notes: release.body)
         } catch {
             guard !Task.isCancelled, (error as? URLError)?.code != .cancelled else { state = previous; return }
             let apiError = Self.problem(error)
@@ -118,11 +136,16 @@ final class UpdateChecker: ObservableObject {
             }
         }
         guard !Task.isCancelled else { state = previous; return }
-        if result != previous { transfer = .idle }
+        // Editing the release notes does not invalidate a verified download.
+        if case .available(let old) = previous, case .available(let new) = result {
+            if !old.samePackage(as: new) { transfer = .idle }
+        } else if result != previous {
+            transfer = .idle
+        }
         state = result
     }
 
-    private static func request(_ url: URL) -> URLRequest {
+    nonisolated private static func request(_ url: URL) -> URLRequest {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 6)
         request.httpShouldHandleCookies = false
         request.setValue("iPadCast", forHTTPHeaderField: "User-Agent")
@@ -186,7 +209,7 @@ final class UpdateChecker: ObservableObject {
         return text.lowercased()
     }
 
-    private func compare(tag: String, asset: String?, digest: String?) throws -> State {
+    private func compare(tag: String, asset: String?, digest: String?, notes: String? = nil) throws -> State {
         let version = tag.hasPrefix("v") || tag.hasPrefix("V") ? String(tag.dropFirst()) : tag
         guard let current = Self.components(installedVersion),
               let latest = Self.components(version) else { throw Problem.invalid }
@@ -194,7 +217,7 @@ final class UpdateChecker: ObservableObject {
         // Ignore server-provided links. Only use this repository, the checked tag and a known filename.
         let page = Self.base.appendingPathComponent("tag/\(tag)")
         let download = asset.map { Self.base.appendingPathComponent("download/\(tag)/\($0)") }
-        return .available(Release(version: version, page: page, download: download, sha256: digest))
+        return .available(Release(version: version, page: page, download: download, sha256: digest, notes: notes))
     }
 
     // Bundle versions may omit trailing zeroes. Compare 0.10 numerically with 0.9.
@@ -228,5 +251,71 @@ final class UpdateChecker: ObservableObject {
             transfer = .ready(item)
             select(item.app)
         } catch { transfer = .failed(.archive) }
+    }
+}
+
+extension UpdateChecker.Release {
+    // Only the Settings view needs the notes. Do not parse Markdown or fetch
+    // an HTML page during launch, and never use links in the notes for updates.
+    func summary(for language: String,
+                 fetch: UpdateChecker.Fetch = { try await URLSession.shared.data(for: $0) }) async -> String? {
+        if let notes { return Self.excerpt(notes, language: language) }
+        // The API quota fallback only supplies the tag and manifest. Read the
+        // public release text on demand, without rendering HTML or loading media.
+        guard let (data, response) = try? await fetch(UpdateChecker.request(page)),
+              response.url == page, (response as? HTTPURLResponse)?.statusCode == 200,
+              data.count <= 1_048_576, let html = String(data: data, encoding: .utf8),
+              let marker = html.range(of: #"data-test-selector="body-content""#)?.upperBound,
+              let start = html[marker...].range(of: ">")?.upperBound,
+              let end = html[start...].range(of: "</div>")?.lowerBound else { return nil }
+        let body = String(html[start..<end].prefix(65_536))
+            .replacingOccurrences(of: "<h[1-6][^>]*>", with: "\n## ", options: .regularExpression)
+            .replacingOccurrences(of: "<li[^>]*>", with: "\n- ", options: .regularExpression)
+            .replacingOccurrences(of: "<p[^>]*>", with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: "<[^>]*>", with: "", options: .regularExpression)
+        return Self.excerpt(body, language: language)
+    }
+
+    // Releases typically start with download links, followed by one heading
+    // per language. Prefer the first paragraph or list in the selected script.
+    private static func excerpt(_ markdown: String, language: String) -> String? {
+        var sections: [[String]] = [[]]
+        for raw in markdown.prefix(16_384).split(whereSeparator: \.isNewline) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty else { continue }
+            if line.hasPrefix("#"), line.drop(while: { $0 == "#" }).first == " " {
+                sections.append([])
+            } else {
+                sections[sections.count - 1].append(line)
+            }
+        }
+        if sections.count > 1 { sections.removeFirst() }
+        var fallback: String?
+        var chinese: String?
+        for section in sections where !section.isEmpty {
+            let list = section.prefix(4).prefix { $0.hasPrefix("- ") || $0.hasPrefix("* ") }
+            let source = list.isEmpty ? section[0] : list.map { String($0.dropFirst(2)) }.joined(separator: "\n")
+            let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+            guard let parsed = try? AttributedString(markdown: String(source.prefix(1024)), options: options) else { continue }
+            let text = String(parsed.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            var summary = text
+            if text.count > 320 {
+                let prefix = text.prefix(319)
+                if let end = prefix.lastIndex(where: { ".!?。！？".contains($0) }), prefix[...end].count >= 100 {
+                    summary = String(prefix[...end])
+                } else {
+                    summary = String(prefix) + "…"
+                }
+            }
+            if fallback == nil { fallback = summary }
+            if summary.unicodeScalars.contains(where: { $0.properties.isIdeographic }) {
+                if language == "en" { continue }
+                if chinese == nil { chinese = summary }
+                let traditional = summary.applyingTransform(StringTransform("Hant-Hans"), reverse: false) != summary
+                if traditional == (language == "zh-HK") { return summary }
+            } else if language == "en" { return summary }
+        }
+        return chinese ?? fallback
     }
 }

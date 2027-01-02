@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct Preferences: View {
-    static let windowSize = CGSize(width: 500, height: 397)
+    static let windowSize = CGSize(width: 500, height: 475)
 
     @EnvironmentObject private var engine: Engine
     @EnvironmentObject private var recorder: LocalRecorder
@@ -14,11 +14,15 @@ struct Preferences: View {
     @State private var language = "auto"
     @AppStorage(RailMeterMode.key) private var savedMeter = RailMeterMode.defaultValue
     @State private var meter = RailMeterMode.defaultValue
+    @State private var checksAtLaunch = true
+    @FocusState private var launchSwitchFocused: Bool
     @State private var quality = false
     @State private var recording = false
 
     private var invalidName: Bool { options.customName.utf8.count > 50 }
-    private var changed: Bool { options != engine.options || language != loc.choice || meter != savedMeter }
+    private var changed: Bool {
+        options != engine.options || language != loc.choice || meter != savedMeter || checksAtLaunch != updates.checksAtLaunch
+    }
     private var willDisconnect: Bool { willRestart && (engine.active || !engine.pin.isEmpty) }
     private var willRestart: Bool { engine.enabled && !engine.testing && options != engine.options }
 
@@ -57,11 +61,10 @@ struct Preferences: View {
                                 GlassOption("zh-Hans", loc.nativeName("zh-Hans"))
                             ])
                         }
-                        Divider()
-                        softwareUpdate
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .background { GlassLens(radius: 16) }
+                    softwareUpdate
                 }
                 .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 6)
             }
@@ -81,6 +84,7 @@ struct Preferences: View {
             options = engine.options
             language = loc.choice
             meter = savedMeter
+            checksAtLaunch = updates.checksAtLaunch
         }
     }
 
@@ -149,6 +153,21 @@ struct Preferences: View {
 
     private var softwareUpdate: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Toggle(loc("Check for updates at launch"), isOn: $checksAtLaunch)
+                .toggleStyle(PanelSwitchStyle())
+                .focusable(true, interactions: .edit)
+                .focused($launchSwitchFocused)
+                .focusEffectDisabled()
+                .overlay {
+                    if launchSwitchFocused {
+                        Capsule().strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor), lineWidth: 2)
+                            .padding(.horizontal, -8).allowsHitTesting(false)
+                    }
+                }
+                .onKeyPress(.space, phases: .down) { _ in
+                    checksAtLaunch.toggle()
+                    return .handled
+                }
             HStack(spacing: 12) {
                 Text(verbatim: updateStatus)
                     .monospacedDigit()
@@ -158,8 +177,12 @@ struct Preferences: View {
                 updateActions.liquidButton()
             }
             if let updateNotice { Text(verbatim: updateNotice).supportingText() }
+            if case .available(let release) = updates.state {
+                ReleaseSummary(release: release).id(loc.locale.identifier)
+            }
         }
-        .frame(minHeight: 28)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background { GlassLens(radius: 16) }
     }
 
     private var updateStatus: String {
@@ -266,6 +289,7 @@ struct Preferences: View {
                 .keyboardShortcut(.cancelAction)
             if changed {
                 Button(willRestart ? loc("Apply and Restart Receiver") : loc("Apply Changes")) {
+                    if checksAtLaunch != updates.checksAtLaunch { updates.checksAtLaunch = checksAtLaunch }
                     if meter != savedMeter { savedMeter = meter }
                     if language != loc.choice { loc.choice = language }
                     engine.apply(options)
@@ -311,6 +335,23 @@ struct VideoQualityMenu: View {
             }
         }
         .padding(16).frame(width: 292)
+    }
+}
+
+private struct ReleaseSummary: View {
+    @EnvironmentObject private var loc: Language
+    let release: UpdateChecker.Release
+    @State private var summary: String?
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            if let summary { Text(verbatim: summary).supportingText() }
+        }
+        .task(id: release) {
+            summary = nil
+            let text = await release.summary(for: loc.locale.identifier)
+            if !Task.isCancelled { summary = text }
+        }
     }
 }
 

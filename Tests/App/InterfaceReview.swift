@@ -591,6 +591,7 @@ struct InterfaceReview {
         await sample.check { req in
             let json = """
             {"tag_name":"v0.2.11","draft":false,"prerelease":false,
+             "body":"### 錄影\\n錄影中斷時，iPadCast 會嘗試自動續錄一次。\\n### 录制\\n录制中断时，iPadCast 会尝试自动续录一次。\\n### Recording\\nIf the video writer stops during a recording, iPadCast can try once to continue in a new file.",
              "assets":[{"name":"\(package)","state":"uploaded","digest":"sha256:\(digest)"}]}
             """
             return (Data(json.utf8), HTTPURLResponse(url: req.url!, statusCode: 200,

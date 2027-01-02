@@ -1,5 +1,11 @@
 # iPadCast handoff
 
+## Update summaries and launch preference (#7, unreleased)
+
+- Keep launch checks in the shared UpdateChecker. Settings stages the switch until Apply. With it off, relaunch must make no update request, and the menu must still check manually. Sparkle only starts after Update & Restart.
+- For each language, put the change summary in the first paragraph or list after its Markdown heading. Download links and build details can precede the headings. When anonymous API requests are limited, Settings extracts plain text from the matching GitHub tag page. If GitHub changes the markup, check the release link and update the fallback fixture. Notes never select a package or invalidate a prepared ZIP.
+- On 2027-01-02, tested tag pages 0.2.11–0.2.13 and timed 300 warm checks per version with the same in-memory trilingual response on Apple silicon. Median processing rose from 0.010 to 0.013 ms when current and 0.012 to 0.015 ms with an update. Both paths used one request per check. This excludes network time.
+
 ## Release 0.2.13 (build 30) · Pause timing on busy writers
 
 - Actions run 52589798683 recorded 1.102 s before a pause requested after 700 ms of input. TakeSession used the time the writer handled the request. Sample the press before dispatch, keep a pending timer from writing past it, and allow 60 ms for input callbacks after the queue accepts the cut. Resume still anchors to live input.
