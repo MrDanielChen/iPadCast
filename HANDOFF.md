@@ -1,6 +1,6 @@
 # iPadCast handoff
 
-## Update summaries and launch preference (#7, unreleased)
+## Release 0.2.14 (build 31) · Update summaries and launch preference (#7)
 
 - Keep launch checks in the shared UpdateChecker. Settings stages the switch until Apply. With it off, relaunch must make no update request, and the menu must still check manually. Sparkle only starts after Update & Restart.
 - For each language, put the change summary in the first paragraph or list after its Markdown heading. Download links and build details can precede the headings. When anonymous API requests are limited, Settings extracts plain text from the matching GitHub tag page. If GitHub changes the markup, check the release link and update the fallback fixture. Notes never select a package or invalidate a prepared ZIP.

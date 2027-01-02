@@ -20,13 +20,17 @@ https://github.com/user-attachments/assets/71ff7111-6b5e-402c-bdb2-ebda1ff69125
 
 **[下载 Mac 版 iPadCast（ZIP）](https://github.com/MrDanielChen/iPadCast/releases/latest/download/iPadCast-macOS-arm64.zip)** · [发行说明](https://github.com/MrDanielChen/iPadCast/releases/latest) · [SHA256SUMS](https://github.com/MrDanielChen/iPadCast/releases/latest/download/SHA256SUMS)
 
-iPadCast 0.2.13（构建版本 30）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
+iPadCast 0.2.14（构建版本 31）适用于搭载 Apple 芯片、运行 macOS 14 或更高版本的 Mac。在“访达”中双击 ZIP，将 **iPadCast.app** 拖入“应用程序”。投屏和录制无需安装 OBS 或开发工具。
 
-如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.13/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
+如需在视频通话中共享画面，可下载 [DMG 磁盘映像](https://github.com/MrDanielChen/iPadCast/releases/download/v0.2.14/iPadCast-VirtualCamera-macOS-arm64.dmg)。将 **iPadCast** 和 **VirtualCamera4Mac** 拖入“应用程序”，然后在每台 Mac 上[启用摄像头](CAMERA.md)。
 
 ### 更新 iPadCast
 
-**标准版 0.2.10 及以上版本**启动时会在 GitHub 上检查更新。有新版本时，请先结束录制、投屏和摄像头共享，然后在工具栏或“设置”中点按一次“**更新并重启**”。
+**标准版 0.2.10 及以上版本**默认在启动时通过 GitHub 检查更新。从 0.2.14 起，有新版本时，“设置”会显示更新摘要。点按“发行说明”可查看详情。
+
+随时可选择“iPadCast”→“检查更新…”手动检查。若只想手动检查，请在 0.2.14 或更高版本的“设置”中关闭“启动时检查更新”，然后点按“应用更改”。
+
+安装前，请先结束录制、投屏和摄像头共享，然后在工具栏或“设置”中点按一次“**更新并重启**”。
 
 Sparkle 会先验证更新清单和 ZIP 的签名，再解压、安装并重新打开 iPadCast。macOS 可能会请求授权。原有设置和配对信息会保留。
 
